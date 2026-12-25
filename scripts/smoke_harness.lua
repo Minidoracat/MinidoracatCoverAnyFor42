@@ -8,7 +8,7 @@
 - 布的圖塊在第一次問的時候鎖死在門上，之後不換
 - 被打壞的門掉一張床單，車庫門不掉；車庫門的移除事件會重複發
 - OnObjectAboutToBeRemoved 裡不能拿掉那個物件，也不該動同一格
-- 燒掉：門窗與窗簾先被拿掉，整格燒完才標焦黑；車庫門每一片的格子都會被燒一次
+- 燒掉：門窗與窗簾先被拿掉，整格燒完才標焦黑；車庫門每一片的格子都會被燒一次；地圖上的空窗框留著，玩家蓋的整個換成焦牆、不發事件
 - Java 例外不會中斷 Lua：記一筆錯誤、回 nil（fault）。每個情境最後都要求沒有錯誤
 
 限制：這是標準 Lua，不是 Kahlua；長相、光線、封包先後要實機（.claude/skills/coverany-e2e/）。
@@ -347,6 +347,9 @@ local function world(mode, sandbox)
             end
             if o.is.IsoDoor or o.is.IsoWindow or o.is.IsoCurtain then
                 for _, p in ipairs(parts) do p.sq:transmitRemoveItemFromSquare(p) end
+            elseif o.is.IsoThumpable then
+                drop(sq.objs, o)
+                drop(sq.specials, o)
             end
         end
         sq.burnt = true
@@ -595,6 +598,11 @@ scenario("不該貼的都貼不上，也不扣東西", function()
     M.hang(by, border, "bag")
     border.sq.private = true
     check(tear(by, border:HasCurtains()) == false and has(border), "布在外面、窗那格是別人的安全屋：撕不到")
+    border.sq.private = nil
+    W.unloaded = { ["50,10,0"] = true }
+    check(tear(by, border:HasCurtains()) == false, "窗那格還沒載入，問不到是誰的：先不動")
+    W.unloaded = nil
+    check(has(border) and tear(by, border:HasCurtains()), "載入之後就撕得下")
     check(M.hang(W.player(46, 10, FULL), W.door(46, 10, "N", GLASS, { open = true }), "bag"), "一般的門開著也能貼")
     local chr = W.player(34, 10, FULL)
     local twice = W.window(34, 10, "N")
@@ -717,16 +725,23 @@ scenario("換圖出錯：材料照扣", function()
     return W
 end)
 
-scenario("原版掛床單：有遮布就不給掛，空門上的舊記錄要清掉", function()
+scenario("原版掛床單：有遮布就什麼都不做，空門上的舊記錄要清掉", function()
     local W = world("server")
     local M = W.M
     for mat, x in pairs({ card = 10, sheet = 20 }) do
         local w, inside, outside = W.window(x, 10, "N"), W.player(x, 10, FULL), W.player(x, 9, FULL)
         local late = ISAddSheetAction:new(outside, w) -- 兩個人從兩邊同時動手，我們的先完成
         check(M.hang(inside, w, mat), mat .. "：先從裡面貼上")
-        check(late:complete() == false and #W.square(x, 9).objs == 0, mat .. "：外面的人慢一步，不會再多一片床單")
+        local finished = late:complete()
+        same(#W.square(x, 9).objs, 0, mat .. "：外面的人慢一步，不會再多一片床單")
+        check(finished == true, mat .. "：動作算做完，他後面排的事照做")
         same(count(outside, "Base.Sheet"), 9, mat .. "：床單沒被收走")
     end
+    local glass, first, second = W.door(16, 10, "N", GLASS), W.player(16, 10, FULL), W.player(16, 10, FULL)
+    local late = ISAddSheetAction:new(second, glass)
+    M.hang(first, glass, "card")
+    check(late:complete() == true and M.coverOf(glass).m == "card", "門：慢一步的人動作算做完，門上還是紙箱")
+    same(count(second, "Base.Sheet"), 9, "門：床單沒被收走")
     local w, inside, outside = W.window(30, 10, "N"), W.player(30, 10, FULL), W.player(30, 9, FULL)
     check(ISAddSheetAction:new(outside, w):complete() and has(w), "真床單先掛上")
     check(M.hang(inside, w, "card") == false and #w.sq.objs == 1, "我們慢一步：不會再多一片")
@@ -734,12 +749,12 @@ scenario("原版掛床單：有遮布就不給掛，空門上的舊記錄要清�
     -- 拿掉 MOD 的期間把布拆了：布不在，記錄還留在門上
     local d, p = W.door(12, 10, "N", GLASS, { md = { MinidoracatCoverAny = { m = "card", n = 2, t = 1 } } }), W.player(12, 10, FULL)
     check(ISAddSheetAction:new(p, d):complete() and has(d), "空門掛得上真床單")
-    check(M.coverOf(d) == nil and W.sent.modData == 1, "床單不會被認成以前的紙箱，也跟大家說了")
+    check(M.coverOf(d) == nil and W.sent.modData == 2, "床單不會被認成以前的紙箱，也跟大家說了")
     ISRemoveSheetAction:new(p, d):complete()
     same(count(p, "Base.Sheet"), 9, "拆下來是床單")
     same(count(p, "Base.Mov_CardboardBox"), 9, "沒有多拿紙箱")
     ISAddSheetAction:new(p, W.door(14, 10, "N", GLASS)):complete()
-    same(W.sent.modData, 1, "沒有舊記錄的門：不用多說")
+    same(W.sent.modData, 2, "沒有舊記錄的門：不用多說")
     return W
 end)
 
@@ -922,24 +937,37 @@ scenario("燒掉的不退", function()
     W.tick(100)
     check(not has(far), "窗那格燒起來，隔壁格的遮布一起沒了")
     none(W.square(20, 9), "隔壁格的遮布也不退")
-    -- 窗在室內那格、遮布在外側：引擎只拿掉窗，遮布是後來自己掉的
-    local out = W.window(30, 10, "N")
-    M.hang(W.player(30, 9, FULL), out, "card")
+    -- 玩家蓋的空窗框會整個燒掉，外側的遮布沒了支撐：引擎不會拿掉它，自己掉的也算燒掉
+    local built = W.built(30, 10, "N")
+    M.hang(W.player(30, 9, FULL), built, "card")
     W.tick(100)
-    W.burn(out.sq)
+    W.burn(built.sq)
     W.tick(100)
-    same(#W.square(30, 9).objs, 0, "窗燒掉了，外側的遮布跟著掉")
-    none(W.square(30, 9), "外側的遮布也不退")
-    -- 地圖上的空窗框燒焦了還在（IsoGridSquare.java:6495-6500），外側的遮布一樣算燒到
-    local shell, chr = W.frame(40, 10, "N"), W.player(40, 9, FULL)
-    M.hang(chr, shell, "bag")
+    same(#W.square(30, 9).objs, 0, "玩家蓋的框燒掉了，外側的遮布跟著沒了")
+    none(W.square(30, 9), "玩家蓋的框燒掉了：不退")
+    -- 地圖上的窗洞燒焦了還在（IsoGridSquare.java:6352-6353），掛在外側的布引擎不會拿掉，同原版床單：留著，撕得下來。
+    -- 不管那格以前焦過沒有、焦黑有沒有被人往那格放東西清掉（:5774）
+    local chr
+    local function hole(label, x, before)
+        local o = W.frame(x, 10, "N")
+        chr = W.player(x, 9, FULL)
+        if before then o.sq.burnt = true end
+        M.hang(chr, o, "bag")
+        W.tick(100)
+        if before then o.sq.burnt = false end
+        W.burn(o.sq)
+        W.tick(100)
+        check(has(o), label .. "：外側的遮布留著")
+        check(tear(chr, o:HasCurtains()) and count(chr, "Base.Garbagebag") == 9, label .. "：撕得下來，拿得回材料")
+    end
+    hole("窗框燒焦", 40)
+    hole("以前就焦的窗框，焦黑剛被清掉馬上又燒", 100, true)
+    local gone, wall = W.window(45, 10, "N"), W.frame(45, 10, "N")
+    M.hang(W.player(45, 9, FULL), gone, "bag")
     W.tick(100)
-    W.burn(shell.sq)
-    check(tear(chr, shell:HasCurtains()) == false, "剛燒到、還沒收走：撕不到")
-    same(count(chr, "Base.Garbagebag"), 8, "剛燒到、還沒收走：不退")
+    W.burn(gone.sq)
     W.tick(100)
-    check(not has(shell), "空窗框燒焦：外側的遮布沒了")
-    none(W.square(40, 9), "空窗框燒焦：不退")
+    check(has(wall), "窗燒掉、牆上的洞還在：外側的遮布留著")
     -- 老早燒過的房子
     W.square(50, 10).burnt, W.square(50, 9).burnt = true, true
     local ruin = W.window(50, 10, "N")
@@ -948,18 +976,16 @@ scenario("燒掉的不退", function()
     W.tick(100)
     check(has(ruin) and tear(chr, ruin:HasCurtains()), "老早燒過的房子：貼得住，也撕得下")
     same(count(chr, "Base.Garbagebag"), 9, "老早燒過的房子：照樣退")
-    -- 剛燒到、還沒收走，就被大錘拆掉；同一個 tick 有人往那格放收音機，焦黑會被引擎清掉
-    for x, label in pairs({ [60] = "剛燒到就用大錘拆", [65] = "剛燒到就用大錘拆，有人放收音機" }) do
-        local hit = W.frame(x, 10, "N")
-        M.hang(W.player(x, 9, FULL), hit, "bag")
-        W.tick(100)
-        W.burn(hit.sq)
-        ISDestroyStuffAction:new(W.chr, hit:HasCurtains()):complete()
-        if x == 65 then hit.sq.burnt = false end
-        W.tick()
-        check(not has(hit), label .. "：拆得掉")
-        none(W.square(x, 9), label .. "：不退，也沒有床單")
-    end
+    -- 窗框焦了、布沒燒到，之後被大錘拆掉：照退。那格早就焦了，不能當成這次燒掉的
+    local hit = W.frame(60, 10, "N")
+    M.hang(W.player(60, 9, FULL), hit, "bag")
+    W.tick(100)
+    W.burn(hit.sq)
+    ISDestroyStuffAction:new(W.chr, hit:HasCurtains()):complete()
+    W.tick()
+    check(not has(hit), "焦掉的窗框上的布用大錘拆：拆得掉")
+    same(ground(W.square(60, 9), "Base.Garbagebag"), 1, "焦掉的窗框上的布用大錘拆：退一個垃圾袋")
+    same(ground(W.square(60, 9), "Base.Sheet"), 0, "焦掉的窗框上的布用大錘拆：沒有床單")
     -- 只燒到遮布自己那格，開口那格沒事
     local beside = W.frame(90, 10, "N")
     M.hang(W.player(90, 9, FULL), beside, "bag")
@@ -968,30 +994,16 @@ scenario("燒掉的不退", function()
     W.tick(100)
     check(not has(beside), "只燒到遮布那格：遮布沒了")
     none(W.square(90, 9), "只燒到遮布那格：不退")
-    -- 貼的時候開口那格早就焦了；後來有人往那格放東西，焦黑被引擎清掉，這次才真的燒到
-    W.square(100, 10).burnt = true
-    local healed = W.frame(100, 10, "N")
-    M.hang(W.player(100, 9, FULL), healed, "bag")
-    W.tick(100)
-    healed.sq.burnt = false
-    W.tick(100)
-    check(has(healed), "舊焦黑被清掉：遮布還在")
-    W.burn(healed.sq)
-    W.tick(100)
-    check(not has(healed), "舊焦黑清掉之後又燒：遮布沒了")
-    none(W.square(100, 9), "舊焦黑清掉之後又燒：不退")
     -- 老早燒過的那格，掛上去之後焦黑會被引擎清掉；這次又燒，要認得出來
-    for _, case in ipairs({ { 70, 9, "外面那格老早燒過，這次燒到開口那格" }, { 80, 10, "開口那格老早燒過，又燒一次" } }) do
-        W.square(case[1], case[2]).burnt = true
-        local again = W.frame(case[1], 10, "N")
-        M.hang(W.player(case[1], case[2], FULL), again, "bag")
-        W.tick(100)
-        check(has(again), case[3] .. "：先貼得住")
-        W.burn(again.sq)
-        W.tick(100)
-        check(not has(again), case[3] .. "：遮布沒了")
-        none(W.square(case[1], case[2]), case[3] .. "：不退")
-    end
+    W.square(80, 10).burnt = true
+    local again = W.frame(80, 10, "N")
+    M.hang(W.player(80, 10, FULL), again, "bag")
+    W.tick(100)
+    check(has(again), "掛布那格老早燒過：先貼得住")
+    W.burn(again.sq)
+    W.tick(100)
+    check(not has(again), "掛布那格老早燒過，又燒一次：遮布沒了")
+    none(again.sq, "掛布那格老早燒過，又燒一次：不退")
     return W
 end)
 

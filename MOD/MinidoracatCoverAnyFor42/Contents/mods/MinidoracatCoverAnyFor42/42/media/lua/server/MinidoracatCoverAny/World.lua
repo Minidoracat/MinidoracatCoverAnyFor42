@@ -26,20 +26,15 @@ local function scatter(sq, fullType, n)
     for _ = 1, n do sq:AddWorldInventoryItem(fullType, ZombRandFloat(0.2, 0.8), ZombRandFloat(0.2, 0.8), 0) end
 end
 
--- 沒坐車、同一層、離不到三格、不是別人的安全屋。窗的遮布可能掛在隔壁格：開口那格與遮布那格（other）都要問
+-- 沒坐車、同一層、離不到三格、不是別人的安全屋。窗的遮布可能掛在隔壁格：開口那格與遮布那格（other）都要問，還沒載入就先不動
 local function reaches(chr, o, other)
     local dx, dy = chr:getX() - o:getX() - 0.5, chr:getY() - o:getY() - 0.5
     return not chr:getVehicle() and math.floor(chr:getZ()) == math.floor(o:getZ()) and dx * dx + dy * dy <= 9
         and SafeHouse.isSafehouseAllowInteract(o:getSquare(), chr)
-        and (other == nil or SafeHouse.isSafehouseAllowInteract(other, chr))
+        and other ~= nil and SafeHouse.isSafehouseAllowInteract(other, chr)
 end
 
--- 遮布是不是燒到了：窗起火會連隔壁格的窗簾一起拿掉（IsoGridSquare.java:6203-6208），所以遮布那格 sq、開口那格 beside 都看。
--- 老早燒過的房子不算：窗簾放上去時引擎會清掉 sq 的焦黑（:5774），beside 的要記在 d.b
-local function burned(sq, beside, d)
-    if sq ~= beside and sq:has(IsoFlagType.burntOut) then return true end
-    return beside ~= nil and not d.b and beside:has(IsoFlagType.burntOut)
-end
+local function scorched(sq) return sq ~= nil and sq:has(IsoFlagType.burntOut) end
 
 -- 貼上 ----------------------------------------------------------------------------------------------
 
@@ -66,7 +61,6 @@ local function hangWindow(chr, o, d)
     end
     sq:AddSpecialObject(curtain, at)
     if curtain:getObjectIndex() < 0 then return nil end
-    d.b = o:getSquare():has(IsoFlagType.burntOut)
     if isServer() then curtain:transmitCompleteItemToClients() else curtain:ToggleDoorSilent() end
     M.watch(curtain)
     return curtain
@@ -112,12 +106,13 @@ function M.hang(chr, o, mat)
     return true
 end
 
--- 原版掛床單完成時只看自己要放的那一側（IsoWindow.java:698）：兩個人從兩邊同時掛會疊成兩片，有遮布就不給掛。
+-- 原版掛床單完成時只看自己要放的那一側（IsoWindow.java:698）：兩個人從兩邊同時掛會疊成兩片，有遮布就什麼都不做。
+-- 回 true 同原版遇到已經有窗簾的時候：回 false 會讓慢一步的人連後面排的動作都被清掉（ISBaseTimedAction.lua:63-65）。
 -- 門的記錄寫在門上，布不在了記錄可能還在（拿掉 MOD 的時候拆的）：掛真床單前清掉，不然會把床單認成以前那片遮布
 local vanillaAdd = ISAddSheetAction.complete
 function ISAddSheetAction:complete()
     local o = self.item
-    if o and M.coverOf(o:HasCurtains()) then return false end
+    if o and M.coverOf(o:HasCurtains()) then return true end
     if instanceof(o, "IsoDoor") and o:hasModData() and o:getModData()[M.KEY] then
         o:getModData()[M.KEY] = nil
         if isServer() then o:transmitModData() end
@@ -141,7 +136,6 @@ function M.tear(chr, o)
         o:removeSheet(chr) -- 引擎會塞一張床單到背包最後，收走
         if items:size() > before then take(items:get(before)) end
     else
-        if burned(o:getSquare(), beside, d) then return false end -- 燒到了：check 馬上會收走，不退
         d.done = true
         o:getSquare():transmitRemoveItemFromSquare(o)
     end
@@ -192,22 +186,22 @@ function ISDestroyStuffAction:complete()
 end
 
 -- 伺服器先送「拿掉物件」的封包才發這個事件（GameServer.java:2913-2919），這時再動同一格，客戶端的物件編號會差一格，
--- 所以記下來等下一個 tick 才掉東西。燒掉的不退，也要等到那時才看得出來：引擎燒完整格才標焦黑（IsoGridSquare.java:6533）
+-- 所以記下來等下一個 tick 才掉東西。
+-- 燒掉的不退，引擎拿掉的才算燒掉：窗起火會連隔壁格的窗簾一起拿掉，整格燒完才標焦黑（IsoGridSquare.java:6203-6208、6533）。
+-- 所以遮布那格 sq、開口那格 beside 有一格這時還沒焦、下一個 tick 焦了，就是燒掉的。sq 不用記：遮布放上去時焦黑就清掉了（:5774）
 local fallen = {}
 local function onRemoved(o)
     local d = M.coverOf(o)
     if not d or d.done then return end
-    local sq, sheet, n = o:getSquare(), nil, M.refund(o)
+    local sq, sheet = o:getSquare(), nil
     local _, beside = M.openingOf(o)
     if instanceof(o, "IsoDoor") then
         -- 大錘拆門、車庫門被打壞都不掉床單
         if o:isDestroyed() and M.doorKind(o) ~= "garage" then sheet = lastSheet(sq) end
-        d.b = sq:has(IsoFlagType.burntOut) -- 門到現在還在，之前的焦黑就不是燒到它
-    else
-        if burned(sq, beside, d) then n = 0 end -- 已經燒到的現在就記：掉東西之前有人往那格放東西，焦黑會被清掉
-        if sledged then sledged.hit = true end
+    elseif sledged then
+        sledged.hit = true
     end
-    fallen[#fallen + 1] = { sq = sq, beside = beside, d = d, sheet = sheet, name = M.INFO[d.m].name, n = n }
+    fallen[#fallen + 1] = { sq = sq, beside = beside, old = scorched(beside), sheet = sheet, name = M.INFO[d.m].name, n = M.refund(o) }
     d.done = true -- 同一個物件會發好幾次：車庫門每片再發一次（RemoveItemFromSquarePacket.java:158-160）、大錘拆牆連拿兩次
 end
 
@@ -217,11 +211,12 @@ local function dropFallen()
     fallen = {}
     for _, f in ipairs(list) do
         if f.sheet and f.sheet:getObjectIndex() >= 0 then f.sq:transmitRemoveItemFromSquare(f.sheet) end
-        if not burned(f.sq, f.beside, f.d) then scatter(f.sq, f.name, f.n) end
+        local burnt = f.sq ~= f.beside and scorched(f.sq) or not f.old and scorched(f.beside)
+        if not burnt then scatter(f.sq, f.name, f.n) end
     end
 end
 
--- 窗破了報紙就掉；整個窗框沒了，遮布跟著掉下來；燒到就沒了。破窗沒有 Lua 事件，只能輪流看 --------------
+-- 窗破了報紙就掉；整個窗框沒了，遮布跟著掉下來。破窗沒有 Lua 事件，只能輪流看 --------------------------
 
 -- 還要不要繼續盯這一片
 local function check(entry)
@@ -230,18 +225,14 @@ local function check(entry)
     if not d or d.done or not M.alive(curtain) then return false end
     local o, there = M.openingOf(curtain)
     if not there then return true end
-    if d.b and not there:has(IsoFlagType.burntOut) then d.b = false end -- 以前的焦黑被清掉了（有人往那格放東西）：之後再焦就是又燒一次
-    local sq, n = curtain:getSquare(), 0
-    if not burned(sq, there, d) then
-        if o and M.sticks(o, d.m) then
-            entry.missing = 0
-            return true
-        end
-        -- 換玻璃會先拆舊的再裝新的：連兩輪都沒有才算。一輪最少 1 個 tick，遮布多時約 30 個
-        entry.missing = entry.missing + 1
-        if not o and entry.missing < 2 then return true end
-        n = M.refund(curtain)
+    if o and M.sticks(o, d.m) then
+        entry.missing = 0
+        return true
     end
+    -- 換玻璃會先拆舊的再裝新的：連兩輪都沒有才算。一輪最少 1 個 tick，遮布多時約 30 個
+    entry.missing = entry.missing + 1
+    if not o and entry.missing < 2 then return true end
+    local sq, n = curtain:getSquare(), scorched(there) and 0 or M.refund(curtain) -- 玩家蓋的框會整個燒掉
     d.done = true
     sq:transmitRemoveItemFromSquare(curtain)
     scatter(sq, M.INFO[d.m].name, n)
