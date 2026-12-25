@@ -1,6 +1,6 @@
 <!-- Steam 指南稿源（英文）：MOD 的完整說明以本指南為準，簡介只放摘要。格式、版面與同步方式見 pz-family-docs/release.md「完整說明：Steam 指南」 -->
 <!-- 標題：📖 Minidoracat Cover Any Door & Window Mod Guide: XXXX -->
-<!-- 摘要：Cover doors and windows with newspaper, cardboard or garbage bags, even glass, sliding and garage doors, so zombies can't see you inside. XXXX -->
+<!-- 摘要：Cover doors and windows with newspaper, cardboard boxes, garbage bags, sheets or tarps, even glass, sliding and garage doors and empty window frames, so zombies can't see you inside. XXXX -->
 === 🚀 Quick Start
 [b]繁體中文版：[/b][url=XXXX]Minidoracat Cover Any Door & Window 完整說明[/url]
 

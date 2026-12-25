@@ -1,4 +1,4 @@
-[b]Cover doors and windows with newspaper, cardboard or garbage bags, even glass, sliding and garage doors, so zombies can't see you inside.[/b]
+[b]Cover doors and windows with newspaper, cardboard boxes, garbage bags, sheets or tarps, even glass, sliding and garage doors and empty window frames, so zombies can't see you inside.[/b]
 
 {{img:XXXX.gif}}
 [i]XXXX (what this clip shows)[/i]
