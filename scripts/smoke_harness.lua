@@ -57,7 +57,7 @@ local function world(mode, sandbox)
     ItemTag = { TAPE = "Tape" }
     IsoFlagType = { burntOut = "burntOut" }
     local clock = 0
-    getTimestampMs = function() clock = clock + 1; return clock end
+    getTimestampMs = function() if not W.sameMs then clock = clock + 1 end return clock end
     Metabolics = {}
     invalidateLighting = function() sent("lighting") end
 
@@ -805,15 +805,26 @@ scenario("燒掉的不退", function()
     W.tick(100)
     check(has(ruin) and tear(chr, ruin:HasCurtains()), "老早燒過的房子：貼得住，也撕得下")
     same(count(chr, "Base.Garbagebag"), 9, "老早燒過的房子：照樣退")
-    -- 剛燒到、還沒收走，就被大錘拆掉
-    local hit = W.frame(60, 10, "N")
-    M.hang(W.player(60, 9, FULL), hit, "bag")
+    -- 剛燒到、還沒收走，就被大錘拆掉；同一個 tick 有人往那格放收音機，焦黑會被引擎清掉
+    for x, label in pairs({ [60] = "剛燒到就用大錘拆", [65] = "剛燒到就用大錘拆，有人放收音機" }) do
+        local hit = W.frame(x, 10, "N")
+        M.hang(W.player(x, 9, FULL), hit, "bag")
+        W.tick(100)
+        W.burn(hit.sq)
+        ISDestroyStuffAction:new(W.chr, hit:HasCurtains()):complete()
+        if x == 65 then hit.sq.burnt = false end
+        W.tick()
+        check(not has(hit), label .. "：拆得掉")
+        none(W.square(x, 9), label .. "：不退，也沒有床單")
+    end
+    -- 只燒到遮布自己那格，開口那格沒事
+    local beside = W.frame(90, 10, "N")
+    M.hang(W.player(90, 9, FULL), beside, "bag")
     W.tick(100)
-    W.burn(hit.sq)
-    ISDestroyStuffAction:new(W.chr, hit:HasCurtains()):complete()
-    W.tick()
-    check(not has(hit), "剛燒到就用大錘拆：拆得掉")
-    none(W.square(60, 9), "剛燒到就用大錘拆：不退，也沒有床單")
+    W.burn(W.square(90, 9))
+    W.tick(100)
+    check(not has(beside), "只燒到遮布那格：遮布沒了")
+    none(W.square(90, 9), "只燒到遮布那格：不退")
     -- 老早燒過的那格，掛上去之後焦黑會被引擎清掉；這次又燒，要認得出來
     for _, case in ipairs({ { 70, 9, "外面那格老早燒過，這次燒到開口那格" }, { 80, 10, "開口那格老早燒過，又燒一次" } }) do
         W.square(case[1], case[2]).burnt = true
@@ -860,6 +871,7 @@ end)
 scenario("開始撕之後，布被別人換成另一片", function()
     local W = world("server")
     local M = W.M
+    W.sameMs = true -- 全部在同一毫秒貼上，也要分得出是哪一片
     local d = W.door(10, 10, "N", GLASS)
     local a, b = W.player(10, 10, FULL), W.player(10, 10, FULL)
     local hangs = {

@@ -90,13 +90,16 @@ local function hangDoor(chr, door, d)
     return true
 end
 
+local lastT = 0 -- 上一片的貼上時間
+
 -- 先掛上去、確定真的在，再扣材料：出了差錯頂多白貼一片，不會白扣東西
 function M.hang(chr, o, mat)
     if not M.INFO[mat] or not M.canHang(chr, o, mat) or not reaches(chr, o) then return false end
     local n, tape = M.cost(mat, M.isLarge(o)), M.tape(mat)
     if not M.canPay(chr, mat, n, tape) then return false end
     local hang = instanceof(o, "IsoDoor") and hangDoor or hangWindow
-    if not hang(chr, o, { m = mat, n = n, t = getTimestampMs() }) then
+    lastT = math.max(getTimestampMs(), lastT + 1) -- 撕的時候靠它認是不是同一片，同一毫秒貼的也要不一樣
+    if not hang(chr, o, { m = mat, n = n, t = lastT }) then
         print("[MinidoracatCoverAnyFor42] could not hang " .. mat .. " at " .. o:getX() .. "," .. o:getY())
         return false
     end
@@ -177,16 +180,17 @@ local fallen = {}
 local function onRemoved(o)
     local d = M.coverOf(o)
     if not d or d.done then return end
-    local sq, sheet = o:getSquare(), nil
+    local sq, sheet, n = o:getSquare(), nil, M.refund(o)
+    local _, beside = M.openingOf(o)
     if instanceof(o, "IsoDoor") then
         -- 大錘拆門、車庫門被打壞都不掉床單
         if o:isDestroyed() and M.doorKind(o) ~= "garage" then sheet = lastSheet(sq) end
         d.b = sq:has(IsoFlagType.burntOut) -- 門到現在還在，之前的焦黑就不是燒到它
-    elseif sledged then
-        sledged.hit = true
+    else
+        if burned(sq, beside, d) then n = 0 end -- 已經燒到的現在就記：掉東西之前有人往那格放東西，焦黑會被清掉
+        if sledged then sledged.hit = true end
     end
-    local _, beside = M.openingOf(o)
-    fallen[#fallen + 1] = { sq = sq, beside = beside, d = d, sheet = sheet, name = M.INFO[d.m].name, n = M.refund(o) }
+    fallen[#fallen + 1] = { sq = sq, beside = beside, d = d, sheet = sheet, name = M.INFO[d.m].name, n = n }
     d.done = true -- 同一個物件會發好幾次：車庫門每片再發一次（RemoveItemFromSquarePacket.java:158-160）、大錘拆牆連拿兩次
 end
 
