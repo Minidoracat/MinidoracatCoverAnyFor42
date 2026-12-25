@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image
 import pzfmt
 from art import MATS, panel
-from openings import LARGE, RECT
+from openings import LARGE, MEDIA as GAME, RECT
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = HERE + "/../.."
 MOD = ROOT + "/MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42"
@@ -30,6 +30,7 @@ CURTAIN = "fixtures_windows_curtains_01_"        # 深度圖借用原版窗簾�
 WINDOW_DEPTH = dict(W=0, E=1, N=2, S=3)
 NORTH_DEPTH, WEST_DEPTH = {2: 18, 3: 3}, {0: 16, 1: 1}         # 平面門布只畫得到這兩張（關著、布在內側與外側），各借哪一張
 FLAT = (("N", .925), ("W", .925), ("N", .80), ("W", .80))     # 推拉門北、推拉門西、車庫門北、車庫門西：(朝向, 上緣)
+SHRINK = .8                                      # 引擎畫門布時縮成幾倍（IsoDoor.java:2222-2239）
 # 報紙透一點暖光；床單不寫，用引擎給窗簾的預設；其他全黑（LightingJNI.java:672-701）
 LIGHT = dict(news=dict(LightFilterIntensity="55", LightFilterR="210", LightFilterG="190", LightFilterB="150"),
              card=dict(LightFilterIntensity="0"), bag=dict(LightFilterIntensity="0"), tarp=dict(LightFilterIntensity="0"), sheet={})
@@ -78,28 +79,47 @@ def window_tiles(mat):
     return tiles, props
 
 
+def door_moves(axis, folded):
+    """引擎畫平面門布時挪多遠（IsoDoor.java:334-477）：每組第幾張 → (右, 下, 畫在鄰格, 沿牆挪一點避開深度圖沒畫到的邊)"""
+    if axis == "N": return {2: (20, 20, False, -.04), 3: (3, 30, True, .012)}
+    return {0: (5, 20, False, 0), 1: (*((22, 28) if folded else (26, 31)), True, 0)}
+
+
 def door_tiles(mat):
-    """推拉門與車庫門關著的圖。引擎畫門布時會把圖縮成 0.8 倍、再移一段寫死的距離，這裡先抵銷。
+    """推拉門與車庫門關著的圖。引擎畫門布時會縮小、再移一段寫死的距離，這裡先抵銷。
     開著的不做圖：車庫門開著引擎不畫布；推拉門開著，原版圖裡門片滑走看不見，布跟著不見才對"""
     tiles = []
     for g, (axis, top) in enumerate(FLAT):
         r = (.02, .98, .035, top)
         for v in (0, 1):
-            f = faces(mat, v, r); base = (g * 2 + v) * 8
-            def put(i, dx, dy, back, folded):
-                tiles.append((f"{NAME}_door_{mat}_{base + i}", warp(f[back, folded], axis, back, *r, out=(160, 320), scale=.8), round(-dx / .8), round(-dy / .8)))
+            f = faces(mat, v, r)
             for folded in (False, True):
-                k = 4 if folded else 0
-                if axis == "N": put(k + 2, 20, 20, False, folded); put(k + 3, 3, 30, True, folded)
-                else: put(k, 5, 20, False, folded); put(k + 1, *((22, 28) if folded else (26, 31)), True, folded)
+                for i, (dx, dy, back, along) in door_moves(axis, folded).items():
+                    im = warp(f[back, folded], axis, back, r[0] + along, r[1] + along, *r[2:], out=(160, 320), scale=SHRINK)
+                    tiles.append((f"{NAME}_door_{mat}_{(g * 2 + v) * 8 + folded * 4 + i}", im, round(-dx / SHRINK), round(-dy / SHRINK)))
     return tiles
 
 
+def trim(name, im, ox, oy):
+    """裁掉透明邊。門的圖不能裁：引擎把深度圖照沒縮的尺寸套上去，整張圖才對得齊，裁了布會少一塊（tileDepth/TileDepthModifier.java:18-50）"""
+    box = (0, 0, *im.size) if f"{NAME}_door_" in name else im.getbbox()
+    return name, im.crop(box), ox + box[0], oy + box[1], im.size
+
+
+def check_doors(tiles):
+    """深度圖是空的地方引擎不畫（media/shaders/tileWithDepth.frag）；照它的算法數每張門布少幾個像素，會缺一塊就停下來"""
+    sheet = np.asarray(Image.open(GAME + "/depthmaps/DEPTH_" + CURTAIN[:-1] + ".png").convert("RGBA")); seen = (sheet[..., 3] > 0) & (sheet[..., 2] > 0)
+    at = lambda p, o, n, full: (max(o, 0) + (p + .5) / n * (min(o + n, full) - max(o, 0))).astype(int)
+    for tile in tiles:
+        name, im, ox, oy, _ = trim(*tile); y, x = np.nonzero(np.asarray(im)[..., 3] >= 128); w, h = im.size
+        d = {**WEST_DEPTH, **NORTH_DEPTH}[int(name.rsplit("_", 1)[1]) % 4]
+        lost = 1 - seen[at(y, oy, h, 256) + d // 8 * 256, at(x, ox, w, 128) + d % 8 * 128].mean()
+        assert lost < .005, f"{name} 會少畫 {lost:.1%}"
+
+
 def pages(tiles, side=2046):
-    """裁掉透明邊，由高到低一排一排放進圖包"""
-    items = []
-    for name, im, ox, oy in tiles:
-        box = im.getbbox(); items.append((name, im.crop(box), ox + box[0], oy + box[1], im.size))
+    """由高到低一排一排放進圖包"""
+    items = [trim(*t) for t in tiles]
     items.sort(key=lambda t: (-t[1].height, t[0])); out = []; row = None
     for name, im, ox, oy, full in items:
         w, h = im.size
@@ -125,6 +145,7 @@ def tileset_block(name, tiles):
 
 def build():
     windows = {m: window_tiles(m) for m in MATS}; doors = {m: door_tiles(m) for m in MATS}
+    check_doors([t for m in MATS for t in doors[m]])
     sheets = pages([t for m in MATS for t in windows[m][0] + doors[m]])
     os.makedirs(MEDIA + "/texturepacks", exist_ok=True)
     with open(f"{MEDIA}/texturepacks/{NAME}.pack", "wb") as f: f.write(pzfmt.write_pack(sheets))
@@ -165,7 +186,7 @@ def build():
 
 def preview(tiles):
     """把遮蔽物疊回原版的窗，檢查對位；原版圖只看，不進 MOD"""
-    from openings import MEDIA as GAME, vanilla_sprites
+    from openings import vanilla_sprites
     want = dict(small=("fixtures_windows_01_25", "walls_exterior_house_01_9"), mid=("walls_commercial_01_81",), tall=("walls_commercial_01_17",), full=("walls_commercial_01_97",),
                 high=("walls_commercial_01_113",), wideL=("fixtures_windows_01_50",), wideR=("fixtures_windows_01_51",))
     game = vanilla_sprites(GAME, {n for p in want.values() for n in p}); cols = len(MATS) + 1
