@@ -19,7 +19,7 @@ local function walkAndCover(chr, o, mat)
     elseif not luautils.walkAdjWindowOrDoor(chr, o:getSquare(), o, true) then
         return
     end
-    ISTimedActionQueue.add(ISMinidoracatCoverAnyAction:new(chr, o, mat))
+    ISTimedActionQueue.add(ISMinidoracatCoverAnyAction:new(chr, o, mat, o:isNorth()))
 end
 
 local function onCover(chr, pieces, mat)
@@ -35,8 +35,8 @@ local function needs(name, have, need)
     return " <LINE> " .. (have >= need and ISInventoryPaneContextMenu.ghs or ISInventoryPaneContextMenu.bhs) .. name .. " " .. have .. "/" .. need
 end
 
--- 五種材料各一項。list＝要遮的那幾片，只有一片也是表
-local function addMaterials(context, title, chr, list)
+-- 五種材料各一項。list＝要遮的那幾片，只有一片也是表；stock＝身上各有多少
+local function addMaterials(context, title, chr, list, stock)
     local sub = ISContextMenu:getNew(context)
     context:addSubMenu(context:addOption(title), sub)
     for _, mat in ipairs(M.MATS) do
@@ -48,7 +48,8 @@ local function addMaterials(context, title, chr, list)
             end
         end
         local option = sub:addGetUpOption(nameOf(mat), chr, onCover, pieces, mat)
-        option.iconTexture = getTexture("MinidoracatCoverAny_" .. mat .. "_2"):splitIcon()
+        local icon = getTexture("MinidoracatCoverAny_" .. mat .. "_2") -- 圖包沒載入時是 nil
+        option.iconTexture = icon and icon:splitIcon()
         option.toolTip = ISWorldObjectContextMenu.addToolTip()
         if n == 0 then
             option.notAvailable = true
@@ -56,9 +57,9 @@ local function addMaterials(context, title, chr, list)
         else
             option.name = option.name .. " x" .. n
             local tape = #pieces * M.tape(mat)
-            local lines = getText("Tooltip_craft_Needs") .. ":" .. needs(nameOf(mat), M.have(chr, mat), n)
-            if tape > 0 then lines = lines .. needs(getText("Tooltip_MinidoracatCoverAny_Tape"), M.haveTape(chr), tape) end
-            option.notAvailable = not M.canPay(chr, mat, n, tape)
+            local lines = getText("Tooltip_craft_Needs") .. ":" .. needs(nameOf(mat), stock[mat], n)
+            if tape > 0 then lines = lines .. needs(getText("Tooltip_MinidoracatCoverAny_Tape"), stock.tape, tape) end
+            option.notAvailable = stock[mat] < n or stock.tape < tape
             option.toolTip.description = lines .. " <LINE> <LINE> <RGB:1,1,1> " .. getBack(mat, n)
         end
     end
@@ -117,7 +118,9 @@ Events.OnFillWorldObjectContextMenu.Add(function(player, context, worldobjects, 
     end
     rename(context)
     if not target then return end
-    addMaterials(context, getText("ContextMenu_MinidoracatCoverAny_Cover"), chr, { target })
+    local stock = { tape = M.haveTape(chr) } -- 開一次選單只把背包翻一遍
+    for _, mat in ipairs(M.MATS) do stock[mat] = M.have(chr, mat) end
+    addMaterials(context, getText("ContextMenu_MinidoracatCoverAny_Cover"), chr, { target }, stock)
     local row = M.row(chr, target)
-    if #row > 1 then addMaterials(context, getText("ContextMenu_MinidoracatCoverAny_Row", #row), chr, row) end
+    if #row > 1 then addMaterials(context, getText("ContextMenu_MinidoracatCoverAny_Row", #row), chr, row, stock) end
 end)

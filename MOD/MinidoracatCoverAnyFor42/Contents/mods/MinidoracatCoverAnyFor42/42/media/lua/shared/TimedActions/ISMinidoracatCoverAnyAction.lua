@@ -1,7 +1,7 @@
 require "TimedActions/ISBaseTimedAction"
 require "MinidoracatCoverAny/Core"
 
--- 把一種材料貼上一扇門、一扇窗或一個空窗框；mat 是 MinidoracatCoverAny.MATS 裡的名字。
+-- 把一種材料貼上一扇門、一扇窗或一個空窗框；mat 是 MinidoracatCoverAny.MATS 裡的名字，north 是 item:isNorth()。
 -- new 的參數名要和欄位名一樣：多人由伺服器照參數名重建這個動作（NetTimedAction.java:36-55）
 ISMinidoracatCoverAnyAction = ISBaseTimedAction:derive("ISMinidoracatCoverAnyAction")
 local M = MinidoracatCoverAny
@@ -36,18 +36,21 @@ function ISMinidoracatCoverAnyAction:stop()
 end
 
 function ISMinidoracatCoverAnyAction:complete()
+    -- 網路上只傳「哪一格的第幾個物件」（NetObject.java:42-68）：同一格先有東西被拆掉，就會變成另一面的開口
+    if not M.canHang(self.character, self.item, self.mat) or self.item:isNorth() ~= self.north then return false end
     return M.hang(self.character, self.item, self.mat)
 end
 
 function ISMinidoracatCoverAnyAction:getDuration()
     if self.character:isTimedActionInstant() then return 1 end
-    return M.time(M.isLarge(self.item) and 150 or 100)
+    return M.time(self.item and M.isLarge(self.item) and 150 or 100) -- 伺服器收到時，那個物件可能已經不在了
 end
 
-function ISMinidoracatCoverAnyAction:new(character, item, mat)
+function ISMinidoracatCoverAnyAction:new(character, item, mat, north)
     local o = ISBaseTimedAction.new(self, character)
     o.item = item
     o.mat = mat
+    o.north = north
     o.maxTime = o:getDuration()
     return o
 end

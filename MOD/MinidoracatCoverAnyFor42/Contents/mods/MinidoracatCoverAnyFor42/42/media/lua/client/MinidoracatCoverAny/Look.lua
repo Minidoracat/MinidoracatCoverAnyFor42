@@ -15,7 +15,8 @@ local function variant(o) return (math.floor(o:getX()) + math.floor(o:getY())) %
 -- 存檔只寫圖塊編號（IsoObject.java:1105-1114、IsoCurtain.java:146-151）。讓我們的圖塊「對外報」原版窗簾的編號，
 -- 單機存進去的就是原版窗簾，拿掉 MOD 也讀得回來；查編號時仍然對到原版那張
 Events.OnLoadedTileDefinitions.Add(function(manager)
-    ready = IsoSpriteManager.instance:getNamedMap():containsKey(TILE .. "tarp_" .. (#M.SHAPES * 16 - 1))
+    local last = IsoSpriteManager.instance:getNamedMap():get(TILE .. "tarp_" .. (#M.SHAPES * 16 - 1))
+    ready = last ~= nil and not last:hasNoTextures()
     if not ready then
         print("[MinidoracatCoverAnyFor42] tiles are missing; covers will look like vanilla curtains")
         return
@@ -56,7 +57,7 @@ end
 -- 門第一次畫布時會把 8 張圖塊鎖死在門物件上（IsoDoor.java:2222-2240），之後拿掉再掛也不換。
 -- 所以每扇掛了布的門先鎖到自己專用的 8 張「槽位」圖塊，換材料只改槽位的內容；原版床單也要先鎖，之後才換得了
 
--- shortcut: 每組最多 64 扇門同時有布（圖塊數固定，見 scripts/covers/build.py），再多的顯示成原版床單；不夠就加圖塊
+-- shortcut: 附近每組最多 64 扇門同時有布（圖塊數固定，見 scripts/covers/build.py），再多的顯示成原版床單；不夠就加圖塊
 local SLOTS = 64
 local used = { swing = {}, north = {}, west = {} } -- 槽位 → 掛在上面的那筆
 local covered, known = {}, {}                      -- 有布（或有過布）的門：清單、門 → true
@@ -68,7 +69,7 @@ local function model(n)
     if not modId then
         local ids = manager:getModIDs()
         for i = 0, ids:size() - 1 do
-            if string.find(ids:get(i), "MinidoracatCoverAnyFor42", 1, true) then modId = ids:get(i) end
+            if manager:findTileset(ids:get(i), TILE .. "swing") then modId = ids:get(i) end
         end
     end
     return manager:getTileProperties(modId, TILE .. "swing", n % 8, math.floor(n / 8))
@@ -107,9 +108,15 @@ local function claim(door)
     if kind == "slide" or kind == "garage" then group = door:isNorth() and "north" or "west" end
     local s = { door = door, group = group, has = true }
     covered[#covered + 1] = s
-    local at
+    local at, idle
     for i = 0, SLOTS - 1 do
-        if not used[group][i] then at = i; break end
+        local other = used[group][i]
+        if not other then at = i; break end
+        if not other.has then idle = i end
+    end
+    if not at and idle then -- 沒有空的，就拿布已經拆掉的那扇的；它的圖塊換不掉，再掛布會長得和這扇一樣
+        at = idle
+        used[group][at].at = nil
     end
     if not at then
         print("[MinidoracatCoverAnyFor42] too many covered doors nearby; this one looks like a plain sheet")

@@ -3,6 +3,7 @@ if isClient() then return end -- 多人客戶端也會載入 media/lua/server
 require "MinidoracatCoverAny/Core"
 require "TimedActions/ISRemoveSheetAction"
 require "TimedActions/ISDestroyStuffAction"
+require "Moveables/ISMoveableSpriteProps"
 
 local M = MinidoracatCoverAny
 local SHEET = "Base.Sheet"
@@ -25,17 +26,27 @@ local function scatter(sq, fullType, n)
     for _ = 1, n do sq:AddWorldInventoryItem(fullType, ZombRandFloat(0.2, 0.8), ZombRandFloat(0.2, 0.8), 0) end
 end
 
--- 同畫面上看得到選單的條件：同一層、走得到旁邊、不是別人的安全屋
+-- 同畫面上看得到選單的條件：沒坐車、同一層、走得到旁邊、不是別人的安全屋
 local function reaches(chr, o)
     local dx, dy = chr:getX() - o:getX() - 0.5, chr:getY() - o:getY() - 0.5
-    return math.floor(chr:getZ()) == math.floor(o:getZ()) and dx * dx + dy * dy <= 9
+    return not chr:getVehicle() and math.floor(chr:getZ()) == math.floor(o:getZ()) and dx * dx + dy * dy <= 9
         and SafeHouse.isSafehouseAllowInteract(o:getSquare(), chr)
+end
+
+-- 遮布那一格和它遮的開口那一格，有幾格燒焦了。窗起火會連隔壁格的窗簾一起拿掉（IsoGridSquare.java:6203-6208），
+-- 所以兩格都看；和還好好的時候比，變多了才是這次燒的，老早燒過的房子不算
+local function burnt(o)
+    local sq, _, beside = o:getSquare(), nil, nil
+    if instanceof(o, "IsoCurtain") then _, beside = M.openingOf(o) end
+    local n = sq:has(IsoFlagType.burntOut) and 1 or 0
+    if beside and beside ~= sq and beside:has(IsoFlagType.burntOut) then n = n + 1 end
+    return n
 end
 
 -- 貼上 ----------------------------------------------------------------------------------------------
 
 local hung, cursor = {}, 0 -- 掛在窗上的遮布，每個 tick 輪流檢查幾片
-function M.watch(curtain) hung[#hung + 1] = { curtain = curtain, missing = 0 } end
+function M.watch(curtain) hung[#hung + 1] = { curtain = curtain, missing = 0, burnt = burnt(curtain) } end
 
 local function hangWindow(chr, o, d)
     local sq, north = o:getAddSheetSquare(chr), o:isNorth()
@@ -84,11 +95,11 @@ end
 
 -- 先掛上去、確定真的在，再扣材料：出了差錯頂多白貼一片，不會白扣東西
 function M.hang(chr, o, mat)
-    if not M.INFO[mat] or not reaches(chr, o) or not M.canHang(chr, o, mat) then return false end
+    if not M.INFO[mat] or not M.canHang(chr, o, mat) or not reaches(chr, o) then return false end
     local n, tape = M.cost(mat, M.isLarge(o)), M.tape(mat)
     if not M.canPay(chr, mat, n, tape) then return false end
     local hang = instanceof(o, "IsoDoor") and hangDoor or hangWindow
-    if not hang(chr, o, { m = mat, n = n }) then
+    if not hang(chr, o, { m = mat, n = n, t = getTimestampMs() }) then
         print("[MinidoracatCoverAnyFor42] could not hang " .. mat .. " at " .. o:getX() .. "," .. o:getY())
         return false
     end
@@ -108,10 +119,10 @@ function M.tear(chr, o)
     if instanceof(o, "IsoDoor") then
         o:getModData()[M.KEY] = nil
         if isServer() then o:transmitModData() end
-        o:removeSheet(chr) -- 引擎會塞一張床單到背包最後，收走
         local items = chr:getInventory():getItems()
-        local last = items:get(items:size() - 1)
-        if last:getFullType() == SHEET then take(last) end
+        local before = items:size()
+        o:removeSheet(chr) -- 引擎會塞一張床單到背包最後，收走
+        if items:size() > before then take(items:get(before)) end
     else
         d.done = true
         o:getSquare():transmitRemoveItemFromSquare(o)
@@ -122,8 +133,24 @@ end
 
 local vanillaRemove = ISRemoveSheetAction.complete
 function ISRemoveSheetAction:complete()
-    if M.coverOf(self.item) then return M.tear(self.character, self.item) end
+    local d = M.coverOf(self.item)
+    -- 門還是同一扇，布可能已經被別人撕掉又掛了新的：慢一步的動作不能把新的拆走
+    if (d and d.t) ~= self.coverAny then return false end
+    if d then return M.tear(self.character, self.item) end
     return vanillaRemove(self)
+end
+
+-- 伺服器上的遮布用的是原版窗簾的圖塊，原版能當家具搬走或拆解，會另外給一份東西。正常的客戶端看不到這兩個選項，
+-- 改過的客戶端能靠它一直刷，所以在最後一步擋掉
+local vanillaPickUp = ISMoveableSpriteProps.pickUpMoveableInternal
+function ISMoveableSpriteProps:pickUpMoveableInternal(chr, sq, o, sprInstance, spriteName, createItem, rotating)
+    if instanceof(o, "IsoCurtain") and M.coverOf(o) then return nil end
+    return vanillaPickUp(self, chr, sq, o, sprInstance, spriteName, createItem, rotating)
+end
+local vanillaScrap = ISMoveableSpriteProps.scrapObjectInternal
+function ISMoveableSpriteProps:scrapObjectInternal(chr, scrapDef, sq, o, scrapResult, chance, perkName)
+    if instanceof(o, "IsoCurtain") and M.coverOf(o) then return 0 end
+    return vanillaScrap(self, chr, scrapDef, sq, o, scrapResult, chance, perkName)
 end
 
 -- 被打壞、拆掉 --------------------------------------------------------------------------------------
@@ -155,21 +182,20 @@ function ISDestroyStuffAction:complete()
 end
 
 -- 伺服器先送「拿掉物件」的封包才發這個事件（GameServer.java:2913-2919），這時再動同一格，客戶端的物件編號會差一格，
--- 所以記下來等下一個 tick 才掉東西
+-- 所以記下來等下一個 tick 才掉東西。燒掉的不退，也要等到那時才看得出來：引擎燒完整格才標焦黑（IsoGridSquare.java:6533）
 local fallen = {}
 local function onRemoved(o)
     local d = M.coverOf(o)
     if not d or d.done then return end
-    local sq, sheet = o:getSquare(), nil
+    local sheet
     if instanceof(o, "IsoDoor") then
         -- 大錘拆門、車庫門被打壞都不掉床單
-        if o:isDestroyed() and M.doorKind(o) ~= "garage" then sheet = lastSheet(sq) end
+        if o:isDestroyed() and M.doorKind(o) ~= "garage" then sheet = lastSheet(o:getSquare()) end
     elseif sledged then
         sledged.hit = true
     end
-    local n = sq:haveFire() and 0 or M.refund(o) -- 燒掉的沒得退
+    fallen[#fallen + 1] = { o = o, sheet = sheet, name = M.INFO[d.m].name, n = M.refund(o), burnt = burnt(o) }
     d.done = true -- 同一個物件會發好幾次：車庫門每片再發一次（RemoveItemFromSquarePacket.java:158-160）、大錘拆牆連拿兩次
-    fallen[#fallen + 1] = { sq = sq, sheet = sheet, name = M.INFO[d.m].name, n = n }
 end
 
 local function dropFallen()
@@ -177,8 +203,9 @@ local function dropFallen()
     local list = fallen
     fallen = {}
     for _, f in ipairs(list) do
-        if f.sheet and f.sheet:getObjectIndex() >= 0 then f.sq:transmitRemoveItemFromSquare(f.sheet) end
-        scatter(f.sq, f.name, f.n)
+        local sq = f.o:getSquare()
+        if f.sheet and f.sheet:getObjectIndex() >= 0 then sq:transmitRemoveItemFromSquare(f.sheet) end
+        if burnt(f.o) <= f.burnt then scatter(sq, f.name, f.n) end
     end
 end
 
@@ -189,16 +216,16 @@ local function check(entry)
     local curtain = entry.curtain
     local d = M.coverOf(curtain)
     if not d or d.done or not M.alive(curtain) then return false end
-    local o, loaded = M.openingOf(curtain)
-    if not loaded then return true end
+    local o, there = M.openingOf(curtain)
+    if not there then return true end
     if o and M.sticks(o, d.m) then
-        entry.missing = 0
+        entry.missing, entry.burnt = 0, burnt(curtain)
         return true
     end
-    -- 換玻璃、搬窗會先拆後裝，中間有一瞬間找不到開口：連兩輪都沒有才算
+    -- 換玻璃會先拆舊的再裝新的：連兩輪都沒有才算。一輪最少 1 個 tick，遮布多時約 30 個
     entry.missing = entry.missing + 1
     if not o and entry.missing < 2 then return true end
-    local sq, n = curtain:getSquare(), M.refund(curtain)
+    local sq, n = curtain:getSquare(), burnt(curtain) > entry.burnt and 0 or M.refund(curtain)
     d.done = true
     sq:transmitRemoveItemFromSquare(curtain)
     scatter(sq, M.INFO[d.m].name, n)

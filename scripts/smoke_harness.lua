@@ -8,12 +8,14 @@
 - 布的圖塊在第一次問的時候鎖死在門上，之後不換
 - 被打壞的門掉一張床單，車庫門不掉；車庫門的移除事件會重複發
 - OnObjectAboutToBeRemoved 裡不能拿掉那個物件，也不該動同一格
+- 燒掉：門窗與窗簾先被拿掉，整格燒完才標焦黑；車庫門每一片的格子都會被燒一次
 - Java 例外不會中斷 Lua：記一筆錯誤、回 nil（fault）。每個情境最後都要求沒有錯誤
 
 限制：這是標準 Lua，不是 Kahlua；長相、光線、封包先後要實機（.claude/skills/coverany-e2e/）。
 ]]
 
-local MEDIA = "MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42/42/media/lua"
+local MOD = "MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42/42/media"
+local MEDIA = MOD .. "/lua"
 local CURTAIN = "fixtures_windows_curtains_01_"
 
 local failures = 0
@@ -53,6 +55,9 @@ local function world(mode, sandbox)
     SandboxVars = { MinidoracatCoverAny = { SmallCost = 1, LargeCost = 2, TapeUses = 1, TimeMultiplier = 1, NewspaperNeedsGlass = true } }
     for k, v in pairs(sandbox or {}) do SandboxVars.MinidoracatCoverAny[k] = v end
     ItemTag = { TAPE = "Tape" }
+    IsoFlagType = { burntOut = "burntOut" }
+    local clock = 0
+    getTimestampMs = function() clock = clock + 1; return clock end
     Metabolics = {}
     invalidateLighting = function() sent("lighting") end
 
@@ -86,6 +91,7 @@ local function world(mode, sandbox)
     function Sprite:getName() return self.name end
     function Sprite:getID() return self.id end
     function Sprite:LoadSingleTexture(n) self.art = n end
+    function Sprite:hasNoTextures() return W.noArt == true end
     getSprite = function(n)
         if not named[n] then nextId = nextId + 1; named[n] = Sprite.make({ name = n, id = nextId, art = n }); byId[nextId] = named[n] end
         return named[n]
@@ -95,13 +101,14 @@ local function world(mode, sandbox)
     IsoSprite = { setSpriteID = function(_, id, s) if byId[s.id] then byId[s.id] = nil; s.id = id; byId[id] = s end end } -- IsoSprite.java
     W.models = {}
     SpriteModelManager = { getInstance = function() return {
-        getModIDs = function() return jlist({ "game", "\\MinidoracatCoverAnyFor42" }) end,
+        getModIDs = function() return jlist({ "game", "\\MinidoracatCoverAnyFor42", "\\MinidoracatCoverAnyFor42_Patch" }) end,
+        findTileset = function(_, id, sheet) return id == "\\MinidoracatCoverAnyFor42" and sheet == "MinidoracatCoverAny_swing" and {} or nil end,
         getTileProperties = function(_, id, sheet, col, row)
             assert(id == "\\MinidoracatCoverAnyFor42" and sheet == "MinidoracatCoverAny_swing" and col < 8 and row < 64)
             return { setModelScriptName = function(_, n) W.models[row * 8 + col] = n end }
         end,
     } end }
-    getTexture = function(n) return { splitIcon = function() return "icon:" .. n end } end
+    getTexture = function(n) return not W.noArt and { splitIcon = function() return "icon:" .. n end } or nil end
     W.byId, W.sprite = byId, function(n) return named[n] end
 
     -- 物品 -------------------------------------------------------------------------------------------
@@ -171,7 +178,7 @@ local function world(mode, sandbox)
     function Square:getSpecialObjects() return jlist(self.specials) end
     function Square:getWorldObjects() return jlist(self.items) end
     function Square:isFree() return not self.full end
-    function Square:haveFire() return self.fire == true end
+    function Square:has(flag) return flag == "burntOut" and self.burnt == true end
     function Square:RecalcProperties() sent("recalc") end
     function Square:AddSpecialObject(o, at)
         table.insert(self.objs, at >= 0 and at + 1 or #self.objs + 1, o)
@@ -305,6 +312,27 @@ local function world(mode, sandbox)
         return place(Door, x, y, 0, side, sprite, f)
     end
     W.square = function(x, y) return squareAt(x, y, 0) end
+    -- 燒掉一格（IsoGridSquare.BurnWalls，:6183-6538；車庫門：IsoObjectUtils.java:64-82）
+    function W.burn(sq, single)
+        for _, o in ipairs({ table.unpack(sq.specials) }) do
+            if o.is.IsoWindow then -- IsoWindow.removeSheet（:638-667）：窗那格不在室內就去隔壁格找，拿掉那格第一片窗簾
+                local s = not sq.outside and sq or o.north and squareAt(sq.x, sq.y - 1, sq.z) or squareAt(sq.x - 1, sq.y, sq.z)
+                for _, c in ipairs(s.specials) do if c.is.IsoCurtain then s:transmitRemoveItemFromSquare(c) break end end
+            end
+        end
+        for _, o in ipairs(sq.burnt and {} or { table.unpack(sq.objs) }) do
+            local parts = { o }
+            if o.is.IsoDoor and o.spr.name:find("garage") then
+                parts = { IsoDoor.getGarageDoorFirst(o) }
+                while IsoDoor.getGarageDoorNext(parts[#parts]) do parts[#parts + 1] = IsoDoor.getGarageDoorNext(parts[#parts]) end
+                for _, p in ipairs(single and {} or parts) do if p ~= o then W.burn(p.sq, true) end end
+            end
+            if o.is.IsoDoor or o.is.IsoWindow or o.is.IsoCurtain then
+                for _, p in ipairs(parts) do p.sq:transmitRemoveItemFromSquare(p) end
+            end
+        end
+        sq.burnt = true
+    end
 
     -- 人 ---------------------------------------------------------------------------------------------
     local Player = class("IsoPlayer")
@@ -331,10 +359,13 @@ local function world(mode, sandbox)
     function Base:isStarted() return self.started end
     ISBaseTimedAction = Base
     ISRemoveSheetAction = Base:derive()
-    function ISRemoveSheetAction:new(chr, item) local o = Base.new(self, chr); o.item = item; return o end
+    function ISRemoveSheetAction:new(chr, item) local o = Base.new(self, chr); o.item = item; o.maxTime = o:getDuration(); return o end
     function ISRemoveSheetAction:getDuration() return self.character:isTimedActionInstant() and 1 or 50 end
     function ISRemoveSheetAction:isValid() return self.item:getObjectIndex() ~= -1 and (instanceof(self.item, "IsoCurtain") or self.item:HasCurtains() ~= nil) end
-    function ISRemoveSheetAction:complete() self.item:removeSheet(self.character); return true end
+    function ISRemoveSheetAction:complete()
+        if instanceof(self.item, "IsoCurtain") or instanceof(self.item, "IsoDoor") then self.item:removeSheet(self.character) end
+        return true
+    end
     ISDestroyStuffAction = Base:derive()
     function ISDestroyStuffAction:new(chr, item) local o = Base.new(self, chr); o.item = item; return o end
     function ISDestroyStuffAction:complete()
@@ -353,6 +384,10 @@ local function world(mode, sandbox)
         sq:transmitRemoveItemFromSquare(o)
         return true
     end
+    -- 搬家具、拆家具：把物件拿掉、另外給東西（ISMoveableSpriteProps.lua:1380、3696）
+    ISMoveableSpriteProps = {}
+    function ISMoveableSpriteProps:pickUpMoveableInternal(chr, sq, o) sq:transmitRemoveItemFromSquare(o); return chr.inv:AddItem("Base.Mov_WhiteCurtain") end
+    function ISMoveableSpriteProps:scrapObjectInternal(chr, _, sq, o) sq:transmitRemoveItemFromSquare(o); chr.inv:AddItem("Base.RippedSheets"); return 1 end
 
     -- 選單 -------------------------------------------------------------------------------------------
     local subs = {}
@@ -512,6 +547,11 @@ scenario("不該貼的都貼不上，也不扣東西", function()
     refuse("牢房鐵柵門貼報紙", W.player(28, 10, FULL), W.door(28, 10, "N", "location_community_police_01_5"), "news")
     refuse("破窗貼報紙", W.player(30, 10, FULL), W.window(30, 10, "N", nil, { broken = true }), "news")
     refuse("空窗框貼報紙", W.player(32, 10, FULL), W.frame(32, 10, "N"), "news")
+    W.square(36, 10).full, W.square(38, 10).full = true, true
+    refuse("門前那格被家具佔住", W.player(36, 10, FULL), W.door(36, 10, "N", GLASS), "bag")
+    check(M.hang(W.player(38, 10, FULL), W.window(38, 10, "N"), "bag"), "窗前那格被家具佔住：站旁邊也貼得到")
+    local driver = W.player(40, 10, FULL); driver.car = {}
+    refuse("坐在車上", driver, W.window(40, 10, "N"), "bag")
     local chr = W.player(34, 10, FULL)
     local twice = W.window(34, 10, "N")
     M.hang(chr, twice, "bag")
@@ -674,8 +714,10 @@ scenario("被打壞、拆掉", function()
     W.twice = true
     broken("車庫門（事件發兩次）", 16, "walls_garage_02_51", "card", "Base.Mov_CardboardBox", 2, smash)
     W.twice = nil
-    broken("燒掉", 18, GLASS, "bag", "Base.Garbagebag", 0, function(d) d.sq.fire = true; d.sq:transmitRemoveItemFromSquare(d) end)
+    broken("燒掉", 18, GLASS, "bag", "Base.Garbagebag", 0, function(d) W.burn(d.sq) end)
     broken("大錘拆門", 20, GLASS, "tarp", "Base.Tarp", 1, function(d) ISDestroyStuffAction:new(W.chr, d):complete() end)
+    W.square(22, 10).burnt = true
+    broken("老早燒過的房子", 22, GLASS, "bag", "Base.Garbagebag", 2, smash)
     local function sledge(label, x, from, target, wall)
         local w = W.window(x, 10, "N", TALL)
         w.sq:AddWorldInventoryItem("Base.Sheet")
@@ -703,6 +745,39 @@ scenario("被打壞、拆掉", function()
     return W
 end)
 
+scenario("燒掉的不退", function()
+    local W = world("sp")
+    local M = W.M
+    local function none(sq, label) same(#sq.items, 0, label) end
+    local gate = {}
+    for i = 1, 4 do
+        gate[i] = W.door(9 + i, 10, "N", "walls_garage_02_" .. (i == 1 and 51 or i == 4 and 53 or 52))
+        M.hang(W.player(9 + i, 10, FULL), gate[i], "card")
+    end
+    W.tick()
+    W.burn(gate[2].sq)
+    W.tick()
+    for i = 1, 4 do none(gate[i].sq, "車庫門燒一片，第 " .. i .. " 片不退") end
+    -- 窗在室外那格、遮布在室內那格
+    local far = W.window(20, 10, "N")
+    far.sq.outside = true
+    M.hang(W.player(20, 9, FULL), far, "card")
+    W.tick()
+    W.burn(far.sq)
+    W.tick(100)
+    check(not has(far), "窗那格燒起來，隔壁格的遮布一起沒了")
+    none(W.square(20, 9), "隔壁格的遮布也不退")
+    -- 窗在室內那格、遮布在外側：引擎只拿掉窗，遮布是後來自己掉的
+    local out = W.window(30, 10, "N")
+    M.hang(W.player(30, 9, FULL), out, "card")
+    W.tick(100)
+    W.burn(out.sq)
+    W.tick(100)
+    same(#W.square(30, 9).objs, 0, "窗燒掉了，外側的遮布跟著掉")
+    none(W.square(30, 9), "外側的遮布也不退")
+    return W
+end)
+
 scenario("兩個人同時撕", function()
     local W = world("server")
     local M = W.M
@@ -723,7 +798,94 @@ scenario("兩個人同時撕", function()
     same(W.sent["take Base.Garbagebag"], 2, "扣掉的 2 個垃圾袋有同步")
     same(W.sent["give Base.Garbagebag"], 2, "退回的 2 個垃圾袋有同步")
     M.hang(a, w, "card")
-    check(tear(b, w:HasCurtains() or c) == false or not has(w), "站遠的人撕不到")
+    b.x = 14.5 -- 窗在 10.5
+    local sent = W.sent.recalc
+    check(tear(b, w:HasCurtains()) == false and has(w), "離窗 4 格的人撕不到")
+    same(count(b, "Base.Mov_CardboardBox"), 9, "撕不到就沒拿到紙箱")
+    same(W.sent.recalc, sent, "撕不到就什麼都沒動")
+    return W
+end)
+
+scenario("開始撕之後，布被別人換成另一片", function()
+    local W = world("server")
+    local M = W.M
+    local d = W.door(10, 10, "N", GLASS)
+    local a, b = W.player(10, 10, FULL), W.player(10, 10, FULL)
+    local hangs = {
+        ["紙箱"] = function() M.hang(a, d, "card") end,
+        ["垃圾袋"] = function() M.hang(a, d, "bag") end,
+        ["原版床單"] = function() d:addSheet(a) end,
+    }
+    for _, case in ipairs({ { "紙箱", "垃圾袋" }, { "紙箱", "紙箱" }, { "紙箱", "原版床單" }, { "原版床單", "紙箱" } }) do
+        local label = case[1] .. "換成" .. case[2]
+        hangs[case[1]]()
+        local slow = ISRemoveSheetAction:new(b, d)
+        ISRemoveSheetAction:new(a, d):complete()
+        check(not has(d), label .. "：先撕掉")
+        hangs[case[2]]()
+        local before = #b.inv.list
+        check(slow:complete() == false and has(d), label .. "：慢一步的人拆不到新的")
+        same(#b.inv.list, before, label .. "：慢一步的人什麼都沒拿到")
+        check(ISRemoveSheetAction:new(a, d):complete() and not has(d), label .. "：重新撕就撕得下")
+    end
+    return W
+end)
+
+scenario("改過的客戶端、送到時物件已經變了", function()
+    local W = world("server", { LargeCost = 5 })
+    local M = W.M
+    local chr = W.player(10, 10, FULL)
+    local function boxes() return count(chr, "Base.Mov_CardboardBox") end
+    local w = W.window(10, 10, "N")
+    -- 份數與尺寸被亂改：退的不會比現在貼一片多，也不會是小數或負的
+    for _, case in ipairs({ { "99", 99, 1 }, { "1.5", 1.5, 1 }, { "0.5", 0.5, 0 }, { "-1", -1, 0 }, { "NaN", 0 / 0, 0 }, { "字串", "9", 0 } }) do
+        M.hang(chr, w, "card")
+        local d = w:HasCurtains():getModData().MinidoracatCoverAny
+        d.n, d.s = case[2], "high"
+        local before = boxes()
+        check(tear(chr, w:HasCurtains()), "份數改成 " .. case[1] .. "：撕得下")
+        same(boxes(), before + case[3], "份數改成 " .. case[1] .. "：退 " .. case[3] .. " 份")
+        chr.inv:AddItem("Base.Mov_CardboardBox")
+    end
+    -- 記錄寫在別種物件上
+    local fake = W.board(20, 10, "N")
+    fake.md = { MinidoracatCoverAny = { m = "card", n = 5, s = "high" } }
+    fake.sq:transmitRemoveItemFromSquare(fake)
+    W.tick()
+    same(#fake.sq.items, 0, "寫在木板上的記錄不掉東西")
+    -- 把遮布當家具搬走、拆解
+    M.hang(chr, w, "card")
+    local cover, before = w:HasCurtains(), #chr.inv.list
+    ISMoveableSpriteProps:pickUpMoveableInternal(chr, cover.sq, cover, nil, "x", true, false)
+    same(ISMoveableSpriteProps:scrapObjectInternal(chr, {}, cover.sq, cover, nil, 0, "x"), 0, "遮布不能當家具拆解")
+    check(has(w) and #chr.inv.list == before, "遮布不能當家具搬走")
+    local plain = W.window(12, 10, "N")
+    plain.sq:AddSpecialObject(IsoCurtain.new(nil, plain.sq, CURTAIN .. "46", true), -1)
+    check(ISMoveableSpriteProps:pickUpMoveableInternal(chr, plain.sq, plain:HasCurtains(), nil, "x", true, false) and not has(plain), "原版窗簾照樣搬得走")
+    M.hang(chr, W.door(11, 10, "N", GLASS), "tarp")
+    same(ISMoveableSpriteProps:scrapObjectInternal(chr, {}, W.square(11, 10), W.square(11, 10).objs[1], nil, 0, "x"), 1, "貼了遮布的門照樣能拆解")
+    W.tick()
+    same(ground(W.square(11, 10), "Base.Tarp"), 1, "拆解門：篷布掉在地上")
+    -- 物件編號變了
+    local north, west = W.window(14, 10, "N"), W.window(14, 10, "W")
+    local near = W.player(14, 10, FULL)
+    local action = ISMinidoracatCoverAnyAction:new(near, north, "bag", true)
+    action.item = west
+    check(action:complete() == false and not has(west), "指到同一格的另一面：取消")
+    action.item = north
+    check(action:complete() and has(north), "指對了就貼上")
+    check(ISMinidoracatCoverAnyAction:new(near, nil, "bag", true):complete() == false, "要貼的東西已經不在：取消")
+    before = #near.inv.list
+    ISRemoveSheetAction:new(near, nil):complete()
+    same(#near.inv.list, before, "要撕的東西已經不在：什麼都不給")
+    -- 引擎沒有把床單塞進來：不能把別的東西當成床單收走
+    local door = W.door(16, 10, "N", GLASS)
+    M.hang(near, door, "bag")
+    door.removeSheet = function(self) self.sheet = false end
+    near.inv:AddItem("Base.Sheet")
+    before = count(near, "Base.Sheet")
+    tear(near, door)
+    same(count(near, "Base.Sheet"), before, "自己的床單沒有被收走")
     return W
 end)
 
@@ -822,6 +984,44 @@ scenario("長相：門的槽位", function()
     return W
 end)
 
+scenario("長相：輪流貼過很多扇門", function()
+    local W = world("sp")
+    local M = W.M
+    local last, name
+    for i = 1, 70 do
+        last = W.door(100 + i, 50, "N", GLASS)
+        local chr = W.player(100 + i, 50, FULL)
+        M.hang(chr, last, "bag")
+        W.tick()
+        name = last:getCurtainSprite().name
+        if i < 70 then tear(chr, last) W.tick() end
+    end
+    check(name:find("^MinidoracatCoverAny_swing_"), "布已經拆掉的門會讓出槽位")
+    check(W.models[tonumber(name:match("(%d+)$"))]:find("_bag"), "讓出來的槽位換成新的那扇的材料")
+    return W
+end)
+
+scenario("圖包裡每一張都在", function()
+    local W = world("sp")
+    local file = assert(io.open(MOD .. "/texturepacks/MinidoracatCoverAny.pack", "rb"))
+    local pack = file:read("*a")
+    file:close()
+    local missing = {}
+    local function want(name) -- 名字前面是 4 個位元組的長度，所以 _1 不會認成 _10
+        if not pack:find(string.char(#name, 0, 0, 0) .. name, 1, true) then missing[#missing + 1] = name end
+    end
+    -- 推拉門開關、內外側都會用到（IsoDoor.java:333-460）；車庫門開著不畫布，只用得到自己那一軸的兩張
+    local used = { [0] = { 0, 1, 2, 3 }, { 0, 1, 2, 3 }, { 2, 3 }, { 0, 1 } }
+    for _, mat in ipairs(W.M.MATS) do
+        for n = 0, #W.M.SHAPES * 16 - 1 do want("MinidoracatCoverAny_" .. mat .. "_" .. n) end
+        for g = 0, 3 do for v = 0, 1 do for _, i in ipairs(used[g]) do for folded = 0, 4, 4 do
+            want("MinidoracatCoverAny_door_" .. mat .. "_" .. ((g * 2 + v) * 8 + i + folded))
+        end end end end
+    end
+    same(table.concat(missing, " "), "", "窗 560 張、門 240 張")
+    return W
+end)
+
 scenario("多人客戶端：只管長相", function()
     local W = world("client")
     local M = W.M
@@ -847,19 +1047,24 @@ scenario("多人客戶端：只管長相", function()
     check(W.sent.vispoly == 1 and W.sent.lighting == 1, "別人拆掉門布：重算視線")
     local chr = W.player(12, 10, FULL)
     d.sheet = true
+    d.md = { MinidoracatCoverAny = { m = "bag", n = 2, t = 1 } }
     local action = ISRemoveSheetAction:new(chr, d)
     check(action:isValid(), "可以開始撕")
     action.started, d.sheet, d.md = true, false, {}
     check(action:isValid(), "開始之後遮布消失：動作不取消，後面排的才不會被清掉")
-    local plain = ISRemoveSheetAction:new(chr, W.window(14, 10, "N"):HasCurtains() or w:HasCurtains())
-    check(plain:isValid(), "原版窗簾照原版判斷")
+    d.sheet = true
+    action = ISRemoveSheetAction:new(chr, d)
+    action.started = true
+    check(action:isValid(), "原版床單照原版判斷：還在就繼續")
+    d.sheet = false
+    check(not action:isValid(), "原版床單照原版判斷：不見了就取消")
     return W
 end)
 
-scenario("圖塊沒載入：照原版窗簾顯示，功能不受影響", function()
+scenario("圖包沒載入：照原版窗簾顯示，功能不受影響", function()
     local W = world("sp")
-    -- 重新觸發一次載入事件，這次沒有我們的圖塊
-    IsoSpriteManager.instance.getNamedMap().containsKey = function() return false end
+    -- 重新觸發一次載入事件，這次圖塊有定義、但都沒有圖
+    W.noArt = true
     W.fire("OnLoadedTileDefinitions", {})
     local w, chr = W.window(10, 10, "N"), W.player(10, 10, FULL)
     check(W.M.hang(chr, w, "bag"), "貼得上")
@@ -867,6 +1072,12 @@ scenario("圖塊沒載入：照原版窗簾顯示，功能不受影響", functio
     same(w:HasCurtains().spr.name, CURTAIN .. "74", "看起來是原版窗簾")
     check(tear(chr, w:HasCurtains()), "撕得下")
     same(count(chr, "Base.Garbagebag"), 9, "退料照常")
+    local menu = W.menu({ w })
+    local sub = menu:getSubMenu(menu.options[1].subOption)
+    same(#sub.options, 5, "選單照樣開得出來")
+    W.click(sub.options[3])
+    W.runQueue()
+    check(has(w), "從選單貼得上")
     return W
 end)
 
@@ -876,6 +1087,7 @@ scenario("選單", function()
     local w = W.window(10, 10, "N")
     local chr = W.player(10, 10, { ["Base.Newspaper"] = 1, ["Base.Garbagebag"] = 1, ["Base.DuctTape"] = 1 })
     local menu = W.menu({ w })
+    check(menu:getSubMenu(menu.options[1].subOption).options[1].iconTexture == "icon:MinidoracatCoverAny_news_2", "材料旁邊有小圖")
     same(#menu.options, 1, "一扇窗只有「遮起來」")
     local sub = menu:getSubMenu(menu.options[1].subOption)
     same(#sub.options, 5, "五種材料")

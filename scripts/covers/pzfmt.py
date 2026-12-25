@@ -1,16 +1,16 @@
-"""PZPK v1 texture pack + tdef v1 tile definition: writer and reverse reader (B42 42.21.0).
+"""PZPK v1 texture pack + tdef v1 tile definition: writer and reverse reader (checked against 42.23.0).
 
 Readers mirror the engine loaders line by line:
-  .pack   TexturePackDevice.initMetaData/readPage (fileSystem/TexturePackDevice.java:80-150):
+  .pack   TexturePackDevice.initMetaData/readPage (fileSystem/TexturePackDevice.java:81-151):
           "PZPK" + int version(1) + int pageCount; page = str name, int nEntries, int mask,
           nEntries x (str name, int x, y, w, h, ox, oy, fx, fy), int pngLen, png bytes.
           Strings are int length + bytes (TexturePackPage.ReadString :92-101); ints little-endian (:48-62).
-          Sub-texture = page.split(x,y,w,h), offsetX/Y = ox/oy, widthOrig/heightOrig = fx/fy (TexturePackPage.java:131-142).
-  .tiles  IsoWorld.LoadTileDefinitions (iso/IsoWorld.java:636-760):
+          Sub-texture = page.split(x,y,w,h), offsetX/Y = ox/oy, widthOrig/heightOrig = fx/fy (TexturePackPage.java:129-137).
+  .tiles  IsoWorld.LoadTileDefinitions (iso/IsoWorld.java:646-772):
           "tdef" + int version(1) + int nTilesets; tileset = line name, line imageName, int wTiles, int hTiles,
           int tilesetNumber (1..512 for mod files), int nTiles (<=512); tile = int nProps, nProps x (line key, line value).
-          Lines end with LF; CR throws (IsoWorld.readString :611-630). Sprite name = <name>_<index> (:701),
-          sprite id = 1048576 + (fileNumber-2)*262144 + (tilesetNumber-1)*512 + index (:632-634).
+          Lines end with LF; CR throws (IsoWorld.readString :621-640). Sprite name = <name>_<index> (:712),
+          sprite id = 1048576 + (fileNumber-2)*262144 + (tilesetNumber-1)*512 + index (:642-644).
 """
 from __future__ import annotations
 

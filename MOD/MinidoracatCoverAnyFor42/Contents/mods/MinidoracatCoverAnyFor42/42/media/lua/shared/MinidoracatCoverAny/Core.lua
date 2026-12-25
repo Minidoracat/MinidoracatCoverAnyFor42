@@ -4,7 +4,8 @@ require "TimedActions/ISRemoveSheetAction"
 
 local M = MinidoracatCoverAny
 
-M.KEY = "MinidoracatCoverAny" -- 遮布在物件 modData 的鍵：{ m = 材料, n = 付了幾份, s = 窗的尺寸（門沒有） }
+-- 遮布在物件 modData 的鍵：{ m = 材料, n = 付了幾份, t = 什麼時候貼的（認是不是同一片）, s = 窗的尺寸（門沒有） }
+M.KEY = "MinidoracatCoverAny"
 M.CURTAIN = "fixtures_windows_curtains_01_" -- 原版窗簾圖塊
 
 -- name＝原版物品；back＝撕下或被打壞時退得回來；one＝一張就夠、不用膠帶；
@@ -33,11 +34,12 @@ function M.alive(o)
     return o:getObjectIndex() >= 0 and o:getSquare():getChunk() ~= nil
 end
 
--- 這個窗簾或門上我們的遮布；沒有就回 nil
+-- 這個窗簾或門上我們的遮布；沒有就回 nil。o 可以是 nil 或別種物件：多人送來的物件可能剛被拆掉，
+-- modData 任何客戶端都改得動，寫在別種物件上的不算
 function M.coverOf(o)
+    if not (instanceof(o, "IsoCurtain") or (instanceof(o, "IsoDoor") and o:HasCurtains() ~= nil)) then return nil end
     local d = o:hasModData() and o:getModData()[M.KEY]
     if type(d) ~= "table" or not d.m or not M.INFO[d.m] then return nil end
-    if instanceof(o, "IsoDoor") and o:HasCurtains() == nil then return nil end
     return d
 end
 
@@ -86,15 +88,15 @@ function M.openingAt(sq, north)
     return frame
 end
 
--- 掛著的窗簾遮的是哪個開口。圖塊順序西、東、北、南：東、南兩側的開口在隔壁那格。
--- 第二個值 false＝隔壁還沒載入，不能當成沒有開口
+-- 掛著的窗簾遮的是哪個開口、開口在哪一格。圖塊順序西、東、北、南：東、南兩側的開口在隔壁那格。
+-- 第二個值 nil＝隔壁還沒載入，不能當成沒有開口
 function M.openingOf(curtain)
     local _, n = M.tileOf(curtain)
     local sq, side = curtain:getSquare(), n % 4
     if side == 1 then sq = getCell():getGridSquare(sq:getX() + 1, sq:getY(), sq:getZ()) end
     if side == 3 then sq = getCell():getGridSquare(sq:getX(), sq:getY() + 1, sq:getZ()) end
-    if not sq then return nil, false end
-    return M.openingAt(sq, curtain:isNorth()), true
+    if not sq then return nil, nil end
+    return M.openingAt(sq, curtain:isNorth()), sq
 end
 
 -- 窗或空窗框的尺寸名；別的 MOD 的窗當小窗
@@ -104,11 +106,12 @@ function M.shapeOf(o)
     return M.SHAPES[(digit ~= "" and tonumber(digit) or 0) + 1]
 end
 
--- 門、窗、空窗框照自己的大小；掛著的遮布照它記下來的
+-- 門、窗、空窗框照自己的大小；掛著的遮布照它遮的開口，開口已經沒了才照它記下來的
 function M.isLarge(o)
     if instanceof(o, "IsoDoor") then return M.doorKind(o) ~= "Half" end
-    local d = M.coverOf(o)
-    return M.LARGE[d and d.s or M.shapeOf(o)] == true
+    local opening = o
+    if instanceof(o, "IsoCurtain") then opening = M.openingOf(o) end
+    return M.LARGE[opening and M.shapeOf(opening) or M.coverOf(o).s] == true
 end
 
 -- 有完好的玻璃可以貼報紙；空窗框、破窗、牢房鐵柵門沒有
@@ -125,14 +128,17 @@ end
 function M.canHang(chr, o, mat)
     local door, window = instanceof(o, "IsoDoor"), instanceof(o, "IsoWindow")
     if not (door or window or isFrame(o)) or o:getObjectIndex() < 0 then return false end
+    local stand = o:getAddSheetSquare(chr)
+    if o:HasCurtains() ~= nil or not stand then return false end
     if door then
-        if not M.doorKind(o) then return false end
+        -- 門布只能站在它那一格掀或撕，那格被家具佔住就不讓貼，不然貼了拿不下來（ISWorldObjectContextMenu.lua:2117-2125）
+        if not M.doorKind(o) or not stand:isFree(false) then return false end
     elseif window then
         if o:isInvincible() then return false end -- 原版不給打不破的窗任何窗簾選項，掛了就拆不下來
     elseif M.openingAt(o:getSquare(), o:isNorth()) ~= o then
         return false -- 窗框上已經有窗：由那扇窗來遮
     end
-    return o:HasCurtains() == nil and o:getAddSheetSquare(chr) ~= nil and (mat == nil or M.sticks(o, mat))
+    return mat == nil or M.sticks(o, mat)
 end
 
 local function slidePiece(x, y, z, north)
@@ -194,8 +200,8 @@ end
 -- 撕下或被打壞時退幾份。物件的 modData 任何客戶端都改得動，所以不超過現在貼一片要的份數
 function M.refund(o)
     local d = M.coverOf(o)
-    if not M.INFO[d.m].back or type(d.n) ~= "number" then return 0 end
-    return math.min(d.n, M.cost(d.m, M.isLarge(o)))
+    if not M.INFO[d.m].back or type(d.n) ~= "number" or not (d.n >= 1) then return 0 end -- not (>=)：NaN 也擋得掉
+    return math.floor(math.min(d.n, M.cost(d.m, M.isLarge(o))))
 end
 
 -- 紙箱是可搬家具：收過網路或讀過存檔之後，型別會從 Base.Mov_CardboardBox 變成 Base.trashcontainers_01_24
@@ -254,11 +260,18 @@ function ISRemoveSheetAction:getDuration()
     return ticks
 end
 
+-- 記住要撕的是哪一片；伺服器收到動作時也會走這裡（NetTimedAction.java:145-174）。完成時再比，見 World.lua
+local vanillaNew = ISRemoveSheetAction.new
+function ISRemoveSheetAction:new(character, item)
+    local o = vanillaNew(self, character, item)
+    local d = M.coverOf(item)
+    o.coverAny = d and d.t
+    return o
+end
+
 -- 多人開始之後交給伺服器決定：遮布一消失 isValid 就變 false，會把後面排的動作清光
 local vanillaValid = ISRemoveSheetAction.isValid
 function ISRemoveSheetAction:isValid()
-    local started = isClient() and self:isStarted()
-    if self.coverAny == nil or not started then self.coverAny = M.coverOf(self.item) ~= nil end
-    if started and self.coverAny then return true end
+    if self.coverAny and isClient() and self:isStarted() then return true end
     return vanillaValid(self)
 end
