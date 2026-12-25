@@ -256,7 +256,26 @@ local function world(mode, sandbox)
         return find(s, o.north and 2 or 0) or find(far, o.north and 3 or 1)
     end
     local Window, Frame, Thumpable, Board = object("IsoWindow"), object("IsoWindowFrame"), object("IsoThumpable"), object("IsoBarricade")
-    for _, c in ipairs({ Window, Frame, Thumpable }) do c.HasCurtains = curtainOf end
+    -- 原版掛床單只看自己要放的那一側有沒有窗簾（IsoWindow.java:671-729、IsoWindowFrame.java:269-）
+    local function addSheet(o, chr)
+        local sq = o:getAddSheetSquare(chr)
+        local side = (o.north and 2 or 0) + (sq == o.sq and 0 or 1)
+        for _, c in ipairs(sq.objs) do if c.is.IsoCurtain and tonumber(c.spr.name:match("(%d+)$")) % 4 == side then return end end
+        sq:AddSpecialObject(IsoCurtain.new(nil, sq, CURTAIN .. (20 + side), o.north), -1)
+        for _, x in ipairs(chr.inv.list) do if x.type == "Base.Sheet" then chr.inv:Remove(x) break end end
+    end
+    for _, c in ipairs({ Window, Frame, Thumpable }) do c.HasCurtains, c.addSheet = curtainOf, addSheet end
+    -- 窗那格不在室內就去隔壁格找，拿掉那格第一片窗簾；燒掉、睡覺時被打破都走這裡，chr 是 nil（IsoWindow.java:638-667、SleepingEvent.java）
+    function Window:removeSheet(chr)
+        local s = not self.sq.outside and self.sq or self.north and squareAt(self.sq.x, self.sq.y - 1, self.sq.z) or squareAt(self.sq.x - 1, self.sq.y, self.sq.z)
+        for _, c in ipairs(s.specials) do
+            if c.is.IsoCurtain then
+                s:transmitRemoveItemFromSquare(c)
+                if chr then chr.inv:AddItem("Base.Sheet") end
+                break
+            end
+        end
+    end
     function Window:isSmashed() return self.broken == true end
     function Window:isInvincible() return self.tough == true end
     function Thumpable:isWindow() return self.hole == true end
@@ -317,10 +336,7 @@ local function world(mode, sandbox)
     -- 燒掉一格（IsoGridSquare.BurnWalls，:6183-6538；車庫門：IsoObjectUtils.java:64-82）
     function W.burn(sq, single)
         for _, o in ipairs({ table.unpack(sq.specials) }) do
-            if o.is.IsoWindow then -- IsoWindow.removeSheet（:638-667）：窗那格不在室內就去隔壁格找，拿掉那格第一片窗簾
-                local s = not sq.outside and sq or o.north and squareAt(sq.x, sq.y - 1, sq.z) or squareAt(sq.x - 1, sq.y, sq.z)
-                for _, c in ipairs(s.specials) do if c.is.IsoCurtain then s:transmitRemoveItemFromSquare(c) break end end
-            end
+            if o.is.IsoWindow then o:removeSheet(nil) end
         end
         for _, o in ipairs(sq.burnt and {} or { table.unpack(sq.objs) }) do
             local parts = { o }
@@ -343,6 +359,7 @@ local function world(mode, sandbox)
     function Player:getZ() return self.z end
     function Player:getInventory() return self.inv end
     function Player:getVehicle() return self.car end
+    function Player:getCurrentSquare() return squareAt(math.floor(self.x), math.floor(self.y), self.z) end
     function Player:isTimedActionInstant() return self.instant == true end
     function W.player(x, y, items)
         local p = Player.make({ x = x + 0.5, y = y + 0.5, z = 0, inv = Inv.make({ list = {} }) })
@@ -366,6 +383,12 @@ local function world(mode, sandbox)
     function ISRemoveSheetAction:isValid() return self.item:getObjectIndex() ~= -1 and (instanceof(self.item, "IsoCurtain") or self.item:HasCurtains() ~= nil) end
     function ISRemoveSheetAction:complete()
         if instanceof(self.item, "IsoCurtain") or instanceof(self.item, "IsoDoor") then self.item:removeSheet(self.character) end
+        return true
+    end
+    ISAddSheetAction = Base:derive()
+    function ISAddSheetAction:new(chr, item) local o = Base.new(self, chr); o.item = item; return o end
+    function ISAddSheetAction:complete()
+        if self.item:getObjectIndex() ~= -1 then self.item:addSheet(self.character) end
         return true
     end
     ISDestroyStuffAction = Base:derive()
@@ -425,6 +448,8 @@ local function world(mode, sandbox)
             end
         end
         ISWorldObjectContextMenu.fetchVars = seen
+        W.fire("OnPreFillWorldObjectContextMenu", 0, top, objects, test)
+        if seen.door and seen.door:HasCurtains() then seen.door:getCurtainSprite() end -- 原版組選單時問圖示，第一次問就鎖死
         W.fire("OnFillWorldObjectContextMenu", 0, top, objects, test)
         return top
     end
@@ -563,6 +588,13 @@ scenario("不該貼的都貼不上，也不扣東西", function()
     refuse("坐在車上", driver, W.window(40, 10, "N"), "bag")
     refuse("推拉門開著", W.player(42, 10, FULL), W.door(42, 10, "N", "fixtures_doors_01_117", { open = true }), "bag")
     refuse("車庫門升起來", W.player(44, 10, FULL), W.door(44, 10, "W", "walls_garage_02_59", { open = true }), "bag")
+    local border, by = W.window(50, 10, "N"), W.player(50, 9, FULL)
+    W.square(50, 9).private = true
+    refuse("窗在外面、要貼的那格是別人的安全屋", by, border, "bag")
+    W.square(50, 9).private = nil
+    M.hang(by, border, "bag")
+    border.sq.private = true
+    check(tear(by, border:HasCurtains()) == false and has(border), "布在外面、窗那格是別人的安全屋：撕不到")
     check(M.hang(W.player(46, 10, FULL), W.door(46, 10, "N", GLASS, { open = true }), "bag"), "一般的門開著也能貼")
     local chr = W.player(34, 10, FULL)
     local twice = W.window(34, 10, "N")
@@ -574,23 +606,25 @@ scenario("不該貼的都貼不上，也不扣東西", function()
     return W
 end)
 
-scenario("沙盒：不要膠帶、不要玻璃、改份數後退料不會變多", function()
+scenario("沙盒：不要膠帶、不要玻璃、改份數後的退料", function()
     local W = world("sp", { TapeUses = 0, NewspaperNeedsGlass = false, SmallCost = 3, LargeCost = 5, TimeMultiplier = 2 })
     local M = W.M
     local chr = W.player(10, 10, { ["Base.Newspaper"] = 3, ["Base.Mov_CardboardBox"] = 3 })
     check(M.hang(chr, W.frame(10, 10, "N"), "news"), "空窗框貼得上報紙，沒有膠帶也行")
     same(count(chr, "Base.Newspaper"), 0, "扣 3 份")
-    local w = W.window(11, 10, "N")
+    local w, set = W.window(11, 10, "N"), SandboxVars.MinidoracatCoverAny
     check(M.hang(chr, w, "card"), "貼 3 份紙箱")
     W.tick()
-    SandboxVars.MinidoracatCoverAny.SmallCost = 1
+    set.SmallCost = 1
+    same(M.refund(w:HasCurtains()), 3, "只調低小窗的份數：付 3 份還是退 3 份")
+    set.LargeCost = 2
     tear(chr, w:HasCurtains())
-    same(count(chr, "Base.Mov_CardboardBox"), 1, "改成 1 份之後撕下只退 1 份")
+    same(count(chr, "Base.Mov_CardboardBox"), 2, "大小窗都調低：最多退現在最貴的 2 份")
     M.hang(chr, w, "card")
     W.tick()
     w:HasCurtains():getModData().MinidoracatCoverAny.n = 99
     tear(chr, w:HasCurtains())
-    same(count(chr, "Base.Mov_CardboardBox"), 1, "份數被亂改也只退 1 份")
+    same(count(chr, "Base.Mov_CardboardBox"), 3, "份數被亂改：也只退 2 份")
     M.hang(chr, w, "card")
     same(ISRemoveSheetAction:new(chr, w:HasCurtains()):getDuration(), 100, "撕的時間乘倍率")
     same(ISMinidoracatCoverAnyAction:new(chr, W.window(12, 10, "N"), "card").maxTime, 200, "貼的時間乘倍率")
@@ -618,11 +652,120 @@ scenario("扣料：收藏的不動、先用只剩一次的膠帶、袋子裡的�
     M.hang(taper, W.window(14, 10, "N"), "card")
     same(count(taper, "Base.Scotchtape"), 0, "先用掉透明膠帶")
     same(uses(taper), 4, "大力膠帶沒動")
+    local tidy, left = W.player(16, 10), {}
+    for _, t in ipairs({ "Base.Sheet", "Base.Newspaper", "Base.Newspaper", "Base.Scotchtape", "Base.Tarp", "Base.Garbagebag" }) do tidy.inv:AddItem(t) end
+    M.hang(tidy, W.door(16, 10, "N", GLASS), "news")
+    for _, x in ipairs(tidy.inv.list) do left[#left + 1] = x.type end
+    same(table.concat(left, " "), "Base.Sheet Base.Tarp Base.Garbagebag", "貼門：背包裡其他東西的順序不動")
     local other = W.player(12, 10, FULL)
     W.broken = true
     local before = #other.inv.list
     check(M.hang(other, W.door(12, 10, "N", GLASS), "bag") == false, "引擎沒掛上去就回報失敗")
     same(#other.inv.list, before, "沒掛上去不扣東西、不多床單")
+    return W
+end)
+
+scenario("貼好之後開口變小：付幾份退幾份", function()
+    local W = world("sp")
+    local M = W.M
+    local frame, chr = W.built(10, 10, "N", TALL), W.player(10, 10, FULL)
+    check(M.isLarge(frame) and M.hang(chr, frame, "card"), "大窗框貼 2 個紙箱")
+    W.tick()
+    local pane = W.window(10, 10, "N", SMALL) -- 之後裝上小一號的木窗
+    local c = pane:HasCurtains()
+    check(M.openingOf(c) == pane and not M.isLarge(pane), "現在遮的是小窗")
+    check(tear(chr, c) and not has(pane), "撕得下")
+    same(count(chr, "Base.Mov_CardboardBox"), 9, "付 2 個退 2 個")
+    -- 同一扇窗：完好、打破、清掉玻璃，量出來要一樣大（openings.py）
+    for _, n in ipairs({ 13, 70, 78, 14, 71, 79, 18, 68, 76, 19, 69, 77 }) do
+        same(M.shapeOf(W.window(n, 40, "N", "location_shop_greenes_01_" .. n)), "tall", "雜貨店的窗 " .. n)
+    end
+    return W
+end)
+
+scenario("撕下來背不動：放在腳邊", function()
+    local W = world("server")
+    local M = W.M
+    local w, chr = W.window(10, 10, "N", TALL), W.player(10, 10, FULL)
+    M.hang(chr, w, "card")
+    chr.x, chr.inv.room = 11.5, 3.9 -- 兩個紙箱 4 公斤
+    check(tear(chr, w:HasCurtains()) and not has(w), "撕得下")
+    same(count(chr, "Base.Mov_CardboardBox"), 7, "沒有塞進背包")
+    same(ground(W.square(11, 10), "Base.Mov_CardboardBox"), 2, "兩個都在腳邊")
+    same(W.sent["give Base.Mov_CardboardBox"], nil, "沒有跟大家說背包多了東西")
+    chr.inv.room = 4
+    M.hang(chr, w, "card")
+    tear(chr, w:HasCurtains())
+    same(count(chr, "Base.Mov_CardboardBox"), 7, "剛好背得動：收進背包")
+    M.hang(chr, w, "news")
+    chr.inv.room = -1
+    check(M.canCarry(chr, w:HasCurtains()), "報紙沒有東西要拿：早就超重也撕得下")
+    return W
+end)
+
+scenario("換圖出錯：材料照扣", function()
+    local W = world("sp")
+    local M = W.M
+    M.look = function() error("look") end
+    for name, o in pairs({ ["窗"] = W.window(10, 10, "N", TALL), ["門"] = W.door(10, 12, "N", GLASS) }) do
+        local chr = W.player(10, o.sq.y, FULL)
+        pcall(M.hang, chr, o, "bag")
+        check(has(o), name .. "：布掛著")
+        same(count(chr, "Base.Garbagebag"), 7, name .. "：扣 2 個垃圾袋")
+        same(uses(chr), 11, name .. "：膠帶扣 1")
+    end
+    return W
+end)
+
+scenario("原版掛床單：有遮布就不給掛，空門上的舊記錄要清掉", function()
+    local W = world("server")
+    local M = W.M
+    for mat, x in pairs({ card = 10, sheet = 20 }) do
+        local w, inside, outside = W.window(x, 10, "N"), W.player(x, 10, FULL), W.player(x, 9, FULL)
+        local late = ISAddSheetAction:new(outside, w) -- 兩個人從兩邊同時動手，我們的先完成
+        check(M.hang(inside, w, mat), mat .. "：先從裡面貼上")
+        check(late:complete() == false and #W.square(x, 9).objs == 0, mat .. "：外面的人慢一步，不會再多一片床單")
+        same(count(outside, "Base.Sheet"), 9, mat .. "：床單沒被收走")
+    end
+    local w, inside, outside = W.window(30, 10, "N"), W.player(30, 10, FULL), W.player(30, 9, FULL)
+    check(ISAddSheetAction:new(outside, w):complete() and has(w), "真床單先掛上")
+    check(M.hang(inside, w, "card") == false and #w.sq.objs == 1, "我們慢一步：不會再多一片")
+    same(count(inside, "Base.Mov_CardboardBox"), 9, "紙箱沒被收走")
+    -- 拿掉 MOD 的期間把布拆了：布不在，記錄還留在門上
+    local d, p = W.door(12, 10, "N", GLASS, { md = { MinidoracatCoverAny = { m = "card", n = 2, t = 1 } } }), W.player(12, 10, FULL)
+    check(ISAddSheetAction:new(p, d):complete() and has(d), "空門掛得上真床單")
+    check(M.coverOf(d) == nil and W.sent.modData == 1, "床單不會被認成以前的紙箱，也跟大家說了")
+    ISRemoveSheetAction:new(p, d):complete()
+    same(count(p, "Base.Sheet"), 9, "拆下來是床單")
+    same(count(p, "Base.Mov_CardboardBox"), 9, "沒有多拿紙箱")
+    ISAddSheetAction:new(p, W.door(14, 10, "N", GLASS)):complete()
+    same(W.sent.modData, 1, "沒有舊記錄的門：不用多說")
+    return W
+end)
+
+scenario("睡覺時窗被打破：掉哪一片就退哪一片", function()
+    local W = world("sp")
+    local M = W.M
+    local function night(w) w.broken = true; if has(w) then w:removeSheet(nil) end W.tick(200) end
+    local inner, outer = W.window(10, 10, "N", TALL), W.window(20, 10, "N", TALL)
+    M.hang(W.player(10, 10, FULL), inner, "card")
+    M.hang(W.player(20, 9, FULL), outer, "card")
+    W.tick()
+    night(inner)
+    night(outer)
+    check(not has(inner), "貼在裡面：跟著掉")
+    same(ground(inner.sq, "Base.Mov_CardboardBox"), 2, "貼在裡面：地上退 2 個紙箱")
+    same(ground(inner.sq, "Base.Sheet"), 0, "貼在裡面：沒有掉床單")
+    check(has(outer), "貼在外面：原版只找室內那格，留著")
+    -- 同一格有兩扇窗：原版拿掉那格的第一片，不一定是破的那扇
+    local north, west, p = W.window(30, 10, "N"), W.window(30, 10, "W"), W.player(30, 10, FULL)
+    M.hang(p, north, "card")
+    M.hang(p, west, "bag")
+    W.tick()
+    night(west)
+    check(not has(north) and has(west), "同一格兩扇：原版拿掉第一片")
+    same(ground(north.sq, "Base.Mov_CardboardBox"), 1, "退的是掉下來那一片的紙箱")
+    same(ground(north.sq, "Base.Garbagebag"), 0, "還掛著的不退")
     return W
 end)
 
@@ -825,6 +968,18 @@ scenario("燒掉的不退", function()
     W.tick(100)
     check(not has(beside), "只燒到遮布那格：遮布沒了")
     none(W.square(90, 9), "只燒到遮布那格：不退")
+    -- 貼的時候開口那格早就焦了；後來有人往那格放東西，焦黑被引擎清掉，這次才真的燒到
+    W.square(100, 10).burnt = true
+    local healed = W.frame(100, 10, "N")
+    M.hang(W.player(100, 9, FULL), healed, "bag")
+    W.tick(100)
+    healed.sq.burnt = false
+    W.tick(100)
+    check(has(healed), "舊焦黑被清掉：遮布還在")
+    W.burn(healed.sq)
+    W.tick(100)
+    check(not has(healed), "舊焦黑清掉之後又燒：遮布沒了")
+    none(W.square(100, 9), "舊焦黑清掉之後又燒：不退")
     -- 老早燒過的那格，掛上去之後焦黑會被引擎清掉；這次又燒，要認得出來
     for _, case in ipairs({ { 70, 9, "外面那格老早燒過，這次燒到開口那格" }, { 80, 10, "開口那格老早燒過，又燒一次" } }) do
         W.square(case[1], case[2]).burnt = true
@@ -915,8 +1070,8 @@ scenario("改過的客戶端、送到時物件已經變了", function()
     local chr = W.player(10, 10, FULL)
     local function boxes() return count(chr, "Base.Mov_CardboardBox") end
     local w = W.window(10, 10, "N")
-    -- 份數與尺寸被亂改：退的不會比現在貼一片多，也不會是小數或負的
-    for _, case in ipairs({ { "99", 99, 1 }, { "1.5", 1.5, 1 }, { "0.5", 0.5, 0 }, { "-1", -1, 0 }, { "NaN", 0 / 0, 0 }, { "字串", "9", 0 } }) do
+    -- 份數與尺寸被亂改：退的不會比現在的設定裡最貴的份數多，也不會是小數或負的
+    for _, case in ipairs({ { "99", 99, 5 }, { "1.5", 1.5, 1 }, { "0.5", 0.5, 0 }, { "-1", -1, 0 }, { "NaN", 0 / 0, 0 }, { "字串", "9", 0 } }) do
         M.hang(chr, w, "card")
         local d = w:HasCurtains():getModData().MinidoracatCoverAny
         d.n, d.s = case[2], "high"
@@ -1102,6 +1257,27 @@ scenario("長相：附近同一類的門貼過超過 64 扇", function()
     return W
 end)
 
+for _, side in ipairs({ "N", "W" }) do
+    scenario("長相：推拉門貼超過 64 扇（" .. side .. "）", function()
+        local W = world("sp")
+        local M = W.M
+        local doors, chrs, wrong = {}, {}, {}
+        for i = 1, 65 do
+            doors[i], chrs[i] = W.door(100 + i * 2, 50, side, side == "N" and "fixtures_doors_01_117" or "fixtures_doors_01_116"), W.player(100 + i * 2, 50, FULL)
+            M.hang(chrs[i], doors[i], i % 2 == 0 and "news" or "bag")
+            W.tick()
+        end
+        for i = 1, 64 do
+            if not doors[i]:getCurtainSprite().art:find("^MinidoracatCoverAny_door_" .. (i % 2 == 0 and "news" or "bag")) then wrong[#wrong + 1] = i end
+        end
+        same(table.concat(wrong, " "), "", "前 64 扇各自是自己的材料")
+        check(doors[65]:getCurtainSprite().name:find("^fixtures") and has(doors[65]), "第 65 扇：照樣遮得住，看起來是原版床單")
+        check(tear(chrs[65], doors[65]), "第 65 扇：撕得下")
+        same(count(chrs[65], "Base.Garbagebag"), 9, "第 65 扇：垃圾袋全拿回來")
+        return W
+    end)
+end
+
 scenario("圖包裡每一張都在", function()
     local W = world("sp")
     local file = assert(io.open(MOD .. "/texturepacks/MinidoracatCoverAny.pack", "rb"))
@@ -1155,6 +1331,14 @@ scenario("多人客戶端：只管長相", function()
     check(action:isValid(), "可以開始撕")
     action.started, d.sheet, d.md = true, false, {}
     check(action:isValid(), "開始之後遮布消失：動作不取消，後面排的才不會被清掉")
+    -- 布剛到、還沒輪到 tick 就按右鍵
+    local quick = W.door(14, 10, "N", GLASS)
+    W.fire("LoadGridsquare", quick.sq)
+    quick.sheet, quick.md = true, { MinidoracatCoverAny = { m = "tarp", n = 1, t = 3 } }
+    W.menu({ quick })
+    W.tick()
+    n = tonumber(quick:getCurtainSprite().name:match("^MinidoracatCoverAny_swing_(%d+)$"))
+    check(n and W.models[n]:find("_tarp"), "布剛到就按右鍵：還是換得成篷布")
     -- 還在走過去的途中
     d.sheet, d.md = true, { MinidoracatCoverAny = { m = "bag", n = 2, t = 1 } }
     local waiting = ISRemoveSheetAction:new(chr, d)
@@ -1189,6 +1373,18 @@ scenario("圖包沒載入：照原版窗簾顯示，功能不受影響", functio
     W.click(sub.options[3])
     W.runQueue()
     check(has(w), "從選單貼得上")
+    return W
+end)
+
+scenario("圖塊編號沒對好：一張都不換圖", function()
+    local W = world("sp")
+    W.sprite("MinidoracatCoverAny_tarp_3").id = -1 -- 引擎找不到原本的編號就什麼都不做（IsoSprite.java）
+    W.fire("OnLoadedTileDefinitions", {})
+    local w, chr = W.window(10, 10, "W"), W.player(10, 10, FULL)
+    check(W.M.hang(chr, w, "card"), "貼得上")
+    W.tick(3)
+    same(w:HasCurtains().spr.name, CURTAIN .. "40", "看起來是原版窗簾")
+    check(table.concat(W.logs, "\n"):find("tiles are missing", 1, true), "log 有寫")
     return W
 end)
 

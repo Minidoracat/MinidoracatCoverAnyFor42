@@ -16,19 +16,20 @@ local function variant(o) return (math.floor(o:getX()) + math.floor(o:getY())) %
 -- 單機存進去的就是原版窗簾，拿掉 MOD 也讀得回來；查編號時仍然對到原版那張
 Events.OnLoadedTileDefinitions.Add(function(manager)
     local last = IsoSpriteManager.instance:getNamedMap():get(TILE .. "tarp_" .. (#M.SHAPES * 16 - 1))
-    ready = last ~= nil and not last:hasNoTextures()
-    if not ready then
-        print("[MinidoracatCoverAnyFor42] tiles are missing; covers will look like vanilla curtains")
-        return
-    end
+    local ok = last ~= nil and not last:hasNoTextures()
     for _, mat in ipairs(M.MATS) do
         for n = 0, #M.SHAPES * 16 - 1 do
-            local vanilla = getSprite(M.CURTAIN .. (M.INFO[mat].base + n % 8))
-            local id = vanilla:getID()
-            IsoSprite.setSpriteID(manager, id, getSprite(TILE .. mat .. "_" .. n))
-            IsoSprite.setSpriteID(manager, id, vanilla)
+            if ok then
+                local ours, vanilla = getSprite(TILE .. mat .. "_" .. n), getSprite(M.CURTAIN .. (M.INFO[mat].base + n % 8))
+                local id = vanilla:getID()
+                IsoSprite.setSpriteID(manager, id, ours)
+                IsoSprite.setSpriteID(manager, id, vanilla)
+                ok = ours:getID() == id -- 有一張沒對到就都不換圖：寫進存檔的會是我們的編號，拿掉 MOD 讀不回來
+            end
         end
     end
+    ready = ok
+    if not ok then print("[MinidoracatCoverAnyFor42] tiles are missing; covers will look like vanilla curtains") end
 end)
 
 -- 窗 ------------------------------------------------------------------------------------------------
@@ -196,4 +197,9 @@ Events.LoadGridsquare.Add(function(sq)
     for i = 0, list:size() - 1 do M.look(list:get(i)) end
 end)
 Events.OnObjectAdded.Add(M.look)
+-- 原版組選單時會問門布的圖（ISWorldObjectContextMenuLogic.java:2336-2349），一問就鎖死：布剛到、還沒輪到 tick 就按右鍵，要先鎖
+Events.OnPreFillWorldObjectContextMenu.Add(function()
+    local door = ISWorldObjectContextMenu.fetchVars.door
+    if instanceof(door, "IsoDoor") and door:HasCurtains() ~= nil then M.look(door) end
+end)
 Events.OnGameStart.Add(function() Events.OnTick.Add(tick) end) -- 排在最後，才接得到別人在 OnTick 裡掛的

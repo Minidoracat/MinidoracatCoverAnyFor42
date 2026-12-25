@@ -113,10 +113,10 @@ def main():
         g = measure(alpha, edge) if alpha.shape == (256, 128) else None
         if g: out[n] = fit(g)
         else: missing += 1
-    for n in list(out):                          # 開著、打破、清掉玻璃的樣子用同一種尺寸
+    for n in list(out):                          # 開著、打破、清掉玻璃的都照完好的那張：玻璃只剩碎片時會量得太小
         ts, i = n.rsplit("_", 1)
         for key in ("OpenTileOffset", "SmashedTileOffset", "GlassRemovedOffset"):
-            if props[n].get(key): out.setdefault(f"{ts}_{int(i) + int(props[n][key])}", out[n])
+            if props[n].get(key): out[f"{ts}_{int(i) + int(props[n][key])}"] = out[n]
     print("量到", len(out), "量不到（當 small）", missing, dict(collections.Counter(out.values())))
     keep = {n: s for n, s in sorted(out.items()) if s != "small"}
     with open(HERE + "/openings.json", "w", encoding="utf-8", newline="\n") as f: json.dump(keep, f, indent=0)

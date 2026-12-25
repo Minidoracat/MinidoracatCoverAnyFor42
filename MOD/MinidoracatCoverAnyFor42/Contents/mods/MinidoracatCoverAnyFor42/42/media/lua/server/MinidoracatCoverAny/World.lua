@@ -1,6 +1,7 @@
 -- 誰說了算的那一端（單機、伺服器）：貼上、撕下、打壞退料、沒了支撐就掉
 if isClient() then return end -- 多人客戶端也會載入 media/lua/server
 require "MinidoracatCoverAny/Core"
+require "TimedActions/ISAddSheetAction"
 require "TimedActions/ISDestroyStuffAction"
 require "Moveables/ISMoveableSpriteProps"
 
@@ -25,11 +26,12 @@ local function scatter(sq, fullType, n)
     for _ = 1, n do sq:AddWorldInventoryItem(fullType, ZombRandFloat(0.2, 0.8), ZombRandFloat(0.2, 0.8), 0) end
 end
 
--- 同畫面上看得到選單的條件：沒坐車、同一層、走得到旁邊、不是別人的安全屋
-local function reaches(chr, o)
+-- 沒坐車、同一層、離不到三格、不是別人的安全屋。窗的遮布可能掛在隔壁格：開口那格與遮布那格（other）都要問
+local function reaches(chr, o, other)
     local dx, dy = chr:getX() - o:getX() - 0.5, chr:getY() - o:getY() - 0.5
     return not chr:getVehicle() and math.floor(chr:getZ()) == math.floor(o:getZ()) and dx * dx + dy * dy <= 9
         and SafeHouse.isSafehouseAllowInteract(o:getSquare(), chr)
+        and (other == nil or SafeHouse.isSafehouseAllowInteract(other, chr))
 end
 
 -- 遮布是不是燒到了：窗起火會連隔壁格的窗簾一起拿掉（IsoGridSquare.java:6203-6208），所以遮布那格 sq、開口那格 beside 都看。
@@ -44,6 +46,7 @@ end
 local hung, cursor = {}, 0 -- 掛在窗上的遮布，每個 tick 輪流檢查幾片
 function M.watch(curtain) hung[#hung + 1] = { curtain = curtain, missing = 0 } end
 
+-- 掛上去，回掛著布的那個物件；引擎沒掛成就回 nil
 local function hangWindow(chr, o, d)
     local sq, north = o:getAddSheetSquare(chr), o:isNorth()
     local side = north and 2 or 0 -- 同原版窗簾的圖塊順序：西、東、北、南
@@ -62,60 +65,74 @@ local function hangWindow(chr, o, d)
         end
     end
     sq:AddSpecialObject(curtain, at)
-    if curtain:getObjectIndex() < 0 then return false end
+    if curtain:getObjectIndex() < 0 then return nil end
     d.b = o:getSquare():has(IsoFlagType.burntOut)
     if isServer() then curtain:transmitCompleteItemToClients() else curtain:ToggleDoorSilent() end
     M.watch(curtain)
-    if M.look then M.look(curtain) end -- 單機：換成我們的圖。多人客戶端收到物件時自己換
-    return true
+    return curtain
 end
 
 local function hangDoor(chr, door, d)
     door:getModData()[M.KEY] = d
     if isServer() then door:transmitModData() end
-    -- addSheet 會吃掉主背包裡第一張床單（IsoDoor.java:2352-2357）：擺一張替身在最前面給它吃，玩家自己的不動
+    -- addSheet 會吃掉主背包裡第一張床單（IsoDoor.java:2352-2357）：在最前面塞一張替身給它吃，玩家自己的和順序都不動
     local inv = chr:getInventory()
     local items, spare = inv:getItems(), inv:AddItem(SHEET)
-    items:set(items:size() - 1, items:get(0))
+    for i = items:size() - 1, 1, -1 do items:set(i, items:get(i - 1)) end
     items:set(0, spare)
     door:addSheet(chr)
     if spare:getContainer() then inv:Remove(spare) end
     if door:HasCurtains() == nil then
         door:getModData()[M.KEY] = nil
         if isServer() then door:transmitModData() end
-        return false
+        return nil
     end
     if door:isCurtainOpen() then door:toggleCurtain() end
-    if M.look then M.look(door) end
-    return true
+    return door
 end
 
 local lastT = 0 -- 上一片的貼上時間
 
 -- 先掛上去、確定真的在，再扣材料：出了差錯頂多白貼一片，不會白扣東西
 function M.hang(chr, o, mat)
-    if not M.INFO[mat] or not M.canHang(chr, o, mat) or not reaches(chr, o) then return false end
+    if not M.INFO[mat] or not M.canHang(chr, o, mat) or not reaches(chr, o, o:getAddSheetSquare(chr)) then return false end
     local n, tape = M.cost(mat, M.isLarge(o)), M.tape(mat)
     if not M.canPay(chr, mat, n, tape) then return false end
     local hang = instanceof(o, "IsoDoor") and hangDoor or hangWindow
     lastT = math.max(getTimestampMs(), lastT + 1) -- 撕的時候靠它認是不是同一片，同一毫秒貼的也要不一樣
-    if not hang(chr, o, { m = mat, n = n, t = lastT }) then
+    local cover = hang(chr, o, { m = mat, n = n, t = lastT })
+    if not cover then
         print("[MinidoracatCoverAnyFor42] could not hang " .. mat .. " at " .. o:getX() .. "," .. o:getY())
         return false
     end
     for _ = 1, n do take(M.nextItem(chr, mat)) end
     for _ = 1, tape do M.nextTape(chr):UseAndSync() end
     buildUtil.setHaveConstruction(o:getSquare(), true) -- 同原版掛床單（ISAddSheetAction.lua:43）
+    if M.look then M.look(cover) end -- 單機：換成我們的圖，放在扣完料之後。多人客戶端收到物件時自己換
     return true
+end
+
+-- 原版掛床單完成時只看自己要放的那一側（IsoWindow.java:698）：兩個人從兩邊同時掛會疊成兩片，有遮布就不給掛。
+-- 門的記錄寫在門上，布不在了記錄可能還在（拿掉 MOD 的時候拆的）：掛真床單前清掉，不然會把床單認成以前那片遮布
+local vanillaAdd = ISAddSheetAction.complete
+function ISAddSheetAction:complete()
+    local o = self.item
+    if o and M.coverOf(o:HasCurtains()) then return false end
+    if instanceof(o, "IsoDoor") and o:hasModData() and o:getModData()[M.KEY] then
+        o:getModData()[M.KEY] = nil
+        if isServer() then o:transmitModData() end
+    end
+    return vanillaAdd(self)
 end
 
 -- 撕下 ----------------------------------------------------------------------------------------------
 
 function M.tear(chr, o)
     local d = M.coverOf(o)
+    local _, beside = M.openingOf(o)
     -- done：這片已經結清。兩個人同時撕、或撕到一半被打壞，第二次不能再退
-    if d.done or not reaches(chr, o) then return false end
-    local n = M.refund(o)
+    if d.done or not reaches(chr, o, beside) then return false end
+    local n, fits = M.refund(o), M.canCarry(chr, o)
     if instanceof(o, "IsoDoor") then
         o:getModData()[M.KEY] = nil
         if isServer() then o:transmitModData() end
@@ -124,12 +141,12 @@ function M.tear(chr, o)
         o:removeSheet(chr) -- 引擎會塞一張床單到背包最後，收走
         if items:size() > before then take(items:get(before)) end
     else
-        local _, beside = M.openingOf(o)
         if burned(o:getSquare(), beside, d) then return false end -- 燒到了：check 馬上會收走，不退
         d.done = true
         o:getSquare():transmitRemoveItemFromSquare(o)
     end
-    give(chr, M.INFO[d.m].name, n)
+    -- 選單只擋得住「現在就背不動」；一口氣排好幾片，撕到後面背不動的就放在腳邊
+    if fits then give(chr, M.INFO[d.m].name, n) else scatter(chr:getCurrentSquare(), M.INFO[d.m].name, n) end
     return true
 end
 
@@ -213,6 +230,7 @@ local function check(entry)
     if not d or d.done or not M.alive(curtain) then return false end
     local o, there = M.openingOf(curtain)
     if not there then return true end
+    if d.b and not there:has(IsoFlagType.burntOut) then d.b = false end -- 以前的焦黑被清掉了（有人往那格放東西）：之後再焦就是又燒一次
     local sq, n = curtain:getSquare(), 0
     if not burned(sq, there, d) then
         if o and M.sticks(o, d.m) then

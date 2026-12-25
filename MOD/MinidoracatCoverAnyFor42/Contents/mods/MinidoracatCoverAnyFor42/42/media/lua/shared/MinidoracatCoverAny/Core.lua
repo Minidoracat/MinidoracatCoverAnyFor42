@@ -4,7 +4,7 @@ require "MinidoracatCoverAny/Openings"
 local M = MinidoracatCoverAny
 
 -- 遮布在物件 modData 的鍵：{ m = 材料, n = 付了幾份, t = 什麼時候貼的（認是不是同一片）；
--- 門沒有的：s = 窗的尺寸, b = 貼的時候開口那格老早就燒焦了 }
+-- 門沒有的：s = 貼上時窗的尺寸（畫圖用）, b = 貼的時候開口那格老早就燒焦了 }
 M.KEY = "MinidoracatCoverAny"
 M.CURTAIN = "fixtures_windows_curtains_01_" -- 原版窗簾圖塊
 
@@ -107,11 +107,9 @@ function M.shapeOf(o)
     return M.SHAPES[(digit ~= "" and tonumber(digit) or 0) + 1]
 end
 
--- 門、窗、空窗框照自己的大小；掛著的遮布照它遮的開口，開口已經沒了才照它記下來的
 function M.isLarge(o)
     if instanceof(o, "IsoDoor") then return M.doorKind(o) ~= "Half" end
-    local opening, d = M.openingOf(o), M.coverOf(o)
-    return M.LARGE[opening and M.shapeOf(opening) or d and d.s or ""] == true
+    return M.LARGE[M.shapeOf(o)] == true
 end
 
 -- 有完好的玻璃可以貼報紙；空窗框、破窗、牢房鐵柵門沒有
@@ -201,11 +199,18 @@ function M.tape(mat)
     return M.INFO[mat].one and 0 or option("TapeUses")
 end
 
--- 撕下或被打壞時退幾份。物件的 modData 任何客戶端都改得動，所以不超過現在貼一片要的份數
+-- 撕下或被打壞時退幾份：付幾份退幾份。不看開口現在多大：大窗框貼好之後可能又裝了小窗。
+-- 物件的 modData 任何客戶端都改得動，所以不超過現在的設定裡最貴的份數
 function M.refund(o)
     local d = M.coverOf(o)
     if not M.INFO[d.m].back or type(d.n) ~= "number" or not (d.n >= 1) then return 0 end -- not (>=)：NaN 也擋得掉
-    return math.floor(math.min(d.n, M.cost(d.m, M.isLarge(o))))
+    return math.floor(math.min(d.n, math.max(M.cost(d.m, true), M.cost(d.m, false))))
+end
+
+-- 退回來的背不背得動。紙箱的重量寫在圖塊上，不是物品腳本：要用真的物品問（Moveable.java）
+function M.canCarry(chr, o)
+    local n = M.refund(o)
+    return n == 0 or chr:getInventory():hasRoomFor(chr, instanceItem(M.INFO[M.coverOf(o).m].name):getActualWeight() * n)
 end
 
 -- 紙箱是可搬家具：收過網路或讀過存檔之後，型別會從 Base.Mov_CardboardBox 變成 Base.trashcontainers_01_24

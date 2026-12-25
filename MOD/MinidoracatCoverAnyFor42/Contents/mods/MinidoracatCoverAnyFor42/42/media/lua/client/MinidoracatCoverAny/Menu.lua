@@ -97,18 +97,10 @@ local function rename(menu)
             option.name = getText(o:isCurtainOpen() and "ContextMenu_MinidoracatCoverAny_Unfold" or "ContextMenu_MinidoracatCoverAny_Fold")
             changed = true
         elseif d and fn == ISWorldObjectContextMenu.onRemoveCurtain then
-            local n = M.refund(o)
-            local tip = getBack(d.m, n)
             option.name = getText("ContextMenu_MinidoracatCoverAny_Remove", nameOf(d.m))
-            option.notAvailable = false
-            if n > 0 then
-                local chr = getSpecificPlayer(menu.player)
-                -- 紙箱的重量寫在圖塊上，不是物品腳本：要用真的物品問（Moveable.java）
-                option.notAvailable = not chr:getInventory():hasRoomFor(chr, instanceItem(M.INFO[d.m].name):getActualWeight() * n)
-                if option.notAvailable then tip = RED .. getText("IGUI_ToHeavy") end
-            end
+            option.notAvailable = not M.canCarry(getSpecificPlayer(menu.player), o)
             option.toolTip = ISWorldObjectContextMenu.addToolTip()
-            option.toolTip.description = tip
+            option.toolTip.description = option.notAvailable and RED .. getText("IGUI_ToHeavy") or getBack(d.m, M.refund(o))
             changed = true
         end
     end
