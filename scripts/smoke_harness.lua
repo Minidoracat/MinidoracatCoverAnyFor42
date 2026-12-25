@@ -184,6 +184,7 @@ local function world(mode, sandbox)
     function Square:AddSpecialObject(o, at)
         table.insert(self.objs, at >= 0 and at + 1 or #self.objs + 1, o)
         self.specials[#self.specials + 1] = o
+        self.burnt = false -- IsoGridSquare.java:5774
     end
     function Square:AddWorldInventoryItem(t)
         touching(self)
@@ -452,6 +453,7 @@ local function world(mode, sandbox)
     local function load(path) loaded[path] = true; assert(loadfile(MEDIA .. "/" .. path .. ".lua"))() end
     require("MinidoracatCoverAny/Core")
     require("TimedActions/ISMinidoracatCoverAnyAction")
+    require("TimedActions/ISMinidoracatCoverAnyTearAction")
     if mode ~= "server" then load("client/MinidoracatCoverAny/Look"); load("client/MinidoracatCoverAny/Menu") end
     load("server/MinidoracatCoverAny/World")
     W.fire("OnLoadedTileDefinitions", {})
@@ -479,7 +481,13 @@ local function count(chr, t) local n = 0; for _, x in ipairs(chr.inv.list) do if
 local function uses(chr) local n = 0; for _, x in ipairs(chr.inv.list) do if x.tape then n = n + x.uses end end return n end
 local function ground(sq, t) local n = 0; for _, x in ipairs(sq.items) do if x:getItem().type == t then n = n + 1 end end return n end
 local function has(o) return o:HasCurtains() ~= nil end
-local function tear(chr, o) return ISRemoveSheetAction:new(chr, o):complete() end
+-- 單機、客戶端：原版選單的寫法。伺服器：照客戶端送來的參數重建
+local function tearing(chr, o)
+    local d = MinidoracatCoverAny.coverOf(o)
+    if isServer() and d then return ISMinidoracatCoverAnyTearAction:new(chr, o, d.t) end
+    return ISRemoveSheetAction:new(chr, o)
+end
+local function tear(chr, o) return tearing(chr, o):complete() end
 local FULL = { ["Base.Newspaper"] = 9, ["Base.Mov_CardboardBox"] = 9, ["Base.Garbagebag"] = 9, ["Base.Sheet"] = 9, ["Base.Tarp"] = 9, ["Base.DuctTape"] = 3 }
 local SMALL, TALL, GLASS = "fixtures_windows_01_0", nil, "fixtures_doors_01_41"
 
@@ -797,6 +805,27 @@ scenario("燒掉的不退", function()
     W.tick(100)
     check(has(ruin) and tear(chr, ruin:HasCurtains()), "老早燒過的房子：貼得住，也撕得下")
     same(count(chr, "Base.Garbagebag"), 9, "老早燒過的房子：照樣退")
+    -- 剛燒到、還沒收走，就被大錘拆掉
+    local hit = W.frame(60, 10, "N")
+    M.hang(W.player(60, 9, FULL), hit, "bag")
+    W.tick(100)
+    W.burn(hit.sq)
+    ISDestroyStuffAction:new(W.chr, hit:HasCurtains()):complete()
+    W.tick()
+    check(not has(hit), "剛燒到就用大錘拆：拆得掉")
+    none(W.square(60, 9), "剛燒到就用大錘拆：不退，也沒有床單")
+    -- 老早燒過的那格，掛上去之後焦黑會被引擎清掉；這次又燒，要認得出來
+    for _, case in ipairs({ { 70, 9, "外面那格老早燒過，這次燒到開口那格" }, { 80, 10, "開口那格老早燒過，又燒一次" } }) do
+        W.square(case[1], case[2]).burnt = true
+        local again = W.frame(case[1], 10, "N")
+        M.hang(W.player(case[1], case[2], FULL), again, "bag")
+        W.tick(100)
+        check(has(again), case[3] .. "：先貼得住")
+        W.burn(again.sq)
+        W.tick(100)
+        check(not has(again), case[3] .. "：遮布沒了")
+        none(W.square(case[1], case[2]), case[3] .. "：不退")
+    end
     return W
 end)
 
@@ -841,15 +870,30 @@ scenario("開始撕之後，布被別人換成另一片", function()
     for _, case in ipairs({ { "紙箱", "垃圾袋" }, { "紙箱", "紙箱" }, { "紙箱", "原版床單" }, { "原版床單", "紙箱" } }) do
         local label = case[1] .. "換成" .. case[2]
         hangs[case[1]]()
-        local slow = ISRemoveSheetAction:new(b, d)
-        ISRemoveSheetAction:new(a, d):complete()
+        local slow = tearing(b, d)
+        tear(a, d)
         check(not has(d), label .. "：先撕掉")
         hangs[case[2]]()
         local before = #b.inv.list
         check(slow:complete() == false and has(d), label .. "：慢一步的人拆不到新的")
         same(#b.inv.list, before, label .. "：慢一步的人什麼都沒拿到")
-        check(ISRemoveSheetAction:new(a, d):complete() and not has(d), label .. "：重新撕就撕得下")
+        check(tear(a, d) and not has(d), label .. "：重新撕就撕得下")
     end
+    -- 送到的時候門剛好空著，之後別人掛上原版床單
+    local late = ISMinidoracatCoverAnyTearAction:new(b, d, 1)
+    d:addSheet(a)
+    check(late:complete() == false and has(d), "送到時門是空的：之後掛上的床單拆不到")
+    -- 同一格有兩片，第一片先被別人撕掉：送來的物件編號指到第二片
+    a.x, b.x = 20.5, 20.5
+    local north, west = W.window(20, 10, "N"), W.window(20, 10, "W")
+    M.hang(a, north, "card")
+    M.hang(a, west, "bag")
+    local other, t = west:HasCurtains(), M.coverOf(north:HasCurtains()).t
+    tear(a, north:HasCurtains())
+    local before = #b.inv.list
+    check(ISMinidoracatCoverAnyTearAction:new(b, other, t):complete() == false and has(west), "編號指到同一格的另一片：不拆")
+    check(ISRemoveSheetAction:new(b, other):complete() == false and has(west), "用原版的拆窗簾拆遮布：不給拆")
+    same(#b.inv.list, before, "兩次都沒拿到東西")
     return W
 end)
 
@@ -874,9 +918,6 @@ scenario("改過的客戶端、送到時物件已經變了", function()
     local record = tall:HasCurtains():getModData().MinidoracatCoverAny
     record.n = 2.7
     same(M.refund(tall:HasCurtains()), 2, "份數改成 2.7：只算 2 份")
-    record.b = "9"
-    W.tick(5)
-    check(has(tall), "燒焦格數被改成字串：照常")
     -- 記錄寫在別種物件上
     local fake = W.board(20, 10, "N")
     fake.md = { MinidoracatCoverAny = { m = "card", n = 5, s = "high" } }
@@ -1017,56 +1058,35 @@ scenario("長相：門的槽位", function()
     return W
 end)
 
-scenario("長相：輪流貼過很多扇門", function()
-    local W = world("sp")
-    local M = W.M
-    local last, name
-    for i = 1, 70 do
-        last = W.door(100 + i, 50, "N", GLASS)
-        local chr = W.player(100 + i, 50, FULL)
-        M.hang(chr, last, "bag")
-        W.tick()
-        name = last:getCurtainSprite().name
-        if i < 70 then tear(chr, last) W.tick() end
-    end
-    check(name:find("^MinidoracatCoverAny_swing_"), "布已經拆掉的門會讓出槽位")
-    check(W.models[tonumber(name:match("(%d+)$"))]:find("_bag"), "讓出來的槽位換成新的那扇的材料")
-    return W
-end)
-
-scenario("長相：兩扇門鎖在同一個槽位", function()
+scenario("長相：附近同一類的門貼過超過 64 扇", function()
     local W = world("sp")
     local M = W.M
     local doors, chrs = {}, {}
     local function cover(i, mat) M.hang(chrs[i], doors[i], mat) W.tick() end
     local function uncover(i) tear(chrs[i], doors[i]) W.tick() end
-    local function slot(i) return tonumber(doors[i]:getCurtainSprite().name:match("(%d+)$")) end
-    local function look(i) return W.models[slot(i)]:match("_(%a+)%d$") end
-    for i = 1, 66 do doors[i], chrs[i] = W.door(100 + i, 50, "N", GLASS), W.player(100 + i, 50, FULL) end
+    local function slot(i) return tonumber(doors[i]:getCurtainSprite().name:match("^MinidoracatCoverAny_swing_(%d+)$")) end
+    local function look(i) return slot(i) and W.models[slot(i)]:match("_(%a+)%d$") end
+    for i = 1, 69 do doors[i], chrs[i] = W.door(100 + i, 50, "N", GLASS), W.player(100 + i, 50, FULL) end
+    -- 早就被原版圖鎖住的門：換不了圖，也不占槽位
+    doors[69].lock = {}
+    for i = 0, 7 do doors[69].lock[i] = W.sprite(CURTAIN .. (16 + i)) end
+    cover(69, "bag")
     for i = 1, 64 do cover(i, "news") uncover(i) end
-    -- 早就被原版圖鎖住的門：借不到，也不能弄壞別扇的
-    doors[66].lock = {}
-    for i = 0, 7 do doors[66].lock[i] = W.sprite(CURTAIN .. (16 + i)) end
-    cover(66, "bag")
+    cover(65, "bag")
+    check(has(doors[65]) and slot(65) == nil, "第 65 扇：照樣遮得住，看起來是原版床單")
     cover(64, "tarp")
-    same(look(64), "tarp", "別扇借槽位沒借成：原本那扇照樣換得了")
-    uncover(64)
-    cover(65, "bag")
-    same(look(65), "bag", "第 65 扇借到槽位")
-    local shared = slot(65)
-    uncover(65)
-    cover(64, "card")
-    same(slot(64), shared, "兩扇是同一個槽位")
-    same(look(64), "card", "借出去的槽位沒人用了：原本那扇拿得回來")
-    cover(65, "bag")
-    same(look(64), "card", "兩扇都有布：先有布的那扇不變")
-    uncover(64)
+    same(look(64), "tarp", "貼過的門再貼別的：換得了")
+    -- 走遠的門當下就讓出槽位，不用等下一個 tick
+    doors[1].sq.gone = true
+    M.hang(chrs[66], doors[66], "card")
+    same(look(66), "card", "有門走遠了：下一扇新的馬上用得到")
     W.tick()
-    same(look(65), "bag", "那扇拆掉之後，換成自己的")
-    doors[65].sq.gone = true
+    cover(67, "bag")
+    check(slot(67) == nil and look(66) == "card", "槽位給了別扇，清掉走遠的門時不會又放出來")
+    doors[2].sq.gone = true
     W.tick()
-    cover(64, "news")
-    same(look(64), "news", "借的那扇走遠了：原本那扇照樣換得了")
+    cover(68, "sheet")
+    check(look(68) == "sheet" and slot(68) ~= slot(66), "再走遠一扇：又有一個能用")
     return W
 end)
 
@@ -1075,19 +1095,21 @@ scenario("圖包裡每一張都在", function()
     local file = assert(io.open(MOD .. "/texturepacks/MinidoracatCoverAny.pack", "rb"))
     local pack = file:read("*a")
     file:close()
-    local missing = {}
-    local function want(name) -- 名字前面是 4 個位元組的長度，所以 _1 不會認成 _10
-        if not pack:find(string.char(#name, 0, 0, 0) .. name, 1, true) then missing[#missing + 1] = name end
+    local wrong, n = {}, 0
+    local function want(name, there) -- 名字前面是 4 個位元組的長度，所以 _1 不會認成 _10
+        local found = pack:find(string.char(#name, 0, 0, 0) .. name, 1, true) ~= nil
+        if found then n = n + 1 end
+        if found ~= there then wrong[#wrong + 1] = name end
     end
-    -- 推拉門、車庫門只畫關著的內外兩側；開著不畫布，沒有那幾張引擎就跳過（IsoSprite.java:1331）
-    local used = { [0] = { 2, 3 }, { 0, 1 }, { 2, 3 }, { 0, 1 } }
     for _, mat in ipairs(W.M.MATS) do
-        for n = 0, #W.M.SHAPES * 16 - 1 do want("MinidoracatCoverAny_" .. mat .. "_" .. n) end
-        for g = 0, 3 do for v = 0, 1 do for _, i in ipairs(used[g]) do for folded = 0, 4, 4 do
-            want("MinidoracatCoverAny_door_" .. mat .. "_" .. ((g * 2 + v) * 8 + i + folded))
-        end end end end
+        for i = 0, #W.M.SHAPES * 16 - 1 do want("MinidoracatCoverAny_" .. mat .. "_" .. i, true) end
+        -- 推拉門、車庫門只能有關著的內外兩側（北向 2、3，西向 0、1）：門開著時沒有圖，引擎就不畫（IsoSprite.java:1331）
+        for g = 0, 3 do for v = 0, 1 do for i = 0, 7 do
+            want("MinidoracatCoverAny_door_" .. mat .. "_" .. ((g * 2 + v) * 8 + i), (i % 4 >= 2) == (g % 2 == 0))
+        end end end
     end
-    same(table.concat(missing, " "), "", "窗 560 張、門 160 張")
+    same(table.concat(wrong, " "), "", "該有的都有，開著的門沒有圖")
+    same(n, 560 + 160, "窗 560 張、門 160 張")
     return W
 end)
 
@@ -1130,9 +1152,6 @@ scenario("多人客戶端：只管長相", function()
     check(not waiting:isValid(), "走到之前換成原版床單：取消")
     waiting = ISRemoveSheetAction:new(chr, d)
     check(waiting:isValid(), "原版床單沒動過：照常")
-    d.md = { MinidoracatCoverAny = { m = "bag", n = 2, t = 3 } }
-    check(not waiting:isValid(), "要拆的原版床單換成了遮布：取消")
-    d.md = {}
     action = ISRemoveSheetAction:new(chr, d)
     action.started = true
     check(action:isValid(), "原版床單照原版判斷：還在就繼續")

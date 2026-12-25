@@ -1,11 +1,10 @@
 -- 規則與查詢：材料、開口大小、能不能遮、要多少東西。單機、伺服器、客戶端都會載入；這裡不改世界
 require "MinidoracatCoverAny/Openings"
-require "TimedActions/ISRemoveSheetAction"
 
 local M = MinidoracatCoverAny
 
 -- 遮布在物件 modData 的鍵：{ m = 材料, n = 付了幾份, t = 什麼時候貼的（認是不是同一片）；
--- 門沒有的：s = 窗的尺寸, b = 貼的時候那兩格已經有幾格燒焦 }
+-- 門沒有的：s = 窗的尺寸, b = 貼的時候開口那格老早就燒焦了 }
 M.KEY = "MinidoracatCoverAny"
 M.CURTAIN = "fixtures_windows_curtains_01_" -- 原版窗簾圖塊
 
@@ -254,35 +253,4 @@ end
 
 function M.time(ticks)
     return ticks * option("TimeMultiplier")
-end
-
--- 撕下沿用原版的「拆窗簾」動作，兩端都要改：時間由伺服器再算一次（NetTimedAction.java:75）------------
-
-local vanillaDuration = ISRemoveSheetAction.getDuration
-function ISRemoveSheetAction:getDuration()
-    local ticks = vanillaDuration(self)
-    if ticks > 1 and M.coverOf(self.item) then return M.time(ticks) end
-    return ticks
-end
-
--- 認是哪一片；原版窗簾、床單回 false
-function M.which(o)
-    local d = M.coverOf(o)
-    return d and (d.t or true) or false
-end
-
--- 記住要撕的是哪一片：人走過去、或等伺服器動手的時候，門上可能已經換成別人剛貼的。
--- 伺服器收到動作時也會走這裡（NetTimedAction.java:145-174），完成時再比一次，見 World.lua
-local vanillaNew = ISRemoveSheetAction.new
-function ISRemoveSheetAction:new(character, item)
-    local o = vanillaNew(self, character, item)
-    o.coverAny = M.which(item)
-    return o
-end
-
-local vanillaValid = ISRemoveSheetAction.isValid
-function ISRemoveSheetAction:isValid()
-    -- 多人開始之後交給伺服器決定：遮布一消失 isValid 就變 false，會把後面排的動作清光
-    if self.coverAny and isClient() and self:isStarted() then return true end
-    return M.which(self.item) == self.coverAny and vanillaValid(self)
 end

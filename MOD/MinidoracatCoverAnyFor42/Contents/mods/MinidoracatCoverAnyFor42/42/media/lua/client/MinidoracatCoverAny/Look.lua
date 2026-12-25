@@ -57,9 +57,10 @@ end
 -- 門第一次畫布時會把 8 張圖塊鎖死在門物件上（IsoDoor.java:2222-2240），之後拿掉再掛也不換。
 -- 所以每扇掛了布的門先鎖到自己專用的 8 張「槽位」圖塊，換材料只改槽位的內容；原版床單也要先鎖，之後才換得了
 
--- shortcut: 附近每組最多 64 扇門同時有布（圖塊數固定，見 scripts/covers/build.py），再多的顯示成原版床單；不夠就加圖塊
+-- shortcut: 每組 64 個槽位（圖塊數固定，見 scripts/covers/build.py）。附近掛過布的門超過 64 扇，多的顯示成原版床單，
+-- 布拆掉也不讓位，走遠再回來才重排；不夠就加圖塊
 local SLOTS = 64
-local used = { swing = {}, north = {}, west = {} } -- 槽位 → 現在由哪一筆決定它長什麼樣
+local used = { swing = {}, north = {}, west = {} } -- 槽位 → 鎖在上面的門
 local covered, known = {}, {}                      -- 有布（或有過布）的門：清單、門 → true
 local bare, cursor = {}, 0                         -- 還沒掛過布的門
 
@@ -79,11 +80,6 @@ end
 -- 把槽位的 8 張換成這扇門現在的材料
 local function skin(s)
     if not s.at then return end
-    local owner = used[s.group][s.at]
-    if owner ~= s then -- 沒布的時候槽位借給別扇了：那扇的布還在，兩扇只能長得一樣；拆掉了就拿回來
-        if owner and owner.door:HasCurtains() ~= nil then return end
-        used[s.group][s.at], s.look = s, nil
-    end
     local d = M.coverOf(s.door)
     local look = d and d.m or "vanilla"
     if look == s.look then return end
@@ -115,17 +111,9 @@ local function claim(door)
     if kind == "slide" or kind == "garage" then group = door:isNorth() and "north" or "west" end
     local s = { door = door, group = group, has = true }
     covered[#covered + 1] = s
-    local busy = {} -- 槽位 → 鎖在上面的門現在有沒有布；沒有門鎖著的不在表裡
-    for _, other in ipairs(covered) do
-        if other.group == group and other.at then busy[other.at] = busy[other.at] or other.door:HasCurtains() ~= nil end
-    end
-    local at, idle
-    for i = 0, SLOTS - 1 do
-        if busy[i] == nil then at = i break end
-        if not busy[i] then idle = i end
-    end
-    at = at or idle -- 沒有空的，就借布已經拆掉的那扇的
-    if not at then
+    local slots, at = used[group], 0
+    while slots[at] and M.alive(slots[at].door) do at = at + 1 end
+    if at == SLOTS then
         print("[MinidoracatCoverAnyFor42] too many covered doors nearby; this one looks like a plain sheet")
         return
     end
@@ -139,8 +127,7 @@ local function claim(door)
     for key, sprite in pairs(vanilla) do map:put(key, sprite) end
     local got = door:getCurtainSprite()
     if not luautils.stringStarts(got and got:getName() or "", TILE .. group) then return end -- 已經被原版圖鎖住
-    s.at = at
-    used[group][at] = s
+    s.at, slots[at] = at, s
     skin(s)
 end
 

@@ -1,7 +1,6 @@
 -- 誰說了算的那一端（單機、伺服器）：貼上、撕下、打壞退料、沒了支撐就掉
 if isClient() then return end -- 多人客戶端也會載入 media/lua/server
 require "MinidoracatCoverAny/Core"
-require "TimedActions/ISRemoveSheetAction"
 require "TimedActions/ISDestroyStuffAction"
 require "Moveables/ISMoveableSpriteProps"
 
@@ -33,17 +32,11 @@ local function reaches(chr, o)
         and SafeHouse.isSafehouseAllowInteract(o:getSquare(), chr)
 end
 
--- 遮布那一格和它遮的開口那一格，有幾格燒焦了。窗起火會連隔壁格的窗簾一起拿掉（IsoGridSquare.java:6203-6208），
--- 所以兩格都看；老早燒過的房子也有焦的格子，要和之前比，變多了才是這次燒的
-local function burnt(sq, beside)
-    local n = sq:has(IsoFlagType.burntOut) and 1 or 0
-    if beside and beside ~= sq and beside:has(IsoFlagType.burntOut) then n = n + 1 end
-    return n
-end
-
--- 窗上的遮布貼好之後，那兩格才燒焦。d 任何客戶端都改得動，b 不是數字就當 0
+-- 遮布是不是燒到了：窗起火會連隔壁格的窗簾一起拿掉（IsoGridSquare.java:6203-6208），所以遮布那格 sq、開口那格 beside 都看。
+-- 老早燒過的房子不算：窗簾放上去時引擎會清掉 sq 的焦黑（:5774），beside 的要記在 d.b
 local function burned(sq, beside, d)
-    return burnt(sq, beside) > (type(d.b) == "number" and d.b or 0)
+    if sq ~= beside and sq:has(IsoFlagType.burntOut) then return true end
+    return beside ~= nil and not d.b and beside:has(IsoFlagType.burntOut)
 end
 
 -- 貼上 ----------------------------------------------------------------------------------------------
@@ -55,7 +48,7 @@ local function hangWindow(chr, o, d)
     local sq, north = o:getAddSheetSquare(chr), o:isNorth()
     local side = north and 2 or 0 -- 同原版窗簾的圖塊順序：西、東、北、南
     if sq ~= o:getSquare() then side = side + 1 end
-    d.s, d.b = M.shapeOf(o), burnt(sq, o:getSquare())
+    d.s = M.shapeOf(o)
     local curtain = IsoCurtain.new(getCell(), sq, M.CURTAIN .. (M.INFO[d.m].base + side + 4), north)
     curtain:getModData()[M.KEY] = d
     -- 建出來一定是開著的。伺服器先關好再放到格子上：放上去才關會多送一個同步封包，那時客戶端還沒有這個物件
@@ -70,6 +63,7 @@ local function hangWindow(chr, o, d)
     end
     sq:AddSpecialObject(curtain, at)
     if curtain:getObjectIndex() < 0 then return false end
+    d.b = o:getSquare():has(IsoFlagType.burntOut)
     if isServer() then curtain:transmitCompleteItemToClients() else curtain:ToggleDoorSilent() end
     M.watch(curtain)
     if M.look then M.look(curtain) end -- 單機：換成我們的圖。多人客戶端收到物件時自己換
@@ -136,14 +130,6 @@ function M.tear(chr, o)
     return true
 end
 
-local vanillaRemove = ISRemoveSheetAction.complete
-function ISRemoveSheetAction:complete()
-    -- 門還是同一扇，布可能已經被別人撕掉又掛了新的：慢一步的動作不能把新的拆走
-    if M.which(self.item) ~= self.coverAny then return false end
-    if self.coverAny then return M.tear(self.character, self.item) end
-    return vanillaRemove(self)
-end
-
 -- 伺服器上的遮布用的是原版窗簾的圖塊，原版能當家具搬走或拆解，會另外給一份東西。正常的客戶端看不到這兩個選項，
 -- 改過的客戶端能靠它一直刷，所以在最後一步擋掉
 local vanillaPickUp = ISMoveableSpriteProps.pickUpMoveableInternal
@@ -191,15 +177,16 @@ local fallen = {}
 local function onRemoved(o)
     local d = M.coverOf(o)
     if not d or d.done then return end
-    local sheet
+    local sq, sheet = o:getSquare(), nil
     if instanceof(o, "IsoDoor") then
         -- 大錘拆門、車庫門被打壞都不掉床單
-        if o:isDestroyed() and M.doorKind(o) ~= "garage" then sheet = lastSheet(o:getSquare()) end
+        if o:isDestroyed() and M.doorKind(o) ~= "garage" then sheet = lastSheet(sq) end
+        d.b = sq:has(IsoFlagType.burntOut) -- 門到現在還在，之前的焦黑就不是燒到它
     elseif sledged then
         sledged.hit = true
     end
-    local sq, _, beside = o:getSquare(), M.openingOf(o)
-    fallen[#fallen + 1] = { sq = sq, beside = beside, sheet = sheet, name = M.INFO[d.m].name, n = M.refund(o), burnt = burnt(sq, beside) }
+    local _, beside = M.openingOf(o)
+    fallen[#fallen + 1] = { sq = sq, beside = beside, d = d, sheet = sheet, name = M.INFO[d.m].name, n = M.refund(o) }
     d.done = true -- 同一個物件會發好幾次：車庫門每片再發一次（RemoveItemFromSquarePacket.java:158-160）、大錘拆牆連拿兩次
 end
 
@@ -209,7 +196,7 @@ local function dropFallen()
     fallen = {}
     for _, f in ipairs(list) do
         if f.sheet and f.sheet:getObjectIndex() >= 0 then f.sq:transmitRemoveItemFromSquare(f.sheet) end
-        if burnt(f.sq, f.beside) <= f.burnt then scatter(f.sq, f.name, f.n) end
+        if not burned(f.sq, f.beside, f.d) then scatter(f.sq, f.name, f.n) end
     end
 end
 
