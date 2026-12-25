@@ -937,14 +937,34 @@ scenario("燒掉的不退", function()
     W.tick(100)
     check(not has(far), "窗那格燒起來，隔壁格的遮布一起沒了")
     none(W.square(20, 9), "隔壁格的遮布也不退")
-    -- 玩家蓋的空窗框會整個燒掉，外側的遮布沒了支撐：引擎不會拿掉它，自己掉的也算燒掉
-    local built = W.built(30, 10, "N")
-    M.hang(W.player(30, 9, FULL), built, "card")
-    W.tick(100)
-    W.burn(built.sq)
-    W.tick(100)
-    same(#W.square(30, 9).objs, 0, "玩家蓋的框燒掉了，外側的遮布跟著沒了")
-    none(W.square(30, 9), "玩家蓋的框燒掉了：不退")
+    -- 玩家蓋的空窗框會整個燒掉，掛在另一側的布沒燒到、只是沒了支撐：自己掉、撕下、大錘拆，誰先做完都拿回一樣多
+    for x, how in pairs({ [30] = "自己掉", [32] = "馬上撕", [34] = "馬上用大錘拆", [36] = "巡查過一次之後焦黑被清掉" }) do
+        local built, p, label = W.built(x, 10, "N"), W.player(x, 9, FULL), "玩家蓋的框燒光，外側的布" .. how
+        M.hang(p, built, "card")
+        W.tick(100)
+        local cloth = built:HasCurtains()
+        W.burn(built.sq)
+        if x == 32 then tear(p, cloth) end
+        if x == 34 then ISDestroyStuffAction:new(W.chr, cloth):complete() end
+        W.tick()
+        if x == 36 then built.sq.burnt = false end
+        W.tick(100)
+        same(#W.square(x, 9).objs, 0, label .. "：布沒了")
+        same(count(p, "Base.Mov_CardboardBox") + ground(W.square(x, 9), "Base.Mov_CardboardBox"), 9, label .. "：紙箱一個不少")
+        same(ground(W.square(x, 9), "Base.Sheet"), 0, label .. "：沒有床單")
+    end
+    -- 火被撲滅也會留下焦黑（IsoGridSquare.java:8997-9002），布還好好的：之後被拆掉照退
+    for x, y in pairs({ [110] = 9, [112] = 10 }) do
+        local o, label = W.frame(x, 10, "N"), (y == 9 and "布" or "窗框") .. "那格的火被撲滅"
+        M.hang(W.player(x, 9, FULL), o, "bag")
+        W.tick(100)
+        W.square(x, y).burnt = true
+        W.tick(100)
+        check(has(o), label .. "：布還在")
+        ISDestroyStuffAction:new(W.chr, o:HasCurtains()):complete()
+        W.tick()
+        same(ground(W.square(x, 9), "Base.Garbagebag"), 1, label .. "：之後用大錘拆，照退")
+    end
     -- 地圖上的窗洞燒焦了還在（IsoGridSquare.java:6352-6353），掛在外側的布引擎不會拿掉，同原版床單：留著，撕得下來。
     -- 不管那格以前焦過沒有、焦黑有沒有被人往那格放東西清掉（:5774）
     local chr

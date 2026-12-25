@@ -188,7 +188,7 @@ end
 -- 伺服器先送「拿掉物件」的封包才發這個事件（GameServer.java:2913-2919），這時再動同一格，客戶端的物件編號會差一格，
 -- 所以記下來等下一個 tick 才掉東西。
 -- 燒掉的不退，引擎拿掉的才算燒掉：窗起火會連隔壁格的窗簾一起拿掉，整格燒完才標焦黑（IsoGridSquare.java:6203-6208、6533）。
--- 所以遮布那格 sq、開口那格 beside 有一格這時還沒焦、下一個 tick 焦了，就是燒掉的。sq 不用記：遮布放上去時焦黑就清掉了（:5774）
+-- 所以遮布那格 sq、開口那格 beside 有一格這時還沒焦、下一個 tick 焦了，就是燒掉的。這時早就焦了的不算：火被撲滅也會留下焦黑，布還好好的（:8997-9002）
 local fallen = {}
 local function onRemoved(o)
     local d = M.coverOf(o)
@@ -201,7 +201,10 @@ local function onRemoved(o)
     elseif sledged then
         sledged.hit = true
     end
-    fallen[#fallen + 1] = { sq = sq, beside = beside, old = scorched(beside), sheet = sheet, name = M.INFO[d.m].name, n = M.refund(o) }
+    fallen[#fallen + 1] = {
+        sq = sq, beside = beside, sqOld = scorched(sq), besideOld = scorched(beside),
+        sheet = sheet, name = M.INFO[d.m].name, n = M.refund(o),
+    }
     d.done = true -- 同一個物件會發好幾次：車庫門每片再發一次（RemoveItemFromSquarePacket.java:158-160）、大錘拆牆連拿兩次
 end
 
@@ -211,7 +214,7 @@ local function dropFallen()
     fallen = {}
     for _, f in ipairs(list) do
         if f.sheet and f.sheet:getObjectIndex() >= 0 then f.sq:transmitRemoveItemFromSquare(f.sheet) end
-        local burnt = f.sq ~= f.beside and scorched(f.sq) or not f.old and scorched(f.beside)
+        local burnt = not f.sqOld and scorched(f.sq) or not f.besideOld and scorched(f.beside)
         if not burnt then scatter(f.sq, f.name, f.n) end
     end
 end
@@ -232,7 +235,7 @@ local function check(entry)
     -- 換玻璃會先拆舊的再裝新的：連兩輪都沒有才算。一輪最少 1 個 tick，遮布多時約 30 個
     entry.missing = entry.missing + 1
     if not o and entry.missing < 2 then return true end
-    local sq, n = curtain:getSquare(), scorched(there) and 0 or M.refund(curtain) -- 玩家蓋的框會整個燒掉
+    local sq, n = curtain:getSquare(), M.refund(curtain)
     d.done = true
     sq:transmitRemoveItemFromSquare(curtain)
     scatter(sq, M.INFO[d.m].name, n)

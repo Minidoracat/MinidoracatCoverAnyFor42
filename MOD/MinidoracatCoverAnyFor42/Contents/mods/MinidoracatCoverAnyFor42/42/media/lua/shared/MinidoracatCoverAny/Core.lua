@@ -3,8 +3,8 @@ require "MinidoracatCoverAny/Openings"
 
 local M = MinidoracatCoverAny
 
--- 遮布在物件 modData 的鍵：{ m = 材料, n = 付了幾份, t = 什麼時候貼的（認是不是同一片）；
--- 門沒有的：s = 貼上時窗的尺寸（畫圖用）, b = 貼的時候開口那格老早就燒焦了 }
+-- 遮布在物件 modData 的鍵：{ m = 材料, n = 付了幾份, t = 什麼時候貼的（認是不是同一片）, s = 貼上時窗的尺寸（畫圖用，門沒有）,
+-- done = 已經結清 }
 M.KEY = "MinidoracatCoverAny"
 M.CURTAIN = "fixtures_windows_curtains_01_" -- 原版窗簾圖塊
 
