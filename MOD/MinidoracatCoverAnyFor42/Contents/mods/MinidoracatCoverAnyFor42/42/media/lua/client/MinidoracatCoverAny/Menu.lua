@@ -64,7 +64,19 @@ local function addMaterials(context, title, chr, list)
     end
 end
 
--- 原版的「打開／關上／移除窗簾」：掛的是我們的遮布就改寫，回傳有沒有改到
+-- 點中門窗本身優先；點在它那一格的牆上或地上，就用原版選單自己找到的，和「加床單」一樣點得到
+local function openingUnder(chr, worldobjects)
+    for _, o in ipairs(worldobjects) do
+        if M.canHang(chr, o, nil) then return o end
+    end
+    for _, key in ipairs({ "window", "door", "windowFrame", "thumpableWindow" }) do
+        local o = ISWorldObjectContextMenu.fetchVars[key]
+        if o and M.canHang(chr, o, nil) then return o end
+    end
+    return nil
+end
+
+-- 原版的「打開／關上／移除窗簾」：掛的是我們的遮布就改寫
 local function rename(menu)
     local changed = false
     for _, option in ipairs(menu.options) do
@@ -96,14 +108,9 @@ local function rename(menu)
 end
 
 Events.OnFillWorldObjectContextMenu.Add(function(player, context, worldobjects, test)
-    local chr, target = getSpecificPlayer(player), nil
+    local chr = getSpecificPlayer(player)
     if chr:getVehicle() then return end
-    for _, o in ipairs(worldobjects) do
-        if M.canHang(chr, o, nil) then
-            target = o
-            break
-        end
-    end
+    local target = openingUnder(chr, worldobjects)
     if test then
         if target then ISWorldObjectContextMenu.setTest() end
         return

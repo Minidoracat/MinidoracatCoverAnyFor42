@@ -377,8 +377,17 @@ local function world(mode, sandbox)
     }
     ISWalkToTimedAction = { new = function() return { setOnComplete = function() end, walk = true } end }
     ISTimedActionQueue = { add = function(a) W.queue = W.queue or {}; W.queue[#W.queue + 1] = a end }
-    function W.menu(objects, test)
-        local top = ISContextMenu:getNew()
+    function W.menu(objects, test) -- fetchVars：原版把點到的那一格上的東西各記一個（ISWorldObjectContextMenuLogic.java:117-355）
+        local top, seen = ISContextMenu:getNew(), {}
+        for _, picked in ipairs(objects) do
+            for _, o in ipairs(picked.sq.objs) do
+                if instanceof(o, "IsoWindow") then seen.window = o
+                elseif instanceof(o, "IsoDoor") then seen.door = o
+                elseif instanceof(o, "IsoWindowFrame") then seen.windowFrame = o
+                elseif instanceof(o, "IsoThumpable") then seen.thumpableWindow = o end
+            end
+        end
+        ISWorldObjectContextMenu.fetchVars = seen
         W.fire("OnFillWorldObjectContextMenu", 0, top, objects, test)
         return top
     end
@@ -905,6 +914,9 @@ scenario("選單", function()
     check(sub.options[1].notAvailable and sub.options[1].toolTip.description:find("_NoGlass", 1, true), "空窗框：報紙變灰並寫原因")
     W.menu({ f }, true)
     check(W.test, "手把：回報有選項")
+    -- 點在那一格的地板上也找得到；那一格沒有開口就沒有選項
+    same(#W.menu({ { sq = f.sq } }).options, 1, "點窗框那一格的地板：有「遮起來」")
+    same(#W.menu({ { sq = getCell():getGridSquare(30, 30, 0) } }).options, 0, "點空地：沒有選項")
     chr.car = {}
     same(#W.menu({ f }).options, 0, "坐在車上：沒有選項")
     return W
