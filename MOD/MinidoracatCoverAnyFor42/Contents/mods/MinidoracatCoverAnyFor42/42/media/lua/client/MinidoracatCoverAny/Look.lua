@@ -59,7 +59,7 @@ end
 
 -- shortcut: 附近每組最多 64 扇門同時有布（圖塊數固定，見 scripts/covers/build.py），再多的顯示成原版床單；不夠就加圖塊
 local SLOTS = 64
-local used = { swing = {}, north = {}, west = {} } -- 槽位 → 掛在上面的那筆
+local used = { swing = {}, north = {}, west = {} } -- 槽位 → 現在由哪一筆決定它長什麼樣
 local covered, known = {}, {}                      -- 有布（或有過布）的門：清單、門 → true
 local bare, cursor = {}, 0                         -- 還沒掛過布的門
 
@@ -69,7 +69,8 @@ local function model(n)
     if not modId then
         local ids = manager:getModIDs()
         for i = 0, ids:size() - 1 do
-            if manager:findTileset(ids:get(i), TILE .. "swing") then modId = ids:get(i) end
+            -- 排在後面的 MOD 會把前面的設定全抄一份（SpriteModels.java:66-79），圖塊認的是第一份（SpriteModelsFile.java:267-278）
+            if manager:findTileset(ids:get(i), TILE .. "swing") then modId = ids:get(i) break end
         end
     end
     return manager:getTileProperties(modId, TILE .. "swing", n % 8, math.floor(n / 8))
@@ -77,9 +78,15 @@ end
 
 -- 把槽位的 8 張換成這扇門現在的材料
 local function skin(s)
+    if not s.at then return end
+    local owner = used[s.group][s.at]
+    if owner ~= s then -- 沒布的時候槽位借給別扇了：那扇的布還在，兩扇只能長得一樣；拆掉了就拿回來
+        if owner and owner.door:HasCurtains() ~= nil then return end
+        used[s.group][s.at], s.look = s, nil
+    end
     local d = M.coverOf(s.door)
     local look = d and d.m or "vanilla"
-    if look == s.look or not s.at then return end
+    if look == s.look then return end
     s.look = look
     local v, kind = variant(s.door), M.doorKind(s.door)
     for i = 0, 7 do
@@ -108,16 +115,16 @@ local function claim(door)
     if kind == "slide" or kind == "garage" then group = door:isNorth() and "north" or "west" end
     local s = { door = door, group = group, has = true }
     covered[#covered + 1] = s
+    local busy = {} -- 槽位 → 鎖在上面的門現在有沒有布；沒有門鎖著的不在表裡
+    for _, other in ipairs(covered) do
+        if other.group == group and other.at then busy[other.at] = busy[other.at] or other.door:HasCurtains() ~= nil end
+    end
     local at, idle
     for i = 0, SLOTS - 1 do
-        local other = used[group][i]
-        if not other then at = i; break end
-        if not other.has then idle = i end
+        if busy[i] == nil then at = i break end
+        if not busy[i] then idle = i end
     end
-    if not at and idle then -- 沒有空的，就拿布已經拆掉的那扇的；它的圖塊換不掉，再掛布會長得和這扇一樣
-        at = idle
-        used[group][at].at = nil
-    end
+    at = at or idle -- 沒有空的，就借布已經拆掉的那扇的
     if not at then
         print("[MinidoracatCoverAnyFor42] too many covered doors nearby; this one looks like a plain sheet")
         return
@@ -162,6 +169,19 @@ local function tick()
         pending = {}
         for _, curtain in ipairs(list) do dress(curtain) end
     end
+    for i = #covered, 1, -1 do
+        local s = covered[i]
+        if not M.alive(s.door) then
+            known[s.door] = nil
+            if s.at and used[s.group][s.at] == s then used[s.group][s.at] = nil end
+            remove(covered, i)
+        else
+            local has = s.door:HasCurtains() ~= nil
+            if s.has and not has and isClient() then refreshRemoved(s.door) end
+            s.has = has
+            if has then skin(s) end
+        end
+    end
     for i = #bare, 1, -1 do
         if bare[i]:HasCurtains() ~= nil then
             local door = bare[i]
@@ -173,19 +193,6 @@ local function tick()
         if #bare > 0 then
             cursor = cursor % #bare + 1
             if not M.alive(bare[cursor]) then remove(bare, cursor) end
-        end
-    end
-    for i = #covered, 1, -1 do
-        local s = covered[i]
-        if not M.alive(s.door) then
-            known[s.door] = nil
-            if s.at then used[s.group][s.at] = nil end
-            remove(covered, i)
-        else
-            local has = s.door:HasCurtains() ~= nil
-            if s.has and not has and isClient() then refreshRemoved(s.door) end
-            s.has = has
-            if has then skin(s) end
         end
     end
 end

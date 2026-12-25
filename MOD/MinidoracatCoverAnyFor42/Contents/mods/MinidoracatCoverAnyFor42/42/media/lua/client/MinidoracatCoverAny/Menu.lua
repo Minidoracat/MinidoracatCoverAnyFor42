@@ -118,7 +118,7 @@ Events.OnFillWorldObjectContextMenu.Add(function(player, context, worldobjects, 
     end
     rename(context)
     if not target then return end
-    local stock = { tape = M.haveTape(chr) } -- 開一次選單只把背包翻一遍
+    local stock = { tape = M.haveTape(chr) } -- 膠帶和每種材料各數一次，單片和整排共用
     for _, mat in ipairs(M.MATS) do stock[mat] = M.have(chr, mat) end
     addMaterials(context, getText("ContextMenu_MinidoracatCoverAny_Cover"), chr, { target }, stock)
     local row = M.row(chr, target)

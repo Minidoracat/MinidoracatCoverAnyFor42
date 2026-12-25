@@ -34,25 +34,28 @@ local function reaches(chr, o)
 end
 
 -- 遮布那一格和它遮的開口那一格，有幾格燒焦了。窗起火會連隔壁格的窗簾一起拿掉（IsoGridSquare.java:6203-6208），
--- 所以兩格都看；和還好好的時候比，變多了才是這次燒的，老早燒過的房子不算
-local function burnt(o)
-    local sq, _, beside = o:getSquare(), nil, nil
-    if instanceof(o, "IsoCurtain") then _, beside = M.openingOf(o) end
+-- 所以兩格都看；老早燒過的房子也有焦的格子，要和之前比，變多了才是這次燒的
+local function burnt(sq, beside)
     local n = sq:has(IsoFlagType.burntOut) and 1 or 0
     if beside and beside ~= sq and beside:has(IsoFlagType.burntOut) then n = n + 1 end
     return n
 end
 
+-- 窗上的遮布貼好之後，那兩格才燒焦。d 任何客戶端都改得動，b 不是數字就當 0
+local function burned(sq, beside, d)
+    return burnt(sq, beside) > (type(d.b) == "number" and d.b or 0)
+end
+
 -- 貼上 ----------------------------------------------------------------------------------------------
 
 local hung, cursor = {}, 0 -- 掛在窗上的遮布，每個 tick 輪流檢查幾片
-function M.watch(curtain) hung[#hung + 1] = { curtain = curtain, missing = 0, burnt = burnt(curtain) } end
+function M.watch(curtain) hung[#hung + 1] = { curtain = curtain, missing = 0 } end
 
 local function hangWindow(chr, o, d)
     local sq, north = o:getAddSheetSquare(chr), o:isNorth()
     local side = north and 2 or 0 -- 同原版窗簾的圖塊順序：西、東、北、南
     if sq ~= o:getSquare() then side = side + 1 end
-    d.s = M.shapeOf(o)
+    d.s, d.b = M.shapeOf(o), burnt(sq, o:getSquare())
     local curtain = IsoCurtain.new(getCell(), sq, M.CURTAIN .. (M.INFO[d.m].base + side + 4), north)
     curtain:getModData()[M.KEY] = d
     -- 建出來一定是開著的。伺服器先關好再放到格子上：放上去才關會多送一個同步封包，那時客戶端還沒有這個物件
@@ -124,6 +127,8 @@ function M.tear(chr, o)
         o:removeSheet(chr) -- 引擎會塞一張床單到背包最後，收走
         if items:size() > before then take(items:get(before)) end
     else
+        local _, beside = M.openingOf(o)
+        if burned(o:getSquare(), beside, d) then return false end -- 燒到了：check 馬上會收走，不退
         d.done = true
         o:getSquare():transmitRemoveItemFromSquare(o)
     end
@@ -133,10 +138,9 @@ end
 
 local vanillaRemove = ISRemoveSheetAction.complete
 function ISRemoveSheetAction:complete()
-    local d = M.coverOf(self.item)
     -- 門還是同一扇，布可能已經被別人撕掉又掛了新的：慢一步的動作不能把新的拆走
-    if (d and d.t) ~= self.coverAny then return false end
-    if d then return M.tear(self.character, self.item) end
+    if M.which(self.item) ~= self.coverAny then return false end
+    if self.coverAny then return M.tear(self.character, self.item) end
     return vanillaRemove(self)
 end
 
@@ -194,7 +198,8 @@ local function onRemoved(o)
     elseif sledged then
         sledged.hit = true
     end
-    fallen[#fallen + 1] = { o = o, sheet = sheet, name = M.INFO[d.m].name, n = M.refund(o), burnt = burnt(o) }
+    local sq, _, beside = o:getSquare(), M.openingOf(o)
+    fallen[#fallen + 1] = { sq = sq, beside = beside, sheet = sheet, name = M.INFO[d.m].name, n = M.refund(o), burnt = burnt(sq, beside) }
     d.done = true -- 同一個物件會發好幾次：車庫門每片再發一次（RemoveItemFromSquarePacket.java:158-160）、大錘拆牆連拿兩次
 end
 
@@ -203,13 +208,12 @@ local function dropFallen()
     local list = fallen
     fallen = {}
     for _, f in ipairs(list) do
-        local sq = f.o:getSquare()
-        if f.sheet and f.sheet:getObjectIndex() >= 0 then sq:transmitRemoveItemFromSquare(f.sheet) end
-        if burnt(f.o) <= f.burnt then scatter(sq, f.name, f.n) end
+        if f.sheet and f.sheet:getObjectIndex() >= 0 then f.sq:transmitRemoveItemFromSquare(f.sheet) end
+        if burnt(f.sq, f.beside) <= f.burnt then scatter(f.sq, f.name, f.n) end
     end
 end
 
--- 窗破了報紙就掉；整個窗框沒了，遮布跟著掉下來。破窗沒有 Lua 事件，只能輪流看 ------------------------
+-- 窗破了報紙就掉；整個窗框沒了，遮布跟著掉下來；燒到就沒了。破窗沒有 Lua 事件，只能輪流看 --------------
 
 -- 還要不要繼續盯這一片
 local function check(entry)
@@ -218,14 +222,17 @@ local function check(entry)
     if not d or d.done or not M.alive(curtain) then return false end
     local o, there = M.openingOf(curtain)
     if not there then return true end
-    if o and M.sticks(o, d.m) then
-        entry.missing, entry.burnt = 0, burnt(curtain)
-        return true
+    local sq, n = curtain:getSquare(), 0
+    if not burned(sq, there, d) then
+        if o and M.sticks(o, d.m) then
+            entry.missing = 0
+            return true
+        end
+        -- 換玻璃會先拆舊的再裝新的：連兩輪都沒有才算。一輪最少 1 個 tick，遮布多時約 30 個
+        entry.missing = entry.missing + 1
+        if not o and entry.missing < 2 then return true end
+        n = M.refund(curtain)
     end
-    -- 換玻璃會先拆舊的再裝新的：連兩輪都沒有才算。一輪最少 1 個 tick，遮布多時約 30 個
-    entry.missing = entry.missing + 1
-    if not o and entry.missing < 2 then return true end
-    local sq, n = curtain:getSquare(), burnt(curtain) > entry.burnt and 0 or M.refund(curtain)
     d.done = true
     sq:transmitRemoveItemFromSquare(curtain)
     scatter(sq, M.INFO[d.m].name, n)

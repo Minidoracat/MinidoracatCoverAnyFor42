@@ -28,7 +28,7 @@ SLOTS = 64                                       # 每種門同時能換圖的�
 STOREY = 2.45                                    # 一層樓幾公尺（畫材料用）
 CURTAIN = "fixtures_windows_curtains_01_"        # 深度圖借用原版窗簾同方向的那幾張
 WINDOW_DEPTH = dict(W=0, E=1, N=2, S=3)
-NORTH_DEPTH, WEST_DEPTH = (16, 18, 18, 3), (16, 1, 18, 16)     # 平面門布的第 0～3 張各借哪一張；第 0、2 張在另一軸的門上是推拉門開著、布在外側
+NORTH_DEPTH, WEST_DEPTH = {2: 18, 3: 3}, {0: 16, 1: 1}         # 平面門布只畫得到這兩張（關著、布在內側與外側），各借哪一張
 FLAT = (("N", .925), ("W", .925), ("N", .80), ("W", .80))     # 推拉門北、推拉門西、車庫門北、車庫門西：(朝向, 上緣)
 # 報紙透一點暖光；床單不寫，用引擎給窗簾的預設；其他全黑（LightingJNI.java:672-701）
 LIGHT = dict(news=dict(LightFilterIntensity="55", LightFilterR="210", LightFilterG="190", LightFilterB="150"),
@@ -79,7 +79,8 @@ def window_tiles(mat):
 
 
 def door_tiles(mat):
-    """推拉門與車庫門的圖。引擎畫門布時會把圖縮成 0.8 倍、再移一段寫死的距離，這裡先抵銷"""
+    """推拉門與車庫門關著的圖。引擎畫門布時會把圖縮成 0.8 倍、再移一段寫死的距離，這裡先抵銷。
+    開著的不做圖：車庫門開著引擎不畫布；推拉門開著，原版圖裡門片滑走看不見，布跟著不見才對"""
     tiles = []
     for g, (axis, top) in enumerate(FLAT):
         r = (.02, .98, .035, top)
@@ -89,14 +90,8 @@ def door_tiles(mat):
                 tiles.append((f"{NAME}_door_{mat}_{base + i}", warp(f[back, folded], axis, back, *r, out=(160, 320), scale=.8), round(-dx / .8), round(-dy / .8)))
             for folded in (False, True):
                 k = 4 if folded else 0
-                # 推拉門開著時（g < 2），整片跟著門扇疊到旁邊的固定玻璃上。布在外側的引擎畫在門自己那格，
-                # 要多往上移 64 點才會落在斜後方那一格（IsoDoor.java:347-356、429-438）
-                if axis == "N":
-                    put(k + 2, 20, 20, False, folded); put(k + 3, 3, 30, True, folded)
-                    if g < 2: put(k + 1, *((32, 28) if folded else (37, 31)), False, folded); put(k, 19, 20 + 64, True, folded)
-                else:
-                    put(k, 5, 20, False, folded); put(k + 1, *((22, 28) if folded else (26, 31)), True, folded)
-                    if g < 2: put(k + 3, -7, 28, False, folded); put(k + 2, 8, 20 + 64, True, folded)
+                if axis == "N": put(k + 2, 20, 20, False, folded); put(k + 3, 3, 30, True, folded)
+                else: put(k, 5, 20, False, folded); put(k + 1, *((22, 28) if folded else (26, 31)), True, folded)
     return tiles
 
 
@@ -140,7 +135,7 @@ def build():
     text(COMMON + "/tileGeometry.txt", "tileGeometry\n{\n    VERSION = 2,\n\n" + "\n".join(tileset_block(f"{NAME}_{m}", (
         f"        tile\n        {{\n            xy = {i % 8}x{i // 8},\n\n            properties\n            {{\n                Translucent = true,\n            }}\n        }}\n" for i in range(count))) for m in MATS) + "}\n")
     depth = [f"    {NAME}_{m}_{i} = {CURTAIN}{WINDOW_DEPTH['WENS'[i % 4]]},\n" for m in MATS for i in range(count)]
-    depth += [f"    {NAME}_{k}_{i} = {CURTAIN}{d[i % 4]},\n" for k, d in (("north", NORTH_DEPTH), ("west", WEST_DEPTH)) for i in range(n)]
+    depth += [f"    {NAME}_{k}_{i} = {CURTAIN}{d[i % 4]},\n" for k, d in (("north", NORTH_DEPTH), ("west", WEST_DEPTH)) for i in range(n) if i % 4 in d]
     text(COMMON + "/tileDepthTextureAssignments.txt", "tileDepthTextureAssignments\n{\n    VERSION = 1,\n\n" + "".join(depth) + "}\n")
     # 槽位平常是原版床單的模型；位置、角度、大小照原版 fixtures_windows_curtains_01_16～23
     text(COMMON + "/spriteModels.txt", "spriteModel\n{\n    VERSION = 1,\n\n" + tileset_block(f"{NAME}_swing", (
