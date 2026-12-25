@@ -1211,6 +1211,19 @@ scenario("選單", function()
     same(#W.menu({ { sq = getCell():getGridSquare(30, 30, 0) } }).options, 0, "點空地：沒有選項")
     chr.car = {}
     same(#W.menu({ f }).options, 0, "坐在車上：沒有選項")
+    -- 推拉門開著：選項要在，但變灰並寫原因；關上就能選。已經遮了的開門不再出現
+    chr.car, chr.x, chr.y = nil, 20.5, 10.5
+    local slide = W.door(20, 10, "N", "fixtures_doors_01_117", { open = true })
+    menu = W.menu({ slide })
+    check(#menu.options == 1 and menu.options[1].name:find("_Cover", 1, true) and menu.options[1].notAvailable
+        and menu.options[1].toolTip.description:find("_ShutFirst", 1, true), "推拉門開著：「遮起來」變灰，寫先關上")
+    slide.open = false
+    menu = W.menu({ slide })
+    check(#menu.options == 1 and not menu.options[1].notAvailable and menu.options[1].subOption, "關上：五種材料都在")
+    M.hang(W.player(20, 10, FULL), slide, "tarp")
+    slide.open = true
+    same(#W.menu({ slide }).options, 0, "遮好再打開：沒有「遮起來」")
+    same(#W.menu({ W.door(22, 10, "N", "fixtures_doors_01_4", { glass = false, open = true }) }).options, 0, "不透明的門開著：沒有選項")
     return W
 end)
 

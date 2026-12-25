@@ -125,18 +125,19 @@ function M.sticks(o, mat)
     return mat ~= "news" or not option("NewspaperNeedsGlass") or M.hasGlass(o)
 end
 
--- mat 給 nil：只問這裡能不能遮
+-- mat 給 nil：只問這裡能不能遮。第二個值 "open"＝只差沒把門關上
 function M.canHang(chr, o, mat)
     local door, window = instanceof(o, "IsoDoor"), instanceof(o, "IsoWindow")
     if not (door or window or isFrame(o)) or o:getObjectIndex() < 0 then return false end
     local stand = o:getAddSheetSquare(chr)
     if o:HasCurtains() ~= nil or not stand then return false end
     if door then
-        -- 門布只能站在它那一格掀或撕，那格被家具佔住就不讓貼，不然貼了拿不下來（ISWorldObjectContextMenu.lua:2117-2125）
         local kind = M.doorKind(o)
-        if not kind or not stand:isFree(false) then return false end
+        if not kind then return false end
         -- 推拉門、車庫門開著時，引擎把布的內外側算反（IsoDoor.java:586-605、2337-2349、2426-2454）：要先關上
-        if (kind == "slide" or kind == "garage") and o:IsOpen() then return false end
+        if (kind == "slide" or kind == "garage") and o:IsOpen() then return false, "open" end
+        -- 門布只能站在它那一格掀或撕，那格被家具佔住就不讓貼，不然貼了拿不下來（ISWorldObjectContextMenu.lua:2117-2125）
+        if not stand:isFree(false) then return false end
     elseif window then
         if o:isInvincible() then return false end -- 原版不給打不破的窗任何窗簾選項，掛了就拆不下來
     elseif M.openingAt(o:getSquare(), o:isNorth()) ~= o then

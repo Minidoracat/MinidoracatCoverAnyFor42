@@ -1,5 +1,6 @@
 {
     "Tooltip_MinidoracatCoverAny_NoGlass": "Newspaper only sticks to unbroken glass.",
+    "Tooltip_MinidoracatCoverAny_ShutFirst": "Close the door first.",
     "Tooltip_MinidoracatCoverAny_Back": "You get back when you take it down: %1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "Newspaper can't be reused after you take it down.",
     "Tooltip_MinidoracatCoverAny_Tape": "Tape"

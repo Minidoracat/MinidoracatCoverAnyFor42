@@ -65,16 +65,23 @@ local function addMaterials(context, title, chr, list, stock)
     end
 end
 
--- 點中門窗本身優先；點在它那一格的牆上或地上，就用原版選單自己找到的，和「加床單」一樣點得到
+-- 點中門窗本身優先；點在它那一格的牆上或地上，就用原版選單自己找到的，和「加床單」一樣點得到。
+-- 沒有能遮的就看第二個值：有沒有推拉門、車庫門只差沒關上
 local function openingUnder(chr, worldobjects)
+    local open = false
+    local function fits(o)
+        local ok, why = M.canHang(chr, o, nil)
+        open = open or why == "open"
+        return ok
+    end
     for _, o in ipairs(worldobjects) do
-        if M.canHang(chr, o, nil) then return o end
+        if fits(o) then return o end
     end
     for _, key in ipairs({ "window", "door", "windowFrame", "thumpableWindow" }) do
         local o = ISWorldObjectContextMenu.fetchVars[key]
-        if o and M.canHang(chr, o, nil) then return o end
+        if o and fits(o) then return o end
     end
-    return nil
+    return nil, open
 end
 
 -- 原版的「打開／關上／移除窗簾」：掛的是我們的遮布就改寫
@@ -111,12 +118,18 @@ end
 Events.OnFillWorldObjectContextMenu.Add(function(player, context, worldobjects, test)
     local chr = getSpecificPlayer(player)
     if chr:getVehicle() then return end
-    local target = openingUnder(chr, worldobjects)
+    local target, open = openingUnder(chr, worldobjects)
     if test then
         if target then ISWorldObjectContextMenu.setTest() end
         return
     end
     rename(context)
+    if open then -- 房子生成時會隨機打開一些門（RBBasic.java:180-189），不講會以為不支援
+        local option = context:addOption(getText("ContextMenu_MinidoracatCoverAny_Cover"))
+        option.notAvailable = true
+        option.toolTip = ISWorldObjectContextMenu.addToolTip()
+        option.toolTip.description = RED .. getText("Tooltip_MinidoracatCoverAny_ShutFirst")
+    end
     if not target then return end
     local stock = { tape = M.haveTape(chr) } -- 膠帶和每種材料各數一次，單片和整排共用
     for _, mat in ipairs(M.MATS) do stock[mat] = M.have(chr, mat) end

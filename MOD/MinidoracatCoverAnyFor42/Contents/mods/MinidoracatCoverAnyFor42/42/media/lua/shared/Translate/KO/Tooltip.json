@@ -1,5 +1,6 @@
 {
     "Tooltip_MinidoracatCoverAny_NoGlass": "신문은 깨지지 않은 유리에만 붙일 수 있습니다.",
+    "Tooltip_MinidoracatCoverAny_ShutFirst": "먼저 문을 닫으세요.",
     "Tooltip_MinidoracatCoverAny_Back": "떼면 돌려받는 것: %1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "신문은 한 번 떼면 다시 쓸 수 없습니다.",
     "Tooltip_MinidoracatCoverAny_Tape": "테이프"
