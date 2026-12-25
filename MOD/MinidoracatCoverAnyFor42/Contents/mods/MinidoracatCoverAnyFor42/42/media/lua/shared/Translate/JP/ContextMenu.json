@@ -1,0 +1,7 @@
+{
+    "ContextMenu_MinidoracatCoverAny_Cover": "目隠しをする",
+    "ContextMenu_MinidoracatCoverAny_Row": "一列まとめて目隠しする（%1枚）",
+    "ContextMenu_MinidoracatCoverAny_Fold": "のぞき穴を開ける",
+    "ContextMenu_MinidoracatCoverAny_Unfold": "のぞき穴を閉じる",
+    "ContextMenu_MinidoracatCoverAny_Remove": "はがす：%1"
+}

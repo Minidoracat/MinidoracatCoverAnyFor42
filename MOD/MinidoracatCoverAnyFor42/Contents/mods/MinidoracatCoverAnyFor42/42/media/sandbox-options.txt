@@ -1,0 +1,49 @@
+VERSION = 1,
+
+option MinidoracatCoverAny.SmallCost
+{
+    type = integer,
+    min = 1,
+    max = 10,
+    default = 1,
+    page = MinidoracatCoverAny,
+    translation = MinidoracatCoverAny_SmallCost,
+}
+
+option MinidoracatCoverAny.LargeCost
+{
+    type = integer,
+    min = 1,
+    max = 10,
+    default = 2,
+    page = MinidoracatCoverAny,
+    translation = MinidoracatCoverAny_LargeCost,
+}
+
+option MinidoracatCoverAny.TapeUses
+{
+    type = integer,
+    min = 0,
+    max = 4,
+    default = 1,
+    page = MinidoracatCoverAny,
+    translation = MinidoracatCoverAny_TapeUses,
+}
+
+option MinidoracatCoverAny.TimeMultiplier
+{
+    type = double,
+    min = 0.1,
+    max = 5.0,
+    default = 1.0,
+    page = MinidoracatCoverAny,
+    translation = MinidoracatCoverAny_TimeMultiplier,
+}
+
+option MinidoracatCoverAny.NewspaperNeedsGlass
+{
+    type = boolean,
+    default = true,
+    page = MinidoracatCoverAny,
+    translation = MinidoracatCoverAny_NewspaperNeedsGlass,
+}

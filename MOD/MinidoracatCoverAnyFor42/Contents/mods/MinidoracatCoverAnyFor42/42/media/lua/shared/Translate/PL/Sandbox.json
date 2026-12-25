@@ -1,0 +1,13 @@
+{
+    "Sandbox_MinidoracatCoverAny": "Minidoracat Cover Any Door & Window",
+    "Sandbox_MinidoracatCoverAny_SmallCost": "Materiały na mały otwór",
+    "Sandbox_MinidoracatCoverAny_SmallCost_tooltip": "Ile gazet, kartonów lub worków na śmieci potrzeba, aby zasłonić zwykłe okno albo drzwi z małą szybą. Prześcieradło i plandeka zawsze wystarczą w jednej sztuce.",
+    "Sandbox_MinidoracatCoverAny_LargeCost": "Materiały na duży otwór",
+    "Sandbox_MinidoracatCoverAny_LargeCost_tooltip": "Ile gazet, kartonów lub worków na śmieci potrzeba, aby zasłonić wysokie okno, całkowicie szklane drzwi, drzwi przesuwne albo jeden segment bramy garażowej. Prześcieradło i plandeka zawsze wystarczą w jednej sztuce.",
+    "Sandbox_MinidoracatCoverAny_TapeUses": "Taśma na sztukę",
+    "Sandbox_MinidoracatCoverAny_TapeUses_tooltip": "Ile użyć taśmy pochłania każda sztuka. Przy 0 taśma nie jest potrzebna. Prześcieradła i plandeki nigdy nie wymagają taśmy.",
+    "Sandbox_MinidoracatCoverAny_TimeMultiplier": "Mnożnik czasu",
+    "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "Mnoży czas potrzebny na założenie lub zdjęcie osłony.",
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Gazeta wymaga szyby",
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Gdy włączone, gazeta trzyma się tylko na całej szybie i spada, gdy szyba się zbije. Gdy wyłączone, można ją też powiesić na pustej ramie okiennej i drzwiach z kratą."
+}

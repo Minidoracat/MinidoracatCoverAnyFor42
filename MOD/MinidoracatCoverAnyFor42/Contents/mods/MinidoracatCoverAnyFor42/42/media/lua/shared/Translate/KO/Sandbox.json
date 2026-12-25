@@ -1,0 +1,13 @@
+{
+    "Sandbox_MinidoracatCoverAny": "Minidoracat 모든 문과 창문 가리기",
+    "Sandbox_MinidoracatCoverAny_SmallCost": "작은 창문·문의 재료 수",
+    "Sandbox_MinidoracatCoverAny_SmallCost_tooltip": "일반 창문이나 유리가 작은 문 하나를 가리는 데 필요한 신문, 골판지 상자, 쓰레기 봉투의 수입니다. 천과 방수포는 항상 한 장입니다.",
+    "Sandbox_MinidoracatCoverAny_LargeCost": "큰 창문·문의 재료 수",
+    "Sandbox_MinidoracatCoverAny_LargeCost_tooltip": "높은 창문, 전면 유리문, 미닫이문, 차고 문 한 칸을 가리는 데 필요한 신문, 골판지 상자, 쓰레기 봉투의 수입니다. 천과 방수포는 항상 한 장입니다.",
+    "Sandbox_MinidoracatCoverAny_TapeUses": "한 장당 테이프 사용량",
+    "Sandbox_MinidoracatCoverAny_TapeUses_tooltip": "한 장을 붙일 때마다 쓰는 테이프 횟수입니다. 0으로 설정하면 테이프가 필요 없습니다. 천과 방수포에는 테이프가 필요 없습니다.",
+    "Sandbox_MinidoracatCoverAny_TimeMultiplier": "시간 배율",
+    "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "붙이고 떼는 데 걸리는 시간에 곱하는 값입니다.",
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "신문은 유리에만",
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "켜면 신문은 깨지지 않은 유리에만 붙고, 유리가 깨지면 떨어집니다. 끄면 빈 창틀과 쇠창살 문에도 붙일 수 있습니다."
+}
