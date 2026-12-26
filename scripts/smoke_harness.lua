@@ -16,6 +16,7 @@
 
 local MOD = "MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42/42/media"
 local MEDIA = MOD .. "/lua"
+local DEPTH = "MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42/common/media/tileDepthTextureAssignments.txt"
 local CURTAIN = "fixtures_windows_curtains_01_"
 
 local failures = 0
@@ -28,8 +29,8 @@ local function same(got, want, label)
 end
 
 -- ===== 假引擎 =======================================================================================
--- mode：sp（單機）、server、client。每次呼叫都是全新的世界，回傳操作它的把手
-local function world(mode, sandbox)
+-- mode：sp（單機）、server、client；firstPerson：裝了第一人稱 MOD。每次呼叫都是全新的世界，回傳操作它的把手
+local function world(mode, sandbox, firstPerson)
     local W = { faults = {}, sent = {}, removed = {}, logs = {} }
     local function fault(msg) W.faults[#W.faults + 1] = msg end
     local function sent(what) W.sent[what] = (W.sent[what] or 0) + 1 end
@@ -107,6 +108,15 @@ local function world(mode, sandbox)
         getTileProperties = function(_, id, sheet, col, row)
             assert(sheet == "MinidoracatCoverAny_swing" and col < 8 and row < 64)
             return { setModelScriptName = function(_, n) if id == "\\MinidoracatCoverAnyFor42" then W.models[row * 8 + col] = n end end }
+        end,
+    } end }
+    Viewpoint = firstPerson and {} or nil
+    W.depth = {} -- 遊戲本體那份「圖塊用哪張深度圖」；專用伺服器沒有這份，名字不對也找不到，都丟 NPE（TileDepthTextureAssignmentManager.java:61-90）
+    TileDepthTextureAssignmentManager = { getInstance = function() return {
+        assignTileName = function(_, id, tile, other)
+            if id ~= "game" or mode == "server" then fault("沒有 " .. id .. " 這份登記")
+            elseif W.entered then fault("進世界之後才登記，第一人稱 MOD 已經記住這張畫不出來")
+            else W.depth[tile] = other end
         end,
     } end }
     getTexture = function(n) return not W.noArt and { splitIcon = function() return "icon:" .. n end } or nil end
@@ -482,8 +492,13 @@ local function world(mode, sandbox)
     require("MinidoracatCoverAny/Core")
     require("TimedActions/ISMinidoracatCoverAnyAction")
     require("TimedActions/ISMinidoracatCoverAnyTearAction")
-    if mode ~= "server" then load("client/MinidoracatCoverAny/Look"); load("client/MinidoracatCoverAny/Menu") end
+    if mode ~= "server" then
+        load("client/MinidoracatCoverAny/Look"); load("client/MinidoracatCoverAny/Menu")
+        W.fire("OnGameBoot") -- 在主選單，還沒有世界（core/Core.java:3575-3588）
+    end
+    W.entered = true
     load("server/MinidoracatCoverAny/World")
+    if mode == "server" then W.fire("OnGameBoot") end -- 專用伺服器先載完 server/ 才發（GameServer.java:1476-1503）
     W.fire("OnLoadedTileDefinitions", {})
     W.fire("OnGameStart")
     W.M = MinidoracatCoverAny
@@ -1405,6 +1420,27 @@ scenario("圖包沒載入：照原版窗簾顯示，功能不受影響", functio
     W.click(sub.options[3])
     W.runQueue()
     check(has(w), "從選單貼得上")
+    return W
+end)
+
+scenario("第一人稱 MOD：裝了它，窗的圖塊在遊戲本體也登記，和我們自己的檔一致；沒裝就不動遊戲本體那份", function()
+    same(next(world("client").depth), nil, "沒裝就不登記")
+    local W = world("client", nil, true)
+    local want, n, wrong = {}, 0, 0
+    for line in io.lines(DEPTH) do
+        local tile, mat, other = line:match("^%s*(MinidoracatCoverAny_(%l+)_%d+)%s*=%s*([%w_]+)")
+        if tile and mat ~= "north" and mat ~= "west" then -- 那兩組是門的槽位，它不照這份畫
+            if want[tile] then wrong = wrong + 1 end -- 重複的，遊戲只認最後一行
+            want[tile] = other
+        end
+    end
+    for tile, other in pairs(want) do
+        n = n + 1
+        if W.depth[tile] ~= other then wrong = wrong + 1 end
+    end
+    for tile in pairs(W.depth) do if not want[tile] then wrong = wrong + 1 end end
+    same(n, 560, "檔裡有 560 張不同的窗圖塊")
+    same(wrong, 0, "兩份一張不差")
     return W
 end)
 

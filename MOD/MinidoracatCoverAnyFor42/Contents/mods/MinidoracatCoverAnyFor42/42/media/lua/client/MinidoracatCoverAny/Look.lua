@@ -32,6 +32,17 @@ Events.OnLoadedTileDefinitions.Add(function(manager)
     if not ok then print("[MinidoracatCoverAnyFor42] tiles are missing; covers will look like vanilla curtains") end
 end)
 
+-- 第一人稱 MOD（Project Viewpoint）只查遊戲本體那份「圖塊用哪張深度圖」，不查我們的 tileDepthTextureAssignments.txt，窗上的布就畫不出來。
+-- 替它在本體那份也登記一次；它第一次看到圖塊就記住結果，所以要在進世界之前。
+-- 沒裝它就不動那份：除錯用的圖塊編輯器一存檔，會把那份整張寫回遊戲資料夾（TileGeometryEditor_EditMode.lua:1226-1229）
+Events.OnGameBoot.Add(function()
+    if not Viewpoint then return end -- 它的 Java 部分載入後才有這個全域
+    local depth = TileDepthTextureAssignmentManager.getInstance()
+    for _, mat in ipairs(M.MATS) do
+        for n = 0, #M.SHAPES * 16 - 1 do depth:assignTileName("game", TILE .. mat .. "_" .. n, M.CURTAIN .. (n % 4)) end
+    end
+end)
+
 -- 窗 ------------------------------------------------------------------------------------------------
 -- 原位換成一個用我們圖塊的 IsoCurtain：物件順序不變、不送封包，開關與同步照原版
 
