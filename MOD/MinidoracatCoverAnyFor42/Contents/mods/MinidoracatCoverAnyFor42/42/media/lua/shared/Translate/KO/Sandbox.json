@@ -9,5 +9,5 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "시간 배율",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "붙이고 떼는 데 걸리는 시간에 곱하는 값입니다.",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "신문은 유리에만",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "켜면 신문은 깨지지 않은 유리에만 붙고, 유리가 깨지면 떨어집니다. 끄면 빈 창틀과 쇠창살 문에도 붙일 수 있습니다."
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "켜면 신문은 깨지지 않은 유리에만 붙고, 유리가 깨지면 떨어집니다. 끄면 빈 창틀, 깨진 창문, 쇠창살 문에도 붙일 수 있습니다."
 }

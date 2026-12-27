@@ -9,5 +9,5 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "时间倍率",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "贴上和撕下要花的时间乘以这个倍率。",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "报纸要贴在玻璃上",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "开启时，报纸只能贴在没破的玻璃上，玻璃破了就会掉。\n关闭时，空窗框和铁栅门也能贴报纸。"
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "开启时，报纸只能贴在没破的玻璃上，玻璃破了就会掉。\n关闭时，空窗框、破掉的窗和铁栅门也能贴报纸。"
 }

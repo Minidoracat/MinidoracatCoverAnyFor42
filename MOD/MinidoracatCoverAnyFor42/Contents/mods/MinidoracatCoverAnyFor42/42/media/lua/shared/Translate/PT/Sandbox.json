@@ -9,5 +9,5 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "Multiplicador de tempo",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "Multiplica o tempo para colocar ou remover uma cobertura.",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Jornal precisa de vidro",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Quando ativado, o jornal só cola em vidro inteiro e cai quando o vidro se parte. Quando desativado, também pode ser colocado em caixilhos de janela vazios e portas com grades."
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Quando ativado, o jornal só cola em vidro inteiro e cai quando o vidro se parte. Quando desativado, também pode ser colocado em caixilhos de janela vazios, janelas partidas e portas com grades."
 }

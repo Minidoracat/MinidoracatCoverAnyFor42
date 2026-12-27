@@ -9,5 +9,5 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "Multiplicador de tiempo",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "Multiplica lo que se tarda en poner o quitar una cubierta.",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "El periódico necesita cristal",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Si está activado, el periódico solo se pega a un cristal sin romper y se cae cuando el cristal se rompe. Si está desactivado, también se puede poner en marcos de ventana vacíos y puertas con barrotes."
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Si está activado, el periódico solo se pega a un cristal sin romper y se cae cuando el cristal se rompe. Si está desactivado, también se puede poner en marcos de ventana vacíos, ventanas rotas y puertas con barrotes."
 }

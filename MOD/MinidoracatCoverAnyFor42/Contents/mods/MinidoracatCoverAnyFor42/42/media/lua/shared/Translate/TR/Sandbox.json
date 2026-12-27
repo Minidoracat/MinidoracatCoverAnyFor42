@@ -9,5 +9,5 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "Süre çarpanı",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "Örtüyü takma ve sökme süresini çarpar.",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Gazete için cam gerekir",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Açıkken gazete yalnızca kırılmamış cama yapışır ve cam kırılınca düşer. Kapalıyken boş pencere çerçevelerine ve demir parmaklıklı kapılara da takılabilir."
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Açıkken gazete yalnızca kırılmamış cama yapışır ve cam kırılınca düşer. Kapalıyken boş pencere çerçevelerine, kırık pencerelere ve demir parmaklıklı kapılara da takılabilir."
 }

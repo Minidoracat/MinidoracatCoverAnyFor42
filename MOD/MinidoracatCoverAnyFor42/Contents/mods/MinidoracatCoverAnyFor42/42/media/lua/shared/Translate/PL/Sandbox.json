@@ -9,5 +9,5 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "Mnożnik czasu",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "Mnoży czas potrzebny na założenie lub zdjęcie osłony.",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Gazeta wymaga szyby",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Gdy włączone, gazeta trzyma się tylko na całej szybie i spada, gdy szyba się zbije. Gdy wyłączone, można ją też powiesić na pustej ramie okiennej i drzwiach z kratą."
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Gdy włączone, gazeta trzyma się tylko na całej szybie i spada, gdy szyba się zbije. Gdy wyłączone, można ją też powiesić na pustej ramie okiennej, wybitym oknie i drzwiach z kratą."
 }
