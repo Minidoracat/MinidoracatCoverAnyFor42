@@ -1,6 +1,6 @@
 [b]不只窗戶，玻璃門、推拉門、車庫門也能遮起來，殭屍看不到屋裡的你。[/b]
 
-{{img:cover-up.gif}}
+[img]https://images.steamusercontent.com/ugc/17938498694476240425/B7B35ADA0D8D4EB8A60E4C7B48E3C9CE9AEAEFEF/[/img]
 [i]外面站著一排殭屍，一片片遮起來，牠們就看不到你。[/i]
 
 必裝：不需要其他 MOD｜單人、多人都能用（伺服器和玩家都要裝）｜中途加入、移除都可以
@@ -8,14 +8,14 @@
 
 [h2]✨ 三個重點[/h2]
 [h3]門和窗都能遮[/h3]
-{{img:whole-row.gif}}
+[img]https://images.steamusercontent.com/ugc/16729293908977879375/1E7920B029A8A7B2E6DC7843684B33D547F7CB1C/[/img]
 窗戶、空窗框（自己蓋的也行）、有玻璃的門、推拉門和旁邊的固定玻璃、看得穿的車庫門，都遮得住。整扇車庫門或一整排推拉門，右鍵一次貼完。
 
 [h3]五種材料，撿到什麼就用什麼[/h3]
 報紙、紙板箱、垃圾袋、床單、篷布，長得不一樣，擋視線的效果相同。不用技能，也不用工具。報紙撕下來就不能再用，其他的都拿得回來。
 
 [h3]掀開一角，偷看外面[/h3]
-{{img:peek.gif}}
+[img]https://images.steamusercontent.com/ugc/9604696646493474600/4E90A91795283A25CF7C598BC5CD886336C84AE8/[/img]
 不用整片撕掉，從眼睛的高度往外看，看完蓋回去。掀開的時候，殭屍也看得到你。
 
 [h2]🚀 怎麼開始[/h2]
@@ -36,7 +36,7 @@
 
 [h2]➕ 還有這些[/h2]
 沙盒選項可以調材料份數、膠帶和花費的時間，也能讓報紙貼在沒有玻璃的窗框上；別的 MOD 加的窗也能遮，遮布是小窗的大小；先遮好窗框才裝玻璃的話，遮布要撕下來重貼。
-📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=XXXX]完整說明：每種門窗要幾份材料、沙盒選項、已知限制[/url]
+📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864397184]完整說明：每種門窗要幾份材料、沙盒選項、已知限制[/url]
 
 [h2]📦 選裝與語言[/h2]
 介面語言：繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻譯有問題請回報）

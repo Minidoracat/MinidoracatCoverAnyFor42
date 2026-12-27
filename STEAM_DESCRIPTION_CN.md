@@ -1,6 +1,6 @@
 [b]不只窗户，玻璃门、推拉门、车库门也能遮起来，丧尸看不到屋里的你。[/b]
 
-{{img:cover-up.gif}}
+[img]https://images.steamusercontent.com/ugc/17938498694476240425/B7B35ADA0D8D4EB8A60E4C7B48E3C9CE9AEAEFEF/[/img]
 [i]外面站着一排丧尸，一片片遮起来，它们就看不到你。[/i]
 
 必装：不需要其他 MOD｜单人、多人都能用（服务器和玩家都要装）｜中途加入、移除都可以
@@ -8,14 +8,14 @@
 
 [h2]✨ 三个重点[/h2]
 [h3]门和窗都能遮[/h3]
-{{img:whole-row.gif}}
+[img]https://images.steamusercontent.com/ugc/16729293908977879375/1E7920B029A8A7B2E6DC7843684B33D547F7CB1C/[/img]
 窗户、空窗框（自己盖的也行）、有玻璃的门、推拉门和旁边的固定玻璃、能看穿的车库门，都遮得住。整扇车库门或一整排推拉门，右键一次贴完。
 
 [h3]五种材料，捡到什么就用什么[/h3]
 报纸、纸板箱、垃圾袋、窗帘布、油布，长得不一样，挡视线效果相同。不用技能和工具。报纸撕下来就不能再用，其他的都拿得回来。
 
 [h3]掀开一角，偷看外面[/h3]
-{{img:peek.gif}}
+[img]https://images.steamusercontent.com/ugc/9604696646493474600/4E90A91795283A25CF7C598BC5CD886336C84AE8/[/img]
 不用整片撕掉，从眼睛的高度往外看，看完盖回去。掀开的时候，丧尸也能看到你。
 
 [h2]🚀 怎么开始[/h2]
@@ -36,7 +36,7 @@
 
 [h2]➕ 还有这些[/h2]
 沙盒选项可以调材料份数、胶带和花费的时间，也能让报纸贴在没玻璃的窗框上；别的 MOD 加的窗也能遮，遮布是小窗的大小；先遮好窗框再装玻璃的话，遮布要撕下来重贴。
-📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=XXXX]完整说明：每种门窗要几份材料、沙盒选项、已知限制[/url]（繁体中文）
+📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864397184]完整说明：每种门窗要几份材料、沙盒选项、已知限制[/url]（繁体中文）
 
 [h2]📦 选装与语言[/h2]
 界面语言：繁體中文、简体中文、English、日本語、한국어、Русский、Español、Português、Türkçe、Français、Polski、Deutsch（翻译有问题请反馈）

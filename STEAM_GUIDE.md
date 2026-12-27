@@ -1,8 +1,9 @@
+<!-- 指南網址：https://steamcommunity.com/sharedfiles/filedetails/?id=3864397184 -->
 <!-- Steam 指南稿源（繁中）：MOD 的完整說明以本指南為準，簡介只放摘要。格式、版面與同步方式見 pz-family-docs/release.md「完整說明：Steam 指南」 -->
 <!-- 標題：📖 Minidoracat Cover Any Door & Window MOD 完整說明：材料、操作與設定 -->
 <!-- 摘要：用報紙、紙板箱、垃圾袋、床單或篷布遮住門和窗，殭屍看不到裡面的你。這份圖文說明寫了哪些門窗能遮、各要幾份材料、怎麼一次貼完整排、怎麼掀開一角偷看、撕下或被打壞時拿回什麼，還有沙盒選項與預設值、已知限制。 -->
 === 🚀 快速上手
-[b]English version:[/b] [url=XXXX]Minidoracat Cover Any Door & Window Mod Guide[/url]
+[b]English version:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864397209]Minidoracat Cover Any Door & Window Mod Guide[/url]
 
 MOD 本體（Steam Workshop）：
 https://steamcommunity.com/sharedfiles/filedetails/?id=XXXX

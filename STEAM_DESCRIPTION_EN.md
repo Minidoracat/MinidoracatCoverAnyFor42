@@ -1,6 +1,6 @@
 [b]Cover glass doors, sliding doors and garage doors, not just windows, so zombies can't see you inside.[/b]
 
-{{img:cover-up.gif}}
+[img]https://images.steamusercontent.com/ugc/17938498694476240425/B7B35ADA0D8D4EB8A60E4C7B48E3C9CE9AEAEFEF/[/img]
 [i]A row of zombies stands outside. Cover the glass pane by pane and they can no longer see you.[/i]
 
 Required: no other mods | Single player and multiplayer (both the server and the players need it) | Can be added or removed mid-save
@@ -8,14 +8,14 @@ Required: no other mods | Single player and multiplayer (both the server and the
 
 [h2]✨ Highlights[/h2]
 [h3]Doors as well as windows[/h3]
-{{img:whole-row.gif}}
+[img]https://images.steamusercontent.com/ugc/16729293908977879375/1E7920B029A8A7B2E6DC7843684B33D547F7CB1C/[/img]
 Cover windows, empty window frames (player-built ones too), doors with glass, sliding doors and the fixed panes beside them, and garage doors you can see through. One right-click does a whole garage door or a whole row of sliding doors.
 
 [h3]Five materials, use whatever you find[/h3]
 Newspaper, cardboard boxes, garbage bags, sheets and tarps look different but block sight equally well. No skills or tools needed. Newspaper can't be reused once you take it down; everything else you get back.
 
 [h3]Open a peephole and check outside[/h3]
-{{img:peek.gif}}
+[img]https://images.steamusercontent.com/ugc/9604696646493474600/4E90A91795283A25CF7C598BC5CD886336C84AE8/[/img]
 Look out at eye level without taking the whole cover down, then close it again. While it is open, zombies can see you too.
 
 [h2]🚀 Getting started[/h2]
@@ -36,7 +36,7 @@ Look out at eye level without taking the whole cover down, then close it again. 
 
 [h2]➕ Also included[/h2]
 Sandbox options set how many materials, how much tape and how much time a cover takes, and can allow newspaper on frames without glass; windows added by other mods can be covered too, at small-window size; if you put glass into a frame you already covered, take the cover down and put it up again.
-📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=XXXX]Full guide: materials for every kind of opening, sandbox options, known limits[/url]
+📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864397209]Full guide: materials for every kind of opening, sandbox options, known limits[/url]
 
 [h2]📦 Optional mods and languages[/h2]
 Languages: 繁體中文, 简体中文, English, 日本語, 한국어, Русский, Español, Português, Türkçe, Français, Polski, Deutsch (please report any translation issues)
