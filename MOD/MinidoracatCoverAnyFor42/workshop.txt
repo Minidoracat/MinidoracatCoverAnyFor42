@@ -1,4 +1,5 @@
 version=1
+id=3864401893
 title=[B42] Cover Any Door & Window by Minidoracat
 description=[b]Cover glass doors, sliding doors and garage doors, not just windows, so zombies can't see you inside.[/b]
 description=
@@ -47,7 +48,7 @@ description=🔗 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=380
 description=💬 [url=https://github.com/Minidoracat/MinidoracatCoverAnyFor42/issues]Report a problem (GitHub)[/url] | [url=https://discord.gg/Gur2V67]Discord[/url]
 description=☕ If it helps, please leave a 👍 on this page. The mod is always free; you can also [url=https://ko-fi.com/minidoracat]buy me a coffee[/url].
 description=
-description=Workshop ID: XXXX
+description=Workshop ID: 3864401893
 description=Mod ID: MinidoracatCoverAnyFor42
 tags=Build 42;Building;Items;Multiplayer
 visibility=public

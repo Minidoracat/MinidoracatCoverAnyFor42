@@ -45,5 +45,5 @@
 💬 QQ交流群：1131095572（MOD问题反馈、更新通知）｜[url=https://github.com/Minidoracat/MinidoracatCoverAnyFor42/issues]反馈问题（GitHub）[/url]｜[url=https://discord.gg/Gur2V67]Discord[/url]
 ☕ 觉得有帮助，请在这页点个 👍 赞。MOD 永远免费，也可以[url=https://ko-fi.com/minidoracat]请我喝杯咖啡[/url]。
 
-Workshop ID: XXXX
+Workshop ID: 3864401893
 Mod ID: MinidoracatCoverAnyFor42

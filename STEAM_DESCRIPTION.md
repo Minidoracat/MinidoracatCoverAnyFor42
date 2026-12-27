@@ -45,5 +45,5 @@
 💬 [url=https://github.com/Minidoracat/MinidoracatCoverAnyFor42/issues]回報問題（GitHub）[/url]｜[url=https://discord.gg/Gur2V67]Discord[/url]
 ☕ 覺得有幫助，請在這頁按個 👍 讚。MOD 永遠免費，也可以[url=https://ko-fi.com/minidoracat]請我喝杯咖啡[/url]。
 
-Workshop ID: XXXX
+Workshop ID: 3864401893
 Mod ID: MinidoracatCoverAnyFor42

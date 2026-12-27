@@ -6,7 +6,7 @@
 [b]繁體中文版：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864397184]Minidoracat Cover Any Door & Window 完整說明[/url]
 
 The mod (Steam Workshop):
-https://steamcommunity.com/sharedfiles/filedetails/?id=XXXX
+https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [list]
 [*] [b]Requirements[/b]: the current stable Build 42. No other mods, skills or tools.
 [*] [b]Multiplayer[/b]: both the server and the players need the mod. The server's sandbox options decide how many materials a cover takes.

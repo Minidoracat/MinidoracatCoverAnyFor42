@@ -6,7 +6,7 @@
 [b]English version:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864397209]Minidoracat Cover Any Door & Window Mod Guide[/url]
 
 MOD 本體（Steam Workshop）：
-https://steamcommunity.com/sharedfiles/filedetails/?id=XXXX
+https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [list]
 [*] [b]需要[/b]：目前的 Build 42 穩定版。不需要其他 MOD，也不用技能和工具。
 [*] [b]多人遊戲[/b]：伺服器和玩家都要裝。要用幾份材料，由伺服器的沙盒選項決定。
