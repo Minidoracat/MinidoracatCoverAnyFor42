@@ -1,31 +1,42 @@
-[b]Cover doors and windows with newspaper, cardboard boxes, garbage bags, sheets or tarps, even glass, sliding and garage doors and empty window frames, so zombies can't see you inside.[/b]
+[b]Cover glass doors, sliding doors and garage doors, not just windows, so zombies can't see you inside.[/b]
 
-{{img:XXXX.gif}}
-[i]XXXX (what this clip shows)[/i]
+{{img:cover-up.gif}}
+[i]A row of zombies stands outside. Cover the glass pane by pane and they can no longer see you.[/i]
 
-Required: XXXX | Single player and multiplayer | Can be added or removed mid-save
+Required: no other mods | Single player and multiplayer (both the server and the players need it) | Can be added or removed mid-save
+⚠️ After you remove the mod, covers turn into the game's own curtains and sheets, which still block sight. To get your materials back, take the covers down first.
 
 [h2]✨ Highlights[/h2]
-[h3]XXXX[/h3]
-XXXX
+[h3]Doors as well as windows[/h3]
+{{img:whole-row-en.gif}}
+Cover windows, empty window frames (player-built ones too), doors with glass, sliding doors and the fixed panes beside them, and garage doors you can see through. One right-click does a whole garage door or a whole row of sliding doors.
 
-[h3]XXXX[/h3]
-XXXX
+[h3]Five materials, use whatever you find[/h3]
+Newspaper, cardboard boxes, garbage bags, sheets and tarps look different but block sight equally well. No skills or tools needed. Newspaper can't be reused once you take it down; everything else you get back.
 
-[h3]XXXX[/h3]
-XXXX
+[h3]Open a peephole and check outside[/h3]
+{{img:peek.gif}}
+Look out at eye level without taking the whole cover down, then close it again. While it is open, zombies can see you too.
 
 [h2]🚀 Getting started[/h2]
 [olist]
-[*] [b]XXXX:[/b]XXXX
+[*] [b]Get the materials:[/b] 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, plus 1 use of tape; or just 1 sheet or tarp, no tape needed
+[*] [b]Cover it:[/b] right-click a door or window, pick "Cover Up", then a material. Close sliding doors and garage doors first
+[*] [b]Look outside:[/b] right-click a covered door or window and pick "Open Peephole", then "Close Peephole" when you are done
+[*] [b]Remove it:[/b] right-click and pick "Take Down: ..."; the materials go back to your inventory, except newspaper and tape
 [/olist]
 
 [h2]❓ Common questions[/h2]
-[b]XXXX?[/b]XXXX
+[b]Does it really block zombies' sight?[/b] Yes. In 16 tests with a zombie on the other side of a window or door, facing the player, it noticed nothing during 8 seconds with the cover up, and noticed the player within half a second once the peephole was open. Covers only block sight, though: zombies still come to noise, and they can still break a window and climb in.
+[b]Why can't I cover this window?[/b] It most likely has curtains already, as many houses do. Take those down first. Fence gates and solid doors can't be covered.
+[b]Can I still open a covered door?[/b] Yes. On sliding doors and garage doors the cover is hidden while the door is open and comes back when you close it.
+[b]Do I lose the materials if a door or window is destroyed?[/b] Newspaper is lost. Everything else drops on the ground, unless it burns. If only the glass breaks, everything but newspaper stays up, and those materials can cover an already broken window too.
+[b]Why won't the peephole close when I click it?[/b] Click the part that is still covered. A click in the hole hits the window behind it. The right-click menu always works.
+[b]Does it work with other mods?[/b] Fitted Sheets, Fitted Barricades and Fence Sheets were tested alongside it and work fine. In Project Viewpoint's camera views, covers on glass doors look like plain sheets and those on sliding and garage doors can't be seen, but they still block sight.
 
 [h2]➕ Also included[/h2]
-XXXX; XXXX.
-📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=XXXX]Full guide: XXXX[/url]
+Sandbox options set how many materials, how much tape and how much time a cover takes, and can allow newspaper on frames without glass; windows added by other mods can be covered too, at small-window size; if you put glass into a frame you already covered, take the cover down and put it up again.
+📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=XXXX]Full guide: materials for every kind of opening, sandbox options, known limits[/url]
 
 [h2]📦 Optional mods and languages[/h2]
 Languages: 繁體中文, 简体中文, English, 日本語, 한국어, Русский, Español, Português, Türkçe, Français, Polski, Deutsch (please report any translation issues)
