@@ -18,6 +18,10 @@ Newspaper, cardboard boxes, garbage bags, sheets and tarps look different but bl
 [img]https://images.steamusercontent.com/ugc/9604696646493474600/4E90A91795283A25CF7C598BC5CD886336C84AE8/[/img]
 Look out at eye level without taking the whole cover down, then close it again. While it is open, zombies can see you too.
 
+[h3]Works in first person (Project Viewpoint)[/h3]
+[img]https://images.steamusercontent.com/ugc/17318303137468128728/1D86908DCD631C8720AB17F139903A4F0095B1F2/[/img]
+In its camera views you can see the covers on windows and empty frames, and look out through the peephole. Covers on glass doors look like plain sheets and those on sliding and garage doors can't be seen, but they all block sight. Tested in single player. You don't need Project Viewpoint to use this mod.
+
 [h2]🚀 Getting started[/h2]
 [olist]
 [*] [b]Get the materials:[/b] 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, plus 1 use of tape; or just 1 sheet or tarp, no tape needed
@@ -32,7 +36,7 @@ Look out at eye level without taking the whole cover down, then close it again. 
 [b]Can I still open a covered door?[/b] Yes. On sliding doors and garage doors the cover is hidden while the door is open and comes back when you close it.
 [b]Do I lose the materials if a door or window is destroyed?[/b] Newspaper is lost. Everything else drops on the ground, unless it burns. If only the glass breaks, everything but newspaper stays up, and those materials can cover an already broken window too.
 [b]Why won't the peephole close when I click it?[/b] Click the part that is still covered. A click in the hole hits the window behind it. The right-click menu always works.
-[b]Does it work with other mods?[/b] Fitted Sheets, Fitted Barricades and Fence Sheets were tested alongside it and work fine. In Project Viewpoint's camera views, covers on glass doors look like plain sheets and those on sliding and garage doors can't be seen, but they still block sight.
+[b]Does it work with other mods?[/b] Fitted Sheets, Fitted Barricades and Fence Sheets were tested alongside it and work fine.
 
 [h2]➕ Also included[/h2]
 Sandbox options set how many materials, how much tape and how much time a cover takes, and can allow newspaper on frames without glass; windows added by other mods can be covered too, at small-window size; if you put glass into a frame you already covered, take the cover down and put it up again.

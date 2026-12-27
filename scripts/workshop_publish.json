@@ -7,10 +7,10 @@
     "preview_gif": "MOD/MinidoracatCoverAnyFor42/workshop/preview.gif",
     "changelog": "STEAM_CHANGELOG.md",
     "titles": {
-        "english": "[B42] Cover Any Door & Window by Minidoracat",
-        "tchinese": "[B42] 門窗都能遮 Cover Any Door & Window by Minidoracat",
-        "schinese": "[B42] 门窗都能遮 Cover Any Door & Window by Minidoracat",
-        "japanese": "[B42] どんなドアも窓も目隠し Cover Any Door & Window by Minidoracat"
+        "english": "[B42] Cover Any Door & Window (Viewpoint Support) by Minidoracat",
+        "tchinese": "[B42] 門窗都能遮 Cover Any Door & Window (支援 Viewpoint) by Minidoracat",
+        "schinese": "[B42] 门窗都能遮 Cover Any Door & Window (支持 Viewpoint) by Minidoracat",
+        "japanese": "[B42] どんなドアも窓も目隠し Cover Any Door & Window (Viewpoint対応) by Minidoracat"
     },
     "descriptions": {
         "english": "STEAM_DESCRIPTION_EN.md",
