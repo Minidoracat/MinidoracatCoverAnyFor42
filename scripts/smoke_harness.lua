@@ -55,7 +55,7 @@ local function world(mode, sandbox, firstPerson)
     ZombRandFloat = function(a) return a end
     SandboxVars = { MinidoracatCoverAny = { SmallCost = 1, LargeCost = 2, TapeUses = 1, TimeMultiplier = 1, NewspaperNeedsGlass = true } }
     for k, v in pairs(sandbox or {}) do SandboxVars.MinidoracatCoverAny[k] = v end
-    ItemTag = { TAPE = "Tape" }
+    ItemTag = { TAPE = "Tape", GARBAGE_BAG = "GarbageBag" }
     IsoFlagType = { burntOut = "burntOut" }
     local clock = 0
     getTimestampMs = function() if not W.sameMs then clock = clock + 1 end return clock end
@@ -131,7 +131,9 @@ local function world(mode, sandbox, firstPerson)
         if CANON[t] then item.is = { InventoryItem = true, Moveable = true } end
         if t == "Base.DuctTape" then item.uses, item.max, item.tape = 4, 4, true end
         if t == "Base.Scotchtape" then item.tape = true end
-        if t == "Base.Garbagebag" then item.inside = Inv.make({ list = {} }) end
+        if t == "Base.Garbagebag" or t == "Base.Bag_TrashBag" then
+            item.inside, item.is = Inv.make({ list = {} }), { InventoryItem = true, InventoryContainer = true }
+        end
         return item
     end
     function Item:getFullType() return self.type end
@@ -139,7 +141,7 @@ local function world(mode, sandbox, firstPerson)
     function Item:getInventory() return self.inside end
     function Item:getWorldSprite() return self.world end
     function Item:isFavorite() return self.fav == true end
-    function Item:hasTag(tag) return tag == "Tape" and self.tape == true end
+    function Item:hasTag(tag) return tag == "Tape" and self.tape == true or tag == "GarbageBag" and self.inside ~= nil end
     function Item:getCurrentUses() return self.uses end
     function Item:getMaxUses() return self.max end
     function Item:getActualWeight() return WEIGHT[self.type] or 0.1 end
@@ -666,6 +668,14 @@ scenario("扣料：收藏的不動、先用只剩一次的膠帶、袋子裡的�
     chr.inv:AddItem("Base.Scotchtape")
     local d = W.door(10, 10, "N", GLASS)
     check(M.have(chr, "bag") == 0, "裝了東西的垃圾袋不算")
+    local scavenger = W.player(18, 10, { ["Base.DuctTape"] = 1 })
+    local looted = scavenger.inv:AddItem("Base.Bag_TrashBag")
+    local rubbish = looted.inside:AddItem("Base.TinCanEmpty")
+    check(M.have(scavenger, "bag") == 0, "垃圾桶翻出來、還裝著垃圾的袋子不算")
+    looted.inside:Remove(rubbish)
+    local pane = W.window(18, 10, "N")
+    check(M.hang(scavenger, pane, "bag") and #scavenger.inv.list == 1, "倒空就能貼，用掉的是那個袋子")
+    check(tear(scavenger, pane:HasCurtains()) and count(scavenger, "Base.Garbagebag") == 1, "撕下拿回一個垃圾袋")
     check(M.have(chr, "sheet") == 0, "收藏的床單不算")
     check(M.hang(chr, d, "news"), "報紙在袋子裡也能貼")
     check(fav.box == chr.inv and W.eaten ~= fav, "門布沒有吃掉收藏的床單")

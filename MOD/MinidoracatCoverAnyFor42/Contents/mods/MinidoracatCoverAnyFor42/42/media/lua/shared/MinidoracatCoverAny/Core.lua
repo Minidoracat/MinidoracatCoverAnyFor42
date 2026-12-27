@@ -222,7 +222,9 @@ for _, mat in ipairs(M.MATS) do
         if item:isFavorite() then return false end
         if mat == "card" then return instanceof(item, "Moveable") and BOX[item:getWorldSprite()] == true end
         if mat == "news" then return luautils.stringStarts(item:getFullType(), M.INFO.news.name) end
-        return item:getFullType() == M.INFO[mat].name and (mat ~= "bag" or item:getInventory():isEmpty())
+        -- 垃圾桶裡翻到的是另一種物品（Bag_TrashBag），名字和圖示都一樣：跟原版的集雨桶一樣照標籤認
+        if mat == "bag" then return instanceof(item, "InventoryContainer") and item:hasTag(ItemTag.GARBAGE_BAG) and item:getInventory():isEmpty() end
+        return item:getFullType() == M.INFO[mat].name
     end
 end
 local function isTape(item)
