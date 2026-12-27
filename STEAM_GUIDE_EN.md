@@ -74,7 +74,7 @@ Empty window frames on the map go by the size of the hole, just like windows.
 [*] [b]Bags count too[/b]: materials and tape in your backpack are used without taking them out.
 [*] [b]Favorites are safe[/b]: items you marked as favorite are never used.
 [*] [b]Tape[/b]: a roll of Adhesive Tape has 1 use, a roll of Duct Tape has 4. If you have both, Adhesive Tape goes first.
-[*] [b]Cancelling halfway[/b]: costs nothing.
+[*] [b]Canceling halfway[/b]: costs nothing.
 [/list]
 === 🧰 Covering a Whole Row
 {{img:whole-row.gif}}
