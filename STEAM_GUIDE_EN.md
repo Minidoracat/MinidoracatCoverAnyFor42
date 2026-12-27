@@ -1,39 +1,186 @@
 <!-- Steam 指南稿源（英文）：MOD 的完整說明以本指南為準，簡介只放摘要。格式、版面與同步方式見 pz-family-docs/release.md「完整說明：Steam 指南」 -->
-<!-- 標題：📖 Minidoracat Cover Any Door & Window Mod Guide: XXXX -->
-<!-- 摘要：Cover doors and windows with newspaper, cardboard boxes, garbage bags, sheets or tarps, even glass, sliding and garage doors and empty window frames, so zombies can't see you inside. XXXX -->
+<!-- 標題：📖 Minidoracat Cover Any Door & Window Mod Guide: Materials, Controls and Settings -->
+<!-- 摘要：Cover doors and windows with newspaper, cardboard boxes, garbage bags, sheets or tarps so zombies can't see you inside. This illustrated guide covers which doors and windows work, how many materials each one takes, covering a whole row at once, opening a peephole, what you get back when a cover comes down or is destroyed, sandbox options and defaults, and known limits. -->
 === 🚀 Quick Start
 [b]繁體中文版：[/b][url=XXXX]Minidoracat Cover Any Door & Window 完整說明[/url]
 
 The mod (Steam Workshop):
 https://steamcommunity.com/sharedfiles/filedetails/?id=XXXX
-[olist]
-[*] [b]XXXX[/b]: XXXX
-[/olist]
-=== 🧰 XXXX (one chapter per feature)
-{{img:01-XXXX-en.jpg}}
 [list]
-[*] [b]XXXX[/b]: XXXX
+[*] [b]Requirements[/b]: the current stable Build 42. No other mods, skills or tools.
+[*] [b]Multiplayer[/b]: both the server and the players need the mod. The server's sandbox options decide how many materials a cover takes.
+[*] [b]Saves[/b]: covers are saved with the world and are still there after you restart the game or the server.
+[*] [b]Adding or removing the mod[/b]: you can do either mid-save. For what happens when you remove it, see "Common Questions".
 [/list]
-=== ⚙️ Sandbox Options and Defaults
+{{img:cover-up.gif}}
+[i]A row of zombies stands outside. Cover the glass pane by pane and they can no longer see you.[/i]
+[olist]
+[*] [b]Get the materials[/b]: 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, plus 1 use of tape. Or just 1 sheet or tarp, no tape needed.
+[*] [b]Cover it[/b]: right-click a door or window, pick "Cover Up", then a material.
+[*] [b]Look outside[/b]: right-click the covered door or window and pick "Open Peephole" under "Door" or "Window". Pick "Close Peephole" when you are done.
+[*] [b]Remove it[/b]: pick "Take Down: ..." in the same place. Newspaper is lost; you get the other materials back.
+[/olist]
+=== 🧰 What You Can Cover
+{{img:places.jpg}}
+[i]Top left: house windows and a door. Top right: floor-to-ceiling windows. Bottom left: a garage door. Bottom right: empty window frames, including player-built ones.[/i]
+[h3]Works on[/h3]
+[list]
+[*] [b]Windows[/b]: small, large and floor-to-ceiling ones, even with the glass broken.
+[*] [b]Empty window frames[/b]: the ones on the map and the ones you build.
+[*] [b]Doors[/b]: doors with glass, and the barred doors in police stations.
+[*] [b]Sliding doors[/b]: the door panels and the fixed panes beside them.
+[*] [b]Garage doors[/b]: the kinds with small windows you can see through.
+[*] [b]Windows from other mods[/b]: they always get a small-window cover, so it won't fill a larger window.
+[/list]
+[h3]Doesn't work on[/h3]
+[list]
+[*] [b]Windows and doors that already have curtains or a sheet[/b]: take those down first. Many house windows come with curtains.
+[*] [b]Open sliding doors and garage doors[/b]: close them first.
+[*] [b]Doors with furniture in front[/b]: you must be able to stand on the tile in front of the door. Move the furniture and it works.
+[*] [b]Solid doors[/b]: nothing can see through them when they are closed, so they don't need a cover.
+[*] [b]Fence gates, large double gates and unbreakable windows[/b]: not supported.
+[*] [b]Someone else's safehouse[/b]: you can't put covers up or take them down there.
+[/list]
+=== 🧰 Materials and Amounts
+{{img:materials-en.jpg}}
+[i]All five materials with the peephole open. They block sight equally well.[/i]
 [table]
-[tr][th]Option[/th][th]Default[/th][/tr]
-[tr][td]XXXX[/td][td]XXXX[/td][/tr]
+[tr][th]Material[/th][th]Per piece[/th][th]When you take it down[/th][th]Notes[/th][/tr]
+[tr][td]Newspaper[/td][td]1 or 2, plus 1 use of tape[/td][td]Lost[/td][td]Any kind of newspaper; the menu calls it "Old Newspaper". Only sticks to unbroken glass[/td][/tr]
+[tr][td]Cardboard Box[/td][td]1 or 2, plus 1 use of tape[/td][td]You get it back[/td][td]Empty a regular "Cardboard Box" on the map and pick it up with the furniture tool. "Large Cardboard Box" and "Battered Cardboard Box" don't count[/td][/tr]
+[tr][td]Garbage Bag[/td][td]1 or 2, plus 1 use of tape[/td][td]You get it back[/td][td]The bag must be empty. Bags you find in trash bins work once you empty them[/td][/tr]
+[tr][td]Sheet[/td][td]1[/td][td]You get it back[/td][td]Always 1, whatever the size[/td][/tr]
+[tr][td]Tarp[/td][td]1[/td][td]You get it back[/td][td]Always 1, whatever the size[/td][/tr]
 [/table]
+[h3]1 or 2 newspapers, cardboard boxes or garbage bags?[/h3]
+[table]
+[tr][th]Opening[/th][th]Per piece[/th][/tr]
+[tr][td]Small window (narrower than a wall tile, the most common kind)[/td][td]1[/td][/tr]
+[tr][td]Two-tile-wide window, each half covered separately[/td][td]1[/td][/tr]
+[tr][td]Door that is only partly glass[/td][td]1[/td][/tr]
+[tr][td]Window from another mod[/td][td]1[/td][/tr]
+[tr][td]Player-built window frame (except the kind below)[/td][td]1[/td][/tr]
+[tr][td]Player-built wooden window frame, the basic kind that needs Carpentry 2[/td][td]2[/td][/tr]
+[tr][td]Large window (about as wide as a wall tile), high window, floor-to-ceiling window[/td][td]2[/td][/tr]
+[tr][td]All-glass door, barred door[/td][td]2[/td][/tr]
+[tr][td]Each panel of a sliding door, and each fixed pane beside it[/td][td]2[/td][/tr]
+[tr][td]Each section of a garage door[/td][td]2[/td][/tr]
+[/table]
+Empty window frames on the map go by the size of the hole, just like windows.
+{{img:menu-en.jpg}}
+[i]Top: the x2 after a material means this piece takes 2. Bottom: once covered, open the peephole or take the cover down under "Window".[/i]
+[h3]What gets used from your inventory[/h3]
+[list]
+[*] [b]Bags count too[/b]: materials and tape in your backpack are used without taking them out.
+[*] [b]Favorites are safe[/b]: items you marked as favorite are never used.
+[*] [b]Tape[/b]: a roll of Adhesive Tape has 1 use, a roll of Duct Tape has 4. If you have both, Adhesive Tape goes first.
+[*] [b]Cancelling halfway[/b]: costs nothing.
+[/list]
+=== 🧰 Covering a Whole Row
+{{img:whole-row.gif}}
+[i]One right-click covers the whole garage door, piece by piece.[/i]
+[list]
+[*] [b]How[/b]: right-click a garage door or sliding door, pick "Cover Whole Row", then a material.
+[*] [b]What counts as a row[/b]: a whole garage door, or sliding doors and fixed panes connected along the same wall. Pieces that are already covered are skipped.
+[*] [b]Bring enough[/b]: you can only pick a material if you have enough for the whole row. A garage door with four sections takes 8 of a material and 4 uses of tape, or 4 sheets, or 4 tarps.
+[*] [b]Time[/b]: about 19 seconds for a garage door with four sections.
+[*] [b]Other doors and windows[/b]: click them one at a time. You don't have to wait: queue up several and your character covers them in order.
+[/list]
+=== 🧰 The Peephole
+{{img:peek.gif}}
+[i]Open the peephole in the newspaper to see the zombie outside, then close it again.[/i]
+[list]
+[*] [b]Careful[/b]: while the peephole is open, zombies can see you too.
+[*] [b]Right-click menu[/b]: pick "Open Peephole" or "Close Peephole" under "Window" or "Door". For empty window frames they are under "Curtain".
+[*] [b]Keyboard[/b]: stand on the side with the cover, face the door or window and press Shift + the Interact key (E by default).
+[*] [b]Mouse, windows[/b]: left-click the cover to open or close the peephole. To close it, click a part that is still covered; a click in the hole hits the window behind it.
+[*] [b]Mouse, doors[/b]: stand on the side with the cover, hold left Shift and click the door.
+[/list]
+=== 🧰 Taking Covers Down and Damage
+[list]
+[*] [b]How[/b]: right-click the covered door or window and pick "Take Down: ..." under "Window" or "Door". For empty window frames it is under "Curtain".
+[*] [b]Same side[/b]: a cover hangs on the side you stood on when you put it up. If you covered a window from indoors, "Open Peephole" and "Take Down: ..." only show up while you are indoors.
+[*] [b]Too heavy to carry[/b]: "Take Down: ..." is greyed out. If you queue several and become too encumbered partway, the materials drop at your feet.
+[*] [b]Multiplayer[/b]: any player can open the peephole or take the cover down, no matter who put it up. Whoever takes it down gets the materials.
+[/list]
+[h3]Where the materials go[/h3]
+[table]
+[tr][th]What happens[/th][th]Newspaper[/th][th]The other four[/th][/tr]
+[tr][td]You take it down[/td][td]Lost[/td][td]Back to your inventory[/td][/tr]
+[tr][td]Only the glass of a window breaks[/td][td]Lost[/td][td]Stays up and still blocks sight[/td][/tr]
+[tr][td]A window is broken while you sleep[/td][td]Lost[/td][td]Drops on the ground if it was indoors, stays up if it was outdoors[/td][/tr]
+[tr][td]The whole door or window is destroyed or removed[/td][td]Lost[/td][td]Drops on the ground[/td][/tr]
+[tr][td]It burns[/td][td]Lost[/td][td]Lost[/td][/tr]
+[/table]
+You never get tape back.
+=== ⚙️ Sandbox Options and Defaults
+On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
+[table]
+[tr][th]Option[/th][th]Default[/th][th]What it does[/th][th]Name in the settings file[/th][/tr]
+[tr][td]Materials per small opening[/td][td]1[/td][td]1 to 10. Applies to everything listed as 1 in the table under "Materials and Amounts"[/td][td]SmallCost[/td][/tr]
+[tr][td]Materials per large opening[/td][td]2[/td][td]1 to 10. Applies to everything listed as 2 in that table[/td][td]LargeCost[/td][/tr]
+[tr][td]Tape per piece[/td][td]1[/td][td]0 to 4. Set it to 0 to cover without tape[/td][td]TapeUses[/td][/tr]
+[tr][td]Time multiplier[/td][td]1[/td][td]0.1 to 5. Applies to putting up and taking down. At 1, a piece takes about 2 to 3 seconds to put up and about 1 second to take down[/td][td]TimeMultiplier[/td][/tr]
+[tr][td]Newspaper needs glass[/td][td]On[/td][td]When off, newspaper also works on empty window frames, broken windows and barred doors, and stays up when the glass breaks[/td][td]NewspaperNeedsGlass[/td][/tr]
+[/table]
+[list]
+[*] [b]Sheets and tarps[/b]: always 1 and no tape. The amount and tape options don't affect them.
+[*] [b]After you change the amounts[/b]: older covers give back what you paid at the time, but never more than the higher of the two new amounts.
+[*] [b]Dedicated servers[/b]: if you edit the sandbox settings file directly, these names are under MinidoracatCoverAny.
+[/list]
 === ⚠️ Known Limits
 [list]
-[*] [b]XXXX[/b]: XXXX
+[*] [b]Blocks sight only[/b]: zombies still come to noise, and they can still break a window and climb in.
+[*] [b]Glass added after the cover[/b]: if you put glass into a frame you already covered, the glass is drawn in front of the cover. Take the cover down and put it up again.
+[*] [b]Open sliding doors and garage doors[/b]: the cover is hidden while the door is open and comes back when you close it.
+[*] [b]Standing north or west of a garage door[/b]: the game cuts away the door that blocks your view, and the cover disappears with it. It still blocks sight.
+[*] [b]Many covered doors nearby[/b]: once more than 64 doors of the same type nearby have been covered, the extra ones look like plain sheets. They still block sight. Walk far away and come back to reset the count.
+[*] [b]Furniture in front of windows[/b]: if you click "Open Peephole" or "Take Down: ..." on several of these windows in a row, only the last one is done. Finish one before you click the next.
+[*] [b]3 or more planks, or a metal sheet, on a window[/b]: you can't see out even with the peephole open, because they block sight on their own.
+[*] [b]Project Viewpoint (first-person mod)[/b]: in its camera views, covers on windows and empty frames show up, covers on glass doors look like plain sheets, and covers on sliding and garage doors can't be seen. They still block sight, and everything looks right in the normal top-down view.
 [/list]
-=== ❓ FAQ
-[h3]XXXX?[/h3]
+=== ❓ Common Questions
+[h3]Does it really block zombies' sight?[/h3]
 [list]
-[*] XXXX
+[*] Yes. In 16 tests with a zombie on the other side of a window or door, facing the player, it noticed nothing during 8 seconds with the cover up, and noticed the player within half a second once the peephole was open.
 [/list]
-=== 💬 Feedback
+[h3]Why is there no "Cover Up" in the menu?[/h3]
+[list]
+[*] The window most likely has curtains already. Take those down first.
+[*] For other reasons, see "Doesn't work on" under "What You Can Cover".
+[/list]
+[h3]Why is a material shown in red, and why can't I pick it?[/h3]
+[list]
+[*] Hover over it: "Needs" shows how many you have and how many it takes. The red line is what you are short of.
+[*] Garbage bags with something inside and items marked as favorite don't count.
+[*] If it says "Newspaper only sticks to unbroken glass.", use another material.
+[/list]
+[h3]Can I still open a covered door?[/h3]
+[list]
+[*] Yes, it opens and closes as usual.
+[/list]
+[h3]Can I patch a broken window?[/h3]
+[list]
+[*] Everything except newspaper goes up and blocks sight, but it won't stop zombies from climbing in.
+[/list]
+[h3]Does it work with other mods?[/h3]
+[list]
+[*] Fitted Sheets, Fitted Barricades and Fence Sheets were tested alongside it in single player and multiplayer, and all work fine.
+[*] For Project Viewpoint, see "Known Limits".
+[/list]
+[h3]What happens if I remove the mod?[/h3]
+[list]
+[*] Covers turn into the game's own curtains and sheets. They still block sight, but you only get one sheet when you take one down. To get your materials back, take the covers down before you remove the mod.
+[*] If you add the mod again later, covers nobody touched come back as they were.
+[*] While the mod is off, if you take down the sheet on a door that had a cover and hang another one, it will be treated as the old cover once the mod is back.
+[/list]
+=== 💬 Reporting Problems
 [list]
 [*] [b][url=https://github.com/Minidoracat/MinidoracatCoverAnyFor42/issues]GitHub Issues[/url][/b]
 [*] [b][url=https://discord.gg/Gur2V67]Discord[/url][/b]: please include
 [list]
 [*] Game mode (single player or multiplayer)
+[*] What kind of door or window and which material, with a screenshot if you can
 [*] What happened and the steps
 [*] Error messages, if any
 [/list]
