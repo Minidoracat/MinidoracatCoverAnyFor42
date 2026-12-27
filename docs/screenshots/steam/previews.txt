@@ -1,0 +1,6 @@
+gif/cover-up.gif
+gif/peek.gif
+gif/whole-row.gif
+en/materials-en.jpg
+en/places.jpg
+en/menu-en.jpg

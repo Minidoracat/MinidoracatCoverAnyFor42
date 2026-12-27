@@ -8,7 +8,7 @@ Required: no other mods | Single player and multiplayer (both the server and the
 
 [h2]✨ Highlights[/h2]
 [h3]Doors as well as windows[/h3]
-{{img:whole-row-en.gif}}
+{{img:whole-row.gif}}
 Cover windows, empty window frames (player-built ones too), doors with glass, sliding doors and the fixed panes beside them, and garage doors you can see through. One right-click does a whole garage door or a whole row of sliding doors.
 
 [h3]Five materials, use whatever you find[/h3]
