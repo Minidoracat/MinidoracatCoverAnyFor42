@@ -2,13 +2,13 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy", "pillow", "scipy"]
 # ///
-"""量原版每款窗與空窗框的洞有多大，挑出蓋得住的遮蓋尺寸，寫 openings.json（build.py 讀它產生 Lua 表）。
+"""量每款窗與空窗框的洞有多大，挑出蓋得住的遮蓋尺寸，寫 openings.json（build.py 讀它產生 Lua 表）。量原版，加上地圖常用的三包圖塊。
 
-    uv run scripts/covers/openings.py [--media <遊戲的 media 資料夾>]
+    uv run scripts/covers/openings.py [--media <遊戲的 media 資料夾>] [--workshop <Workshop 的 108600 資料夾>]
 
-遊戲更新、原版多了窗的款式時重跑。沒列進表的一律當 small，所以只寫不是 small 的。
+遊戲或那三包更新、多了窗的款式時重跑。沒列進表的一律當 small，所以只寫不是 small 的。
 """
-import argparse, collections, io, json, os, struct
+import argparse, collections, io, json, os, re, struct
 import numpy as np
 from PIL import Image
 from scipy import ndimage
@@ -16,6 +16,9 @@ import pzfmt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MEDIA = "D:/SteamLibrary/steamapps/common/ProjectZomboid/media"
+WORKSHOP = "D:/SteamLibrary/steamapps/workshop/content/108600"
+# Unofficial Mappers Community Tile Pack、Pert's Party Tiles、EN_Newburbs
+PACKS = ("3628736763/mods/CommunityTilePack", "2837923608/mods/Perts Party Tiles", "3520263838/mods/EN_Newburbs")
 # 尺寸：(左, 右, 下, 上)，沿牆一格＝1、一層樓高＝1，北向座標。順序就是圖塊裡的順序，只能往後加
 RECT = dict(small=(.17, .76, .32, .77), mid=(.00, .94, .30, .87), tall=(.00, .94, .02, .93), full=(-.06, .94, -.02, .985),
             high=(-.06, .94, .33, .985), wideL=(.20, .94, .33, .775), wideR=(-.06, .73, .33, .775))
@@ -34,17 +37,29 @@ def fit(g):
         side, height = max(g[0] - c[0], c[1] - g[1]), max(g[2] - c[2], c[3] - g[3])
         if leak(c) <= .045 and side <= .16 and height <= .13: snug[k] = max(leak(c), 0) * 3 + side + height
     if snug: return min(snug, key=snug.get)
-    covers = [k for k, c in RECT.items() if leak(c) <= .065]
+    covers = [k for k, c in RECT.items() if leak(c) <= min(.065, .15 * (g[3] - g[2]))]     # 洞越矮，露一條越明顯
     if covers: return min(covers, key=lambda k: excess(RECT[k]))
     return min(RECT, key=lambda k: 4 * max(leak(RECT[k]), 0) + excess(RECT[k]))
 
 
-def vanilla_sprites(media, want):
-    """原版圖包（沒有檔頭的 v0，或 PZPK v1）裡要的圖塊，還原成 128x256 全圖"""
+def vanilla_packs(media):
+    """原版的圖包只讀檔名有 2x 的（另一套是縮小版）"""
+    return [f"{media}/texturepacks/{f}" for f in sorted(os.listdir(media + "/texturepacks")) if f.endswith(".pack") and "2x" in f]
+
+
+def registered(mod):
+    """一包圖塊自己登記的圖包與圖塊定義。照 mod.info 讀，不掃資料夾：下載不完整、少了檔會直接停下來，不會默默少量一整組"""
+    info = open(next(f for f in (f"{mod}/42/mod.info", f"{mod}/common/mod.info") if os.path.exists(f)), encoding="utf-8").read()
+    media = f"{mod}/common/media"; have = {f.lower(): f"{d}/{f}" for d in (media, media + "/texturepacks") for f in os.listdir(d)}   # 登記的大小寫和檔名不一定一樣
+    names = lambda key, ext: [have[n.lower() + ext] for n in re.findall(rf"^{key}=(\S+)", info, re.M)]
+    return names("pack", ".pack"), names("tiledef", ".tiles")
+
+
+def sprites(packs, want):
+    """圖包（沒有檔頭的 v0，或 PZPK v1）裡要的圖塊，還原成 128x256 全圖"""
     out = {}
-    for pack in sorted(os.listdir(media + "/texturepacks")):
-        if not pack.endswith(".pack") or "2x" not in pack: continue
-        b = open(f"{media}/texturepacks/{pack}", "rb").read(); p = 8 if b[:4] == b"PZPK" else 0; v1 = p > 0
+    for pack in packs:
+        b = open(pack, "rb").read(); p = 8 if b[:4] == b"PZPK" else 0; v1 = p > 0
         def num():
             nonlocal p; p += 4; return struct.unpack_from("<i", b, p - 4)[0]
         def text():
@@ -86,20 +101,21 @@ def hole(alpha, edge):
         if not n: return m
         size = ndimage.sum(m, blobs, range(1, n + 1)); return np.isin(blobs, [i + 1 for i in range(n) if size[i] >= max(60, share * size.max())])
     blobs, _ = ndimage.label(np.pad(clear, 1, constant_values=True)); blobs = blobs[1:-1, 1:-1]
-    m = big((blobs > 0) & (blobs != blobs[0, 0]), .12)
-    if m.sum() < 500:
+    m = big((blobs > 0) & (blobs != blobs[0, 0]), .12); closed = m.sum() >= 500
+    if not closed:
         face = (UP[edge] > .03) & (UP[edge] < .955) & (ALONG[edge] > 0) & (ALONG[edge] < 1)
         m = big(face & clear & (~clear & face).any(axis=0)[None, :], .2)
     if m.sum() < 300: return None
     g = extent(m, edge, .01)
-    return None if g[2] > .6 else g              # 教堂山牆那種：透明的是屋頂外面，不是洞
+    if not closed and g[2] > .6: return None     # 教堂山牆那種：透明的是屋頂外面，不是洞
+    return g if min(g[1], 1) - max(g[0], 0) >= .25 else None     # 洞不在牆面上：圖和它寫的方向對不上
 
 
-def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--media", default=MEDIA); media = ap.parse_args().media
+def openings(label, packs, files):
+    """一套圖塊的窗與空窗框 → 尺寸名；量不到的不列"""
     props = {}
-    for name in ("newtiledefinitions", "tiledefinitions_noiseworks.patch"):
-        for ts in pzfmt.read_tiles(open(f"{media}/tile_definitions/{name}.tiles", "rb").read(), 100000, 100000):
+    for path in files:
+        for ts in pzfmt.read_tiles(open(path, "rb").read(), 100000, 100000):
             for i, p in enumerate(ts["tiles"]):
                 if p: props.setdefault(f"{ts['name']}_{i}", {}).update(p)      # patch 檔只補幾個屬性
     kind = {}
@@ -107,8 +123,8 @@ def main():
         for flag, measure in (("window", glass), ("Window", hole)):     # windowN＝有玻璃的窗，WindowN＝空窗框
             for e in "NW":
                 if flag + e in p: kind.setdefault(n, (measure, e))
-    out, missing = {}, 0
-    for n, im in vanilla_sprites(media, kind.keys()).items():
+    out, missing, images = {}, 0, sprites(packs, kind.keys())
+    for n, im in images.items():
         alpha = np.asarray(im)[..., 3]; measure, edge = kind[n]
         g = measure(alpha, edge) if alpha.shape == (256, 128) else None
         if g: out[n] = fit(g)
@@ -117,7 +133,17 @@ def main():
         ts, i = n.rsplit("_", 1)
         for key in ("OpenTileOffset", "SmashedTileOffset", "GlassRemovedOffset"):
             if props[n].get(key): out[f"{ts}_{int(i) + int(props[n][key])}"] = out[n]
-    print("量到", len(out), "量不到（當 small）", missing, dict(collections.Counter(out.values())))
+    print(label, "量到", len(out), "量不到（當 small）", missing, "有定義沒有圖", len(kind) - len(images), dict(collections.Counter(out.values())))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("--media", default=MEDIA); ap.add_argument("--workshop", default=WORKSHOP); args = ap.parse_args()
+    out = openings("原版", vanilla_packs(args.media), [f"{args.media}/tile_definitions/{n}.tiles" for n in ("newtiledefinitions", "tiledefinitions_noiseworks.patch")])
+    for pack in PACKS:
+        new = openings(pack, *registered(f"{args.workshop}/{pack}"))
+        assert new and not new.keys() & out.keys(), f"{pack} 沒量到半張，或和前面的圖塊同名"
+        out |= new
     keep = {n: s for n, s in sorted(out.items()) if s != "small"}
     with open(HERE + "/openings.json", "w", encoding="utf-8", newline="\n") as f: json.dump(keep, f, indent=0)
 

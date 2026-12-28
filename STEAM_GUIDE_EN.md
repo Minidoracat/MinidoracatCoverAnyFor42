@@ -31,7 +31,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [*] [b]Doors[/b]: doors with glass, and the barred doors in police stations.
 [*] [b]Sliding doors[/b]: the door panels and the fixed panes beside them.
 [*] [b]Garage doors[/b]: the kinds with small windows you can see through.
-[*] [b]Windows from other mods[/b]: they always get a small-window cover, so it won't fill a larger window.
+[*] [b]Doors and windows from map mods[/b]: covers fit the ones from Community Tile Pack, PertsPartyTiles and Newburbs Tiles, including sliding doors and train doors; for a few special kinds, see "Known Limits". Windows from other tile packs always get a small-window cover, and doors are only covered on the upper half.
 [/list]
 [h3]Doesn't work on[/h3]
 [list]
@@ -39,7 +39,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [*] [b]Open sliding doors and garage doors[/b]: close them first.
 [*] [b]Doors with furniture in front[/b]: you must be able to stand on the tile in front of the door. Move the furniture and it works.
 [*] [b]Solid doors[/b]: nothing can see through them when they are closed, so they don't need a cover.
-[*] [b]Fence gates, large double gates and unbreakable windows[/b]: not supported.
+[*] [b]Fence gates, large double gates, unbreakable windows and garage doors from map mods[/b]: not supported.
 [*] [b]Someone else's safehouse[/b]: you can't put covers up or take them down there.
 [/list]
 === 🧰 Materials and Amounts
@@ -47,7 +47,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [i]All five materials with the peephole open. They block sight equally well.[/i]
 [table]
 [tr][th]Material[/th][th]Per piece[/th][th]When you take it down[/th][th]Notes[/th][/tr]
-[tr][td]Newspaper[/td][td]1 or 2, plus 1 use of tape[/td][td]Lost[/td][td]Any kind of newspaper; the menu calls it "Old Newspaper". Only sticks to unbroken glass[/td][/tr]
+[tr][td]Newspaper[/td][td]1 or 2, plus 1 use of tape[/td][td]Lost[/td][td]Any kind of newspaper; the menu calls it "Old Newspaper". Doesn't go on empty window frames, broken windows or barred doors[/td][/tr]
 [tr][td]Cardboard Box[/td][td]1 or 2, plus 1 use of tape[/td][td]You get it back[/td][td]Empty a regular "Cardboard Box" on the map and pick it up with the furniture tool. "Large Cardboard Box" and "Battered Cardboard Box" don't count[/td][/tr]
 [tr][td]Garbage Bag[/td][td]1 or 2, plus 1 use of tape[/td][td]You get it back[/td][td]The bag must be empty. Bags you find in trash bins work once you empty them[/td][/tr]
 [tr][td]Sheet[/td][td]1[/td][td]You get it back[/td][td]Always 1, whatever the size[/td][/tr]
@@ -58,16 +58,16 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [tr][th]Opening[/th][th]Per piece[/th][/tr]
 [tr][td]Small window (narrower than a wall tile, the most common kind)[/td][td]1[/td][/tr]
 [tr][td]Two-tile-wide window, each half covered separately[/td][td]1[/td][/tr]
-[tr][td]Door that is only partly glass[/td][td]1[/td][/tr]
-[tr][td]Window from another mod[/td][td]1[/td][/tr]
+[tr][td]Door that is only partly glass; chain-link doors and the Christmas glass door from map mods[/td][td]1[/td][/tr]
+[tr][td]Door or window from a tile pack other than Community Tile Pack, PertsPartyTiles or Newburbs Tiles[/td][td]1[/td][/tr]
 [tr][td]Player-built window frame (except the kind below)[/td][td]1[/td][/tr]
 [tr][td]Player-built wooden window frame, the basic kind that needs Carpentry 2[/td][td]2[/td][/tr]
 [tr][td]Large window (about as wide as a wall tile), high window, floor-to-ceiling window[/td][td]2[/td][/tr]
 [tr][td]All-glass door, barred door[/td][td]2[/td][/tr]
-[tr][td]Each panel of a sliding door, and each fixed pane beside it[/td][td]2[/td][/tr]
+[tr][td]Each panel of a sliding door or train door, and each fixed pane beside a sliding door[/td][td]2[/td][/tr]
 [tr][td]Each section of a garage door[/td][td]2[/td][/tr]
 [/table]
-Empty window frames on the map go by the size of the hole, just like windows.
+Empty window frames on the map go by the size of the hole, just like windows. On the three-tile-wide windows from Newburbs Tiles, the two ends take 1 each and the middle takes 2; on the tall ones, every piece takes 2. If you are not sure, check the menu: x2 after a material means 2.
 {{img:menu-en.jpg}}
 [i]Top: the x2 after a material means this piece takes 2. Bottom: once covered, open the peephole or take the cover down under "Window".[/i]
 [h3]What gets used from your inventory[/h3]
@@ -82,7 +82,7 @@ Empty window frames on the map go by the size of the hole, just like windows.
 [i]One right-click covers the whole garage door, piece by piece.[/i]
 [list]
 [*] [b]How[/b]: right-click a garage door or sliding door, pick "Cover Whole Row", then a material.
-[*] [b]What counts as a row[/b]: a whole garage door, or sliding doors and fixed panes connected along the same wall. Pieces that are already covered are skipped.
+[*] [b]What counts as a row[/b]: a whole garage door, or sliding doors and fixed panes connected along the same wall. Pieces that are already covered are skipped. Sliding doors from map mods have to be covered one at a time.
 [*] [b]Bring enough[/b]: you can only pick a material if you have enough for the whole row. A garage door with four sections takes 8 of a material and 4 uses of tape, or 4 sheets, or 4 tarps.
 [*] [b]Time[/b]: about 19 seconds for a garage door with four sections.
 [*] [b]Other doors and windows[/b]: click them one at a time. You don't have to wait: queue up several and your character covers them in order.
@@ -136,6 +136,8 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [*] [b]Open sliding doors and garage doors[/b]: the cover is hidden while the door is open and comes back when you close it.
 [*] [b]Standing north or west of a garage door[/b]: the game cuts away the door that blocks your view, and the cover disappears with it. It still blocks sight.
 [*] [b]Many covered doors nearby[/b]: once more than 64 doors of the same type nearby have been covered, the extra ones look like plain sheets. They still block sight. Walk far away and come back to reset the count.
+[*] [b]A few doors and windows from map mods[/b]: on chain-link doors and the Christmas glass door only the upper half is covered, on low gates the cover floats above the gate, and a few oddly shaped window frames show gaps at the edge. They still block sight.
+[*] [b]The game's own "Add Sheet" on a sliding door or train door from a map mod[/b]: the sheet floats in the air while the door is open. Use the sheet under "Cover Up" instead.
 [*] [b]Furniture in front of windows[/b]: if you click "Open Peephole" or "Take Down: ..." on several of these windows in a row, only the last one is done. Finish one before you click the next.
 [*] [b]3 or more planks, or a metal sheet, on a window[/b]: you can't see out even with the peephole open, because they block sight on their own.
 [*] [b]Project Viewpoint (first-person mod)[/b]: in its camera views, covers on windows and empty frames show up, covers on glass doors look like plain sheets, and covers on sliding and garage doors can't be seen. They still block sight, and everything looks right in the normal top-down view.
@@ -149,6 +151,11 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [list]
 [*] The window most likely has curtains already. Take those down first.
 [*] For other reasons, see "Doesn't work on" under "What You Can Cover".
+[/list]
+[h3]Why does the cover only fill the middle of a large window from a map mod?[/h3]
+[list]
+[*] If you put it up in version 0.1.0, take it down and put it up again to get the new size. On a large window, newspapers, cardboard boxes and garbage bags take 2 and 1 use of tape, so have them ready first; a sheet or tarp is still just 1. Covers on doors grow by themselves.
+[*] If a large part is still open, that kind hasn't been measured yet or has an unusual shape. Please report it with the name of the map mod and a screenshot.
 [/list]
 [h3]Why is a material shown in red, and why can't I pick it?[/h3]
 [list]

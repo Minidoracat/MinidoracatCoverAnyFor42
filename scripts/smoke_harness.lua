@@ -716,6 +716,107 @@ scenario("貼好之後開口變小：付幾份退幾份", function()
     return W
 end)
 
+-- 預期都是照圖人工看的（2026-12-28），不是從 MOD 的表算的
+scenario("別的 MOD 的門：種類、份數、開著能不能貼", function()
+    local W = world("sp")
+    local M, x = W.M, 10
+    -- 一款門四張圖：關著朝西、關著朝北、打開朝西、打開朝北。寫第一張的編號
+    for _, row in ipairs({
+        { "Long", "d_doors_01", 8, 16 }, { "Long", "d_doors_02", 0, 4 }, { "Long", "edit_ddd_RUS_Doors_house_01", 4, 12, 20, 28, 36, 44, 52, 60, 68 },
+        { "Long", "pert_doors_01", 4, 20 }, { "Long", "pert_more_dbl_doors_01", 88, 92, 96, 100, 104, 108 },
+        { "Long", "pert_more_dbl_doors_02", 104, 108, 112, 116, 120, 124 }, { "Long", "pert_re-phoenix_1", 8, 12 },
+        { "slide", "d_doors_01", 40, 48 }, { "slide", "d_doors_02", 24 }, { "slide", "industry_railroad_ddd_01", 44, 52 },
+        -- 緊鄰著的上半玻璃門、平面門，和沒列過的圖塊包
+        { "Half", "d_doors_01", 4, 12, 20, 36, 44, 52 }, { "Half", "d_doors_02", 8, 20, 28, 72 }, { "Half", "edit_ddd_RUS_Doors_house_01", 0, 8, 64 },
+        { "Half", "pert_doors_01", 0, 8, 16, 24 }, { "Half", "pert_more_dbl_doors_01", 84, 112 }, { "Half", "pert_more_dbl_doors_02", 100 },
+        { "Half", "pert_re-phoenix_1", 4 }, { "Half", "somebody_elses_doors_01", 0, 8 },
+    }) do
+        local wrong = {}
+        for i = 3, #row do
+            for n = 0, 3 do
+                local side, open = n % 2 == 0 and "W" or "N", n >= 2
+                local door, chr = W.door(x, 10, side, row[2] .. "_" .. (row[i] + n), { open = open }), W.player(x, 10, FULL)
+                local ok, why = M.canHang(chr, door, "bag")
+                local shut = row[1] == "slide" and open -- 推拉門要先關上
+                if M.doorKind(door) ~= row[1] or ok ~= not shut or (why == "open") ~= shut then wrong[#wrong + 1] = row[i] + n end
+                if not shut then
+                    M.hang(chr, door, "bag")
+                    if 9 - count(chr, "Base.Garbagebag") ~= (row[1] == "Half" and 1 or 2) then wrong[#wrong + 1] = "cost of " .. row[i] + n end
+                end
+                x = x + 1
+            end
+        end
+        same(table.concat(wrong, " "), "", row[1] .. " " .. row[2])
+    end
+    same(#M.row(W.player(500, 10, FULL), W.door(500, 10, "N", "d_doors_01_41")), 0, "別的 MOD 的推拉門一扇一扇遮，不進整排")
+    return W
+end)
+
+scenario("別的 MOD 的窗與空窗框：大小", function()
+    local W = world("sp")
+    local M, x = W.M, 10
+    for shape, tiles in pairs({
+        small = "more_walls_ddd_01_9 d_walls_interior_bathroom_01_9 somebody_elses_windows_01_3 "
+            .. "en_newburbs_construction_tiles_01_framing_type1_5 " -- 這張和下面八張，圖和它寫的方向對不上
+            .. "en_newburbs_interiors_03_5 en_newburbs_interiors_03_52 en_newburbs_interiors_03_69 en_newburbs_interiors_03_116 "
+            .. "en_newburbs_interiors_04_5 en_newburbs_interiors_04_52 en_newburbs_interiors_04_69 en_newburbs_interiors_04_116",
+        mid = "fixtures_windows_ddd_01_57 fixtures_windows_ddd_02_25 en_newburbs_windows_02_melo_1 en_newburbs_interiors_01_newset_53", -- 後兩張是同一種圓窗：有玻璃、空框
+        tall = "fixtures_windows_ddd_02_1 fixtures_windows_ddd_02_9 walls_long_window_ddd_01_15 more_walls_ddd_01_29 pert_big-gym_01_17",
+        full = "fixtures_windows_ddd_01_49 fixtures_windows_ddd_02_49",
+        wideL = "fixtures_windows_ddd_01_2 walls_double_window_ddd_01_34 walls_double_window_ddd_01_10 fixtures_windows_ddd_01_33 fixtures_windows_ddd_01_37", -- 後兩張是同一扇窗：完好、打破
+        wideR = "fixtures_windows_ddd_01_3 walls_double_window_ddd_01_35 walls_double_window_ddd_01_11",
+        -- 靠天花板的橫條窗（有玻璃、空框）；原版閣樓的圓窗（空框、有玻璃）
+        high = "en_newburbs_windows_03_melo_1 en_newburbs_interiors_04_newset_63 walls_exterior_house_05_31 walls_exterior_house_08_30 fixtures_windows_white_30",
+    }) do
+        local wrong = {}
+        for tile in tiles:gmatch("%S+") do
+            local o = W.frame(x, 10, "N", tile)
+            if M.shapeOf(o) ~= shape or M.isLarge(o) ~= (shape ~= "small" and not shape:find("wide")) then wrong[#wrong + 1] = tile .. "=" .. M.shapeOf(o) end
+            x = x + 1
+        end
+        same(table.concat(wrong, " "), "", shape)
+    end
+    return W
+end)
+
+-- 0.1.0 把這些門窗都當小的：付 1 份、窗記的是小窗、推拉門開著也貼得上
+scenario("舊版貼在別的 MOD 門窗上的：門換成新的大小，窗維持原樣，都退當初付的 1 份", function()
+    local W = world("sp")
+    local M, x = W.M, 10
+    local function old(t, s) return { MinidoracatCoverAny = { m = "card", n = 1, t = t, s = s } } end
+    for _, case in ipairs({ { "d_doors_02_1", "swing" }, { "d_doors_01_41", "north" }, { "d_doors_01_43", "north", true }, { "industry_railroad_ddd_01_45", "north" } }) do
+        local tile, group, open = table.unpack(case)
+        local door, chr = W.door(x, 10, "N", tile, { open = open, sheet = true, md = old(x) }), W.player(x, 10)
+        W.fire("LoadGridsquare", door.sq)
+        W.tick()
+        local slot = tonumber(door:getCurtainSprite().name:match("^MinidoracatCoverAny_" .. group .. "_(%d+)$"))
+        if group == "swing" then check(slot and W.models[slot]:find("^Base%.MinidoracatCoverAnyLong_card%d$"), tile .. "：換成蓋滿的模型")
+        else check(slot and door:getCurtainSprite().art:find("^MinidoracatCoverAny_door_card_"), tile .. (open and "（開著）" or "") .. "：換成推拉門的圖") end
+        check(tear(chr, door) and not has(door), tile .. "：撕得下")
+        same(count(chr, "Base.Mov_CardboardBox"), 1, tile .. "：退 1 個")
+        x = x + 2
+    end
+    local w = W.window(x, 10, "N", "fixtures_windows_ddd_02_1")
+    local c = IsoCurtain.new(nil, w.sq, CURTAIN .. "46", true)
+    c:put(false)
+    c.md = old(x, "small")
+    w.sq.objs[#w.sq.objs + 1], w.sq.specials[#w.sq.specials + 1] = c, c
+    W.fire("LoadGridsquare", w.sq)
+    W.tick()
+    c = w:HasCurtains()
+    local n = tonumber(c.spr.name:match("^MinidoracatCoverAny_card_(%d+)$"))
+    same(n and M.SHAPES[math.floor(n / 16) + 1], "small", "窗：還是小窗的布")
+    local chr = W.player(x, 10, { ["Base.Mov_CardboardBox"] = 1, ["Base.DuctTape"] = 1 })
+    check(tear(chr, c), "窗：撕得下")
+    same(count(chr, "Base.Mov_CardboardBox"), 2, "窗：退 1 個")
+    check(M.hang(chr, w, "card"), "窗：重貼")
+    same(count(chr, "Base.Mov_CardboardBox"), 0, "窗：重貼要 2 個")
+    W.tick()
+    n = tonumber(w:HasCurtains().spr.name:match("(%d+)$"))
+    same(M.SHAPES[math.floor(n / 16) + 1], "tall", "窗：重貼後蓋滿")
+    return W
+end)
+
 scenario("撕下來背不動：放在腳邊", function()
     local W = world("server")
     local M = W.M
@@ -1314,35 +1415,57 @@ scenario("長相：附近同一類的門貼過超過 64 扇", function()
     return W
 end)
 
+-- 圖包裡有沒有這張；名字前面是 4 個位元組的長度，所以 _1 不會認成 _10
+local packText
+local function inPack(name)
+    if not packText then
+        local file = assert(io.open(MOD .. "/texturepacks/MinidoracatCoverAny.pack", "rb"))
+        packText = file:read("*a")
+        file:close()
+    end
+    return packText:find(string.char(#name, 0, 0, 0) .. name, 1, true) ~= nil
+end
+
 for _, side in ipairs({ "N", "W" }) do
     scenario("長相：推拉門貼超過 64 扇（" .. side .. "）", function()
         local W = world("sp")
         local M = W.M
         local doors, chrs, wrong = {}, {}, {}
-        for i = 1, 65 do
-            doors[i], chrs[i] = W.door(100 + i * 2, 50, side, side == "N" and "fixtures_doors_01_117" or "fixtures_doors_01_116"), W.player(100 + i * 2, 50, FULL)
+        local tiles = side == "N" and { "fixtures_doors_01_117", "d_doors_01_41", "industry_railroad_ddd_01_53" } or { "fixtures_doors_01_116", "d_doors_01_40", "industry_railroad_ddd_01_52" }
+        for i = 1, 65 do -- 原版的和別的 MOD 的共用同一組槽位
+            doors[i], chrs[i] = W.door(100 + i * 2, 50, side, tiles[i % 3 + 1]), W.player(100 + i * 2, 50, FULL)
             M.hang(chrs[i], doors[i], i % 2 == 0 and "news" or "bag")
             W.tick()
         end
         for i = 1, 64 do
-            if not doors[i]:getCurtainSprite().art:find("^MinidoracatCoverAny_door_" .. (i % 2 == 0 and "news" or "bag")) then wrong[#wrong + 1] = i end
+            local group, n = doors[i]:getCurtainSprite().name:match("^(.*_)(%d+)$")
+            for k = 0, 7 do -- 門打開時引擎改畫另一個方向的那張（IsoDoor.java:303-477），那張在圖包裡要沒有圖，布才會跟門片一起不見
+                local art = W.sprite(group .. (n - n % 8 + k)).art
+                local shut = (k % 4 >= 2) == (side == "N")
+                if not art:find("^MinidoracatCoverAny_door_" .. (i % 2 == 0 and "news" or "bag") .. "_") or inPack(art) ~= shut then wrong[#wrong + 1] = i .. ":" .. k end
+            end
         end
-        same(table.concat(wrong, " "), "", "前 64 扇各自是自己的材料")
+        same(table.concat(wrong, " "), "", "前 64 扇各自是自己的材料，關著有圖、打開沒有圖")
         check(doors[65]:getCurtainSprite().name:find("^fixtures") and has(doors[65]), "第 65 扇：照樣遮得住，看起來是原版床單")
         check(tear(chrs[65], doors[65]), "第 65 扇：撕得下")
         same(count(chrs[65], "Base.Garbagebag"), 9, "第 65 扇：垃圾袋全拿回來")
+        -- 別的 MOD 的推拉門掛得了真的床單，樣子要和沒裝 MOD 一樣
+        doors[1].sq.gone = true
+        W.tick()
+        local real = W.door(400, 50, side, tiles[2], { sheet = true })
+        W.fire("LoadGridsquare", real.sq)
+        local slot = tonumber(real:getCurtainSprite().name:match("^MinidoracatCoverAny_" .. (side == "N" and "north" or "west") .. "_(%d+)$"))
+        for i = 0, 7 do if not slot or W.sprite("MinidoracatCoverAny_" .. (side == "N" and "north" or "west") .. "_" .. (slot - slot % 8 + i)).art ~= CURTAIN .. (16 + i) then wrong[#wrong + 1] = i end end
+        same(table.concat(wrong, " "), "", "真的床單：8 張都是原版的圖")
         return W
     end)
 end
 
 scenario("圖包裡每一張都在", function()
     local W = world("sp")
-    local file = assert(io.open(MOD .. "/texturepacks/MinidoracatCoverAny.pack", "rb"))
-    local pack = file:read("*a")
-    file:close()
     local wrong, n = {}, 0
-    local function want(name, there) -- 名字前面是 4 個位元組的長度，所以 _1 不會認成 _10
-        local found = pack:find(string.char(#name, 0, 0, 0) .. name, 1, true) ~= nil
+    local function want(name, there)
+        local found = inPack(name)
         if found then n = n + 1 end
         if found ~= there then wrong[#wrong + 1] = name end
     end
@@ -1439,7 +1562,7 @@ scenario("第一人稱 MOD：裝了它，窗的圖塊在遊戲本體也登記，
     local want, n, wrong = {}, 0, 0
     for line in io.lines(DEPTH) do
         local tile, mat, other = line:match("^%s*(MinidoracatCoverAny_(%l+)_%d+)%s*=%s*([%w_]+)")
-        if tile and mat ~= "north" and mat ~= "west" then -- 那兩組是門的槽位，它不照這份畫
+        if W.M.INFO[mat] then -- 其他是門的槽位，它不照這份畫
             if want[tile] then wrong = wrong + 1 end -- 重複的，遊戲只認最後一行
             want[tile] = other
         end
@@ -1451,6 +1574,31 @@ scenario("第一人稱 MOD：裝了它，窗的圖塊在遊戲本體也登記，
     for tile in pairs(W.depth) do if not want[tile] then wrong = wrong + 1 end end
     same(n, 560, "檔裡有 560 張不同的窗圖塊")
     same(wrong, 0, "兩份一張不差")
+    return W
+end)
+
+-- 沒指定深度圖的，引擎算錯前後順序，布會蓋住站在門口的人。引擎拿整個圖塊名去查，所以名字整個比
+scenario("每一張圖塊都指定了深度圖，借的那張也對", function()
+    local W = world("client")
+    local want, wrong, n = {}, {}, 0
+    for _, mat in ipairs(W.M.MATS) do
+        for i = 0, #W.M.SHAPES * 16 - 1 do want["MinidoracatCoverAny_" .. mat .. "_" .. i] = i % 4 end
+    end
+    -- 門的槽位也畫真的床單，旋轉門照原版門上的床單借。原版的 19～23 自己沒有深度圖，引擎不會再往下找它們借的那張，所以不能借（TileDepthTextureAssignmentManager.java:102-112）
+    for group, from in pairs({ swing = { 16, 17, 18, 3, 0, 1, 2, 3 }, north = { 16, 17, 18, 3, 0, 1, 18, 3 }, west = { 16, 1, 18, 3, 16, 1, 2, 3 } }) do
+        for i = 0, 511 do want["MinidoracatCoverAny_" .. group .. "_" .. i] = from[i % 8 + 1] end
+    end
+    for line in io.lines(DEPTH) do
+        local tile, other = line:match("^%s*(%S+)%s*=%s*(%S-),?%s*$")
+        if tile and tile ~= "VERSION" then
+            n = n + 1
+            if other ~= CURTAIN .. tostring(want[tile]) then wrong[#wrong + 1] = tile end -- 借錯、重複、或根本沒有這張圖塊
+            want[tile] = nil
+        end
+    end
+    for tile in pairs(want) do wrong[#wrong + 1] = tile .. " 沒指定" end
+    same(n, 560 + 3 * 512, "窗 560 張、三組門的槽位各 512 張")
+    same(table.concat(wrong, " "), "", "一張不差")
     return W
 end)
 

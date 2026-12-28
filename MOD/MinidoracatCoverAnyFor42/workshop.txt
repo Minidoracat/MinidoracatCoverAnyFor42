@@ -42,7 +42,7 @@ description=[b]Why won't the peephole close when I click it?[/b] Click the part 
 description=[b]Does it work with other mods?[/b] Fitted Sheets, Fitted Barricades and Fence Sheets were tested alongside it and work fine.
 description=
 description=[h2]➕ Also included[/h2]
-description=Sandbox options set how many materials, how much tape and how much time a cover takes, and can allow newspaper on frames without glass; windows added by other mods can be covered too, at small-window size; if you put glass into a frame you already covered, take the cover down and put it up again.
+description=Sandbox options set how many materials, how much tape and how much time a cover takes, and can allow newspaper on frames without glass; doors and windows from map mods can be covered too, and covers fit most of those from Community Tile Pack, PertsPartyTiles and Newburbs Tiles (do their sliding doors one at a time); if you put glass into a frame you already covered, take the cover down and put it up again.
 description=📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864397209]Full guide: materials for every kind of opening, sandbox options, known limits[/url]
 description=
 description=[h2]📦 Optional mods and languages[/h2]

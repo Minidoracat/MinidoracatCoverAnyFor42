@@ -57,6 +57,17 @@ local DOORS = {
     location_shop_fossoil_01 = { 60, 63, "Long" },
     location_shop_gas2go_01 = { 60, 63, "Long" },
     walls_garage_02 = { 32, 37, "garage", 40, 45, "garage", 48, 53, "garage", 56, 61, "garage" },
+    -- 地圖常用的圖塊包：Unofficial Mappers Community Tile Pack、Pert's Party Tiles。
+    -- Long 只收有 3D 模型的：沒有模型的整片玻璃門畫不出大張的布，維持 Half
+    d_doors_01 = { 8, 11, "Long", 16, 19, "Long", 40, 43, "slide", 48, 51, "slide" },
+    d_doors_02 = { 0, 7, "Long", 24, 27, "slide" },
+    edit_ddd_RUS_Doors_house_01 = { 4, 7, "Long", 12, 15, "Long", 20, 23, "Long", 28, 31, "Long", 36, 39, "Long",
+        44, 47, "Long", 52, 55, "Long", 60, 63, "Long", 68, 71, "Long" },
+    industry_railroad_ddd_01 = { 44, 47, "slide", 52, 55, "slide" }, -- 火車車門
+    pert_doors_01 = { 4, 7, "Long", 20, 23, "Long" },
+    pert_more_dbl_doors_01 = { 88, 111, "Long" },
+    pert_more_dbl_doors_02 = { 104, 127, "Long" },
+    ["pert_re-phoenix_1"] = { 8, 15, "Long" },
 }
 
 -- 門的種類；其他看得穿的旋轉門（含別的 MOD 的）是 Half。圍籬門、四片一組的大柵門不收，回 nil
@@ -100,7 +111,7 @@ function M.openingOf(o)
     return M.openingAt(sq, o:isNorth()), sq
 end
 
--- 窗或空窗框的尺寸名；別的 MOD 的窗當小窗
+-- 窗或空窗框的尺寸名；表裡沒有的當小窗
 function M.shapeOf(o)
     local group, n = M.tileOf(o)
     local digit = string.sub(M.OPENINGS[group] or "", n + 1, n + 1)

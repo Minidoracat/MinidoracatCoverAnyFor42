@@ -39,7 +39,7 @@ In its camera views you can see the covers on windows and empty frames, and look
 [b]Does it work with other mods?[/b] Fitted Sheets, Fitted Barricades and Fence Sheets were tested alongside it and work fine.
 
 [h2]➕ Also included[/h2]
-Sandbox options set how many materials, how much tape and how much time a cover takes, and can allow newspaper on frames without glass; windows added by other mods can be covered too, at small-window size; if you put glass into a frame you already covered, take the cover down and put it up again.
+Sandbox options set how many materials, how much tape and how much time a cover takes, and can allow newspaper on frames without glass; doors and windows from map mods can be covered too, and covers fit most of those from Community Tile Pack, PertsPartyTiles and Newburbs Tiles (do their sliding doors one at a time); if you put glass into a frame you already covered, take the cover down and put it up again.
 📖 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864397209]Full guide: materials for every kind of opening, sandbox options, known limits[/url]
 
 [h2]📦 Optional mods and languages[/h2]
