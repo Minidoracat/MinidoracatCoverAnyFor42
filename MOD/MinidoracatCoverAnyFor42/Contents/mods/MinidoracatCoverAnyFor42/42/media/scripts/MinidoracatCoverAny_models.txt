@@ -320,4 +320,132 @@ module Base
         scale = 0.6667,
         undoCoreScale = true,
     }
+    model MinidoracatCoverAnyLong_flagus0
+    {
+        mesh = IsoObject/MinidoracatCoverAnyLong|MinidoracatCoverAnyLong,
+        texture = MinidoracatCoverAny/flagus0,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyLongFolded_flagus0
+    {
+        mesh = IsoObject/MinidoracatCoverAnyLongFolded|MinidoracatCoverAnyLongFolded,
+        texture = MinidoracatCoverAny/flagus0,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyHalf_flagus0
+    {
+        mesh = IsoObject/MinidoracatCoverAnyHalf|MinidoracatCoverAnyHalf,
+        texture = MinidoracatCoverAny/flagus0,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyHalfFolded_flagus0
+    {
+        mesh = IsoObject/MinidoracatCoverAnyHalfFolded|MinidoracatCoverAnyHalfFolded,
+        texture = MinidoracatCoverAny/flagus0,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyLong_flagus1
+    {
+        mesh = IsoObject/MinidoracatCoverAnyLong|MinidoracatCoverAnyLong,
+        texture = MinidoracatCoverAny/flagus1,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyLongFolded_flagus1
+    {
+        mesh = IsoObject/MinidoracatCoverAnyLongFolded|MinidoracatCoverAnyLongFolded,
+        texture = MinidoracatCoverAny/flagus1,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyHalf_flagus1
+    {
+        mesh = IsoObject/MinidoracatCoverAnyHalf|MinidoracatCoverAnyHalf,
+        texture = MinidoracatCoverAny/flagus1,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyHalfFolded_flagus1
+    {
+        mesh = IsoObject/MinidoracatCoverAnyHalfFolded|MinidoracatCoverAnyHalfFolded,
+        texture = MinidoracatCoverAny/flagus1,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyLong_flagky0
+    {
+        mesh = IsoObject/MinidoracatCoverAnyLong|MinidoracatCoverAnyLong,
+        texture = MinidoracatCoverAny/flagky0,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyLongFolded_flagky0
+    {
+        mesh = IsoObject/MinidoracatCoverAnyLongFolded|MinidoracatCoverAnyLongFolded,
+        texture = MinidoracatCoverAny/flagky0,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyHalf_flagky0
+    {
+        mesh = IsoObject/MinidoracatCoverAnyHalf|MinidoracatCoverAnyHalf,
+        texture = MinidoracatCoverAny/flagky0,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyHalfFolded_flagky0
+    {
+        mesh = IsoObject/MinidoracatCoverAnyHalfFolded|MinidoracatCoverAnyHalfFolded,
+        texture = MinidoracatCoverAny/flagky0,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyLong_flagky1
+    {
+        mesh = IsoObject/MinidoracatCoverAnyLong|MinidoracatCoverAnyLong,
+        texture = MinidoracatCoverAny/flagky1,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyLongFolded_flagky1
+    {
+        mesh = IsoObject/MinidoracatCoverAnyLongFolded|MinidoracatCoverAnyLongFolded,
+        texture = MinidoracatCoverAny/flagky1,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyHalf_flagky1
+    {
+        mesh = IsoObject/MinidoracatCoverAnyHalf|MinidoracatCoverAnyHalf,
+        texture = MinidoracatCoverAny/flagky1,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
+    model MinidoracatCoverAnyHalfFolded_flagky1
+    {
+        mesh = IsoObject/MinidoracatCoverAnyHalfFolded|MinidoracatCoverAnyHalfFolded,
+        texture = MinidoracatCoverAny/flagky1,
+        static = true,
+        scale = 0.6667,
+        undoCoreScale = true,
+    }
 }

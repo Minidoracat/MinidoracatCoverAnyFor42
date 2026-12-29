@@ -1,7 +1,7 @@
 <!-- 指南網址：https://steamcommunity.com/sharedfiles/filedetails/?id=3864397209 -->
 <!-- Steam 指南稿源（英文）：MOD 的完整說明以本指南為準，簡介只放摘要。格式、版面與同步方式見 pz-family-docs/release.md「完整說明：Steam 指南」 -->
 <!-- 標題：📖 Minidoracat Cover Any Door & Window Mod Guide: Materials, Controls and Settings -->
-<!-- 摘要：Cover doors and windows with newspaper, cardboard boxes, garbage bags, sheets or tarps so zombies can't see you inside. This illustrated guide covers which doors and windows work, how many materials each one takes, covering a whole row at once, opening a peephole, what you get back when a cover comes down or is destroyed, sandbox options and defaults, and known limits. -->
+<!-- 摘要：Cover doors and windows with newspaper, cardboard boxes, garbage bags, sheets, tarps or flags so zombies can't see you inside. This illustrated guide covers which doors and windows work, how many materials each one takes, covering a whole row at once, opening a peephole, what you get back when a cover comes down or is destroyed, sandbox options and defaults, and known limits. -->
 === 🚀 Quick Start
 [b]繁體中文版：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864397184]Minidoracat Cover Any Door & Window 完整說明[/url]
 
@@ -16,7 +16,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 {{img:cover-up.gif}}
 [i]A row of zombies stands outside. Cover the glass pane by pane and they can no longer see you.[/i]
 [olist]
-[*] [b]Get the materials[/b]: 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, plus 1 use of tape. Or just 1 sheet or tarp, no tape needed.
+[*] [b]Get the materials[/b]: 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, plus 1 use of tape. Or just 1 sheet, tarp or flag, no tape needed.
 [*] [b]Cover it[/b]: right-click a door or window, pick "Cover Up", then a material.
 [*] [b]Look outside[/b]: right-click the covered door or window and pick "Open Peephole" under "Door" or "Window". Pick "Close Peephole" when you are done.
 [*] [b]Remove it[/b]: pick "Take Down: ..." in the same place. Newspaper is lost; you get the other materials back.
@@ -44,7 +44,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [/list]
 === 🧰 Materials and Amounts
 {{img:materials-en.jpg}}
-[i]All five materials with the peephole open. They block sight equally well.[/i]
+[i]Newspaper, cardboard, garbage bags, a sheet and a tarp with the peephole open. Flags have a peephole too, and everything blocks sight equally well.[/i]
 [table]
 [tr][th]Material[/th][th]Per piece[/th][th]When you take it down[/th][th]Notes[/th][/tr]
 [tr][td]Newspaper[/td][td]1 or 2, plus 1 use of tape[/td][td]Lost[/td][td]Any kind of newspaper; the menu calls it "Old Newspaper". Doesn't go on empty window frames, broken windows or barred doors[/td][/tr]
@@ -52,6 +52,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [tr][td]Garbage Bag[/td][td]1 or 2, plus 1 use of tape[/td][td]You get it back[/td][td]The bag must be empty. Bags you find in trash bins work once you empty them[/td][/tr]
 [tr][td]Sheet[/td][td]1[/td][td]You get it back[/td][td]Always 1, whatever the size[/td][/tr]
 [tr][td]Tarp[/td][td]1[/td][td]You get it back[/td][td]Always 1, whatever the size[/td][/tr]
+[tr][td]Flag: Stars & Stripes Flag, USA Flag, Kentucky State Flag[/td][td]1[/td][td]You get the same kind back[/td][td]Always 1, whatever the size. Both US flags look the same once hung. Pick up flags on walls with the furniture tool first; you don't need any other tool. The white Kentucky flag and flags on outdoor poles don't count[/td][/tr]
 [/table]
 [h3]1 or 2 newspapers, cardboard boxes or garbage bags?[/h3]
 [table]
@@ -83,7 +84,7 @@ Empty window frames on the map go by the size of the hole, just like windows. On
 [list]
 [*] [b]How[/b]: right-click a garage door or sliding door, pick "Cover Whole Row", then a material.
 [*] [b]What counts as a row[/b]: a whole garage door, or sliding doors and fixed panes connected along the same wall. Pieces that are already covered are skipped. Sliding doors from map mods have to be covered one at a time.
-[*] [b]Bring enough[/b]: you can only pick a material if you have enough for the whole row. A garage door with four sections takes 8 of a material and 4 uses of tape, or 4 sheets, or 4 tarps.
+[*] [b]Bring enough[/b]: you can only pick a material if you have enough for the whole row. A garage door with four sections takes 8 of a material and 4 uses of tape, or 4 sheets, or 4 tarps, or 4 flags of the same kind.
 [*] [b]Time[/b]: about 19 seconds for a garage door with four sections.
 [*] [b]Other doors and windows[/b]: click them one at a time. You don't have to wait: queue up several and your character covers them in order.
 [/list]
@@ -106,7 +107,7 @@ Empty window frames on the map go by the size of the hole, just like windows. On
 [/list]
 [h3]Where the materials go[/h3]
 [table]
-[tr][th]What happens[/th][th]Newspaper[/th][th]The other four[/th][/tr]
+[tr][th]What happens[/th][th]Newspaper[/th][th]Other materials[/th][/tr]
 [tr][td]You take it down[/td][td]Lost[/td][td]Back to your inventory[/td][/tr]
 [tr][td]Only the glass of a window breaks[/td][td]Lost[/td][td]Stays up and still blocks sight[/td][/tr]
 [tr][td]A window is broken while you sleep[/td][td]Lost[/td][td]Drops on the ground if it was indoors, stays up if it was outdoors[/td][/tr]
@@ -125,7 +126,7 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [tr][td]Newspaper needs glass[/td][td]On[/td][td]When off, newspaper also works on empty window frames, broken windows and barred doors, and stays up when the glass breaks[/td][td]NewspaperNeedsGlass[/td][/tr]
 [/table]
 [list]
-[*] [b]Sheets and tarps[/b]: always 1 and no tape. The amount and tape options don't affect them.
+[*] [b]Sheets, tarps and flags[/b]: always 1 and no tape. The amount and tape options don't affect them.
 [*] [b]After you change the amounts[/b]: older covers give back what you paid at the time, but never more than the higher of the two new amounts.
 [*] [b]Dedicated servers[/b]: if you edit the sandbox settings file directly, these names are under MinidoracatCoverAny.
 [/list]

@@ -1,6 +1,6 @@
 name=Minidoracat Cover Any Door & Window for B42
 id=MinidoracatCoverAnyFor42
-description=[B42]用報紙、紙板箱、垃圾袋、床單或篷布遮住門和窗，玻璃門、推拉門、車庫門、空窗框都行，殭屍看不到裡面的你。By Minidoracat
+description=[B42]用報紙、紙板箱、垃圾袋、床單、篷布或旗子遮住門和窗，玻璃門、推拉門、車庫門、空窗框都行，殭屍看不到裡面的你。By Minidoracat
 poster=poster.png
 pack=MinidoracatCoverAny
 tiledef=MinidoracatCoverAny_tiles 7432

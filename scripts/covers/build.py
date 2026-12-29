@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy", "pillow", "scipy"]
 # ///
-"""產生 MOD 裡全部的圖、圖塊定義、模型腳本與開口尺寸表。這些檔都不手改，改這裡再重跑（約 3 分鐘）：
+"""產生 MOD 裡全部的圖、圖塊定義、模型腳本與開口尺寸表。這些檔都不手改，改這裡再重跑（約 1.5 分鐘）：
 
     uv run scripts/covers/build.py [--preview]        --preview 另存預覽圖到 temp/
 
@@ -32,9 +32,9 @@ SHEET_DEPTH = (16, 17, 18, 3, 0, 1, 2, 3)        # 原版門上的床單（16～
 NORTH_DEPTH, WEST_DEPTH = {2: 18, 3: 3}, {0: 16, 1: 1}         # 推拉門與車庫門的布只畫得到這兩張（關著、布在內側與外側），各借哪一張
 FLAT = (("N", .925), ("W", .925), ("N", .80), ("W", .80))     # 推拉門北、推拉門西、車庫門北、車庫門西：(朝向, 上緣)
 SHRINK = .8                                      # 引擎畫門布時縮成幾倍（IsoDoor.java:2222-2239）
-# 報紙透一點暖光；床單不寫，用引擎給窗簾的預設；其他全黑（LightingJNI.java:672-701）
+# 報紙透一點暖光；床單和旗子不寫，用引擎給窗簾的預設；其他全黑（LightingJNI.java:672-701）
 LIGHT = dict(news=dict(LightFilterIntensity="55", LightFilterR="210", LightFilterG="190", LightFilterB="150"),
-             card=dict(LightFilterIntensity="0"), bag=dict(LightFilterIntensity="0"), tarp=dict(LightFilterIntensity="0"), sheet={})
+             card=dict(LightFilterIntensity="0"), bag=dict(LightFilterIntensity="0"), tarp=dict(LightFilterIntensity="0"), sheet={}, flagus={}, flagky={})
 
 
 def warp(art, axis, back, a0, a1, h0, h1, out=(128, 256), scale=1, ss=3):
@@ -167,8 +167,8 @@ def build():
     models = ""; os.makedirs(f"{MEDIA}/textures/{NAME}", exist_ok=True)
     for m in MATS:
         for v in (0, 1):
-            t = Image.new("RGB", (512, 512))       # 左半正面、右半背面
-            for back in (0, 1): t.paste(Image.fromarray(panel(m, v, .88, 2.18, bool(back)).astype("uint8"), "RGBA").convert("RGB").resize((256, 512), Image.LANCZOS), (256 * back, 0))
+            t = Image.new("RGB", (512, 512))       # 左半正面、右半背面。州徽放高一點：半玻璃門只用得到上面 55%
+            for back in (0, 1): t.paste(Image.fromarray(panel(m, v, .88, 2.18, bool(back), seal=.27).astype("uint8"), "RGBA").convert("RGB").resize((256, 512), Image.LANCZOS), (256 * back, 0))
             t.save(f"{MEDIA}/textures/{NAME}/{m}{v}.png", optimize=True)
             for shape in ("Long", "Half"):
                 for state in ("", "Folded"):

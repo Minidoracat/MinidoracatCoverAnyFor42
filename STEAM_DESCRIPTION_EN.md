@@ -11,8 +11,8 @@ Required: no other mods | Single player and multiplayer (both the server and the
 [img]https://images.steamusercontent.com/ugc/16729293908977879375/1E7920B029A8A7B2E6DC7843684B33D547F7CB1C/[/img]
 Cover windows, empty window frames (player-built ones too), doors with glass, sliding doors and the fixed panes beside them, and garage doors you can see through. One right-click does a whole garage door or a whole row of sliding doors.
 
-[h3]Five materials, use whatever you find[/h3]
-Newspaper, cardboard boxes, garbage bags, sheets and tarps look different but block sight equally well. No skills or tools needed. Newspaper can't be reused once you take it down; everything else you get back.
+[h3]Eight materials, use whatever you find[/h3]
+Newspaper, cardboard boxes, garbage bags, sheets, tarps and three of the game's own flags all block sight equally well. No skills or tools needed. Newspaper can't be reused once you take it down; everything else you get back.
 
 [h3]Open a peephole and check outside[/h3]
 [img]https://images.steamusercontent.com/ugc/9604696646493474600/4E90A91795283A25CF7C598BC5CD886336C84AE8/[/img]
@@ -24,7 +24,7 @@ In its camera views you can see the covers on windows and empty frames, and look
 
 [h2]🚀 Getting started[/h2]
 [olist]
-[*] [b]Get the materials:[/b] 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, plus 1 use of tape; or just 1 sheet or tarp, no tape needed
+[*] [b]Get the materials:[/b] 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, plus 1 use of tape; or just 1 sheet, tarp or flag, no tape needed
 [*] [b]Cover it:[/b] right-click a door or window, pick "Cover Up", then a material. Close sliding doors and garage doors first
 [*] [b]Look outside:[/b] right-click a covered door or window and pick "Open Peephole", then "Close Peephole" when you are done
 [*] [b]Remove it:[/b] right-click and pick "Take Down: ..."; the materials go back to your inventory, except newspaper and tape

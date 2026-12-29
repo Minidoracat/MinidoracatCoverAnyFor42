@@ -6,8 +6,14 @@ require "TimedActions/ISMinidoracatCoverAnyAction"
 local M = MinidoracatCoverAny
 local RED = "<RGB:1,0,0> "
 
--- 材料直接用遊戲裡的物品名，和背包裡看到的一樣
-local function nameOf(mat) return getItemName(M.INFO[mat].name) end
+-- 材料直接用遊戲裡的名字，和背包裡看到的一樣
+local function nameOf(mat)
+    local info = M.INFO[mat]
+    local name = info.label and Translator.getMoveableDisplayName(info.label) or getItemName(info.name)
+    -- 烏克蘭文把大小兩種美國旗翻成同一個名字，背包裡大面的後面有這串（Moveable.java:168）
+    if mat == "flaguslarge" and name == nameOf("flagus") then return name .. " (1/1)" end
+    return name
+end
 
 -- 照原版 onAddSheet 的走法；不清掉已經排著的動作，才能連著貼好幾片
 local function walkAndCover(chr, o, mat)
@@ -35,7 +41,7 @@ local function needs(name, have, need)
     return " <LINE> " .. (have >= need and ISInventoryPaneContextMenu.ghs or ISInventoryPaneContextMenu.bhs) .. name .. " " .. have .. "/" .. need
 end
 
--- 五種材料各一項。list＝要遮的那幾片，只有一片也是表；stock＝身上各有多少
+-- 每種材料一項。list＝要遮的那幾片，只有一片也是表；stock＝身上各有多少
 local function addMaterials(context, title, chr, list, stock)
     local sub = ISContextMenu:getNew(context)
     context:addSubMenu(context:addOption(title), sub)
@@ -48,7 +54,7 @@ local function addMaterials(context, title, chr, list, stock)
             end
         end
         local option = sub:addGetUpOption(nameOf(mat), chr, onCover, pieces, mat)
-        local icon = getTexture("MinidoracatCoverAny_" .. mat .. "_2") -- 圖包沒載入時是 nil
+        local icon = getTexture("MinidoracatCoverAny_" .. M.INFO[mat].art .. "_2") -- 圖包沒載入時是 nil
         option.iconTexture = icon and icon:splitIcon()
         option.toolTip = ISWorldObjectContextMenu.addToolTip()
         if n == 0 then

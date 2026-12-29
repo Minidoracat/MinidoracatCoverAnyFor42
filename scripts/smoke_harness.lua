@@ -18,6 +18,7 @@ local MOD = "MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42
 local MEDIA = MOD .. "/lua"
 local DEPTH = "MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42/common/media/tileDepthTextureAssignments.txt"
 local CURTAIN = "fixtures_windows_curtains_01_"
+local PICTURES = { "news", "card", "bag", "sheet", "tarp", "flagus", "flagky" } -- 每套圖的名字；兩種美國旗共用一套
 
 local failures = 0
 local function check(ok, label)
@@ -52,6 +53,7 @@ local function world(mode, sandbox, firstPerson)
     }
     getText = function(key, ...) return table.concat({ key, ... }, "|") end
     getItemName = function(t) return "name:" .. t end
+    Translator = { getMoveableDisplayName = function(n) return "moveable:" .. n end }
     ZombRandFloat = function(a) return a end
     SandboxVars = { MinidoracatCoverAny = { SmallCost = 1, LargeCost = 2, TapeUses = 1, TimeMultiplier = 1, NewspaperNeedsGlass = true } }
     for k, v in pairs(sandbox or {}) do SandboxVars.MinidoracatCoverAny[k] = v end
@@ -124,8 +126,10 @@ local function world(mode, sandbox, firstPerson)
 
     -- 物品 -------------------------------------------------------------------------------------------
     local Item, Inv = class("InventoryItem"), class("ItemContainer")
-    local CANON = { ["Base.Mov_CardboardBox"] = "trashcontainers_01_24" }
-    local WEIGHT = { ["Base.Mov_CardboardBox"] = 2, ["Base.Garbagebag"] = 0.1, ["Base.Sheet"] = 0.1, ["Base.Tarp"] = 0.5 }
+    local CANON = { ["Base.Mov_CardboardBox"] = "trashcontainers_01_24", ["Base.Mov_FlagUSA"] = "walls_decoration_01_16",
+        ["Base.Mov_FlagUSALarge"] = "location_military_knox_01_8", ["Base.Mov_FlagAdmin"] = "walls_decoration_01_18" }
+    local WEIGHT = { ["Base.Mov_CardboardBox"] = 2, ["Base.Garbagebag"] = 0.1, ["Base.Sheet"] = 0.1, ["Base.Tarp"] = 0.5,
+        ["Base.Mov_FlagUSA"] = 3, ["Base.Mov_FlagUSALarge"] = 1, ["Base.Mov_FlagAdmin"] = 3 }
     instanceItem = function(t)
         local item = Item.make({ type = t, uses = 1, max = 1, world = CANON[t] })
         if CANON[t] then item.is = { InventoryItem = true, Moveable = true } end
@@ -477,8 +481,8 @@ local function world(mode, sandbox, firstPerson)
     end
 
     -- 載入 MOD ---------------------------------------------------------------------------------------
-    for _, mat in ipairs({ "news", "card", "bag", "sheet", "tarp" }) do
-        for n = 0, 111 do if not W.noTiles then getSprite("MinidoracatCoverAny_" .. mat .. "_" .. n) end end
+    for _, picture in ipairs(PICTURES) do
+        for n = 0, 111 do getSprite("MinidoracatCoverAny_" .. picture .. "_" .. n) end
     end
     for n = 0, 79 do getSprite(CURTAIN .. n) end
     for _, g in ipairs({ "swing", "north", "west" }) do for n = 0, 511 do getSprite("MinidoracatCoverAny_" .. g .. "_" .. n) end end
@@ -533,7 +537,8 @@ local function tearing(chr, o)
     return ISRemoveSheetAction:new(chr, o)
 end
 local function tear(chr, o) return tearing(chr, o):complete() end
-local FULL = { ["Base.Newspaper"] = 9, ["Base.Mov_CardboardBox"] = 9, ["Base.Garbagebag"] = 9, ["Base.Sheet"] = 9, ["Base.Tarp"] = 9, ["Base.DuctTape"] = 3 }
+local FULL = { ["Base.Newspaper"] = 9, ["Base.Mov_CardboardBox"] = 9, ["Base.Garbagebag"] = 9, ["Base.Sheet"] = 9, ["Base.Tarp"] = 9, ["Base.DuctTape"] = 3,
+    ["Base.Mov_FlagUSA"] = 9, ["Base.Mov_FlagUSALarge"] = 9, ["Base.Mov_FlagAdmin"] = 9 }
 local SMALL, TALL, GLASS = "fixtures_windows_01_0", nil, "fixtures_doors_01_41"
 
 -- 找一個大開口的窗圖塊（尺寸表由 scripts/covers/build.py 產生）
@@ -549,15 +554,16 @@ end
 
 -- ===== 情境 =========================================================================================
 
-scenario("貼與撕：五種材料的份數、膠帶、退料", function()
+scenario("貼與撕：每種材料的份數、膠帶、退料", function()
     local W = world("sp")
     local M, x = W.M, 10
-    for _, case in ipairs({ { "news", "Base.Newspaper", 1, 2, 0 }, { "card", "Base.Mov_CardboardBox", 1, 2, 1 }, { "bag", "Base.Garbagebag", 1, 2, 1 }, { "sheet", "Base.Sheet", 1, 1, 1 }, { "tarp", "Base.Tarp", 1, 1, 1 } }) do
+    for _, case in ipairs({ { "news", "Base.Newspaper", 1, 2, 0 }, { "card", "Base.Mov_CardboardBox", 1, 2, 1 }, { "bag", "Base.Garbagebag", 1, 2, 1 }, { "sheet", "Base.Sheet", 1, 1, 1 }, { "tarp", "Base.Tarp", 1, 1, 1 },
+        { "flagus", "Base.Mov_FlagUSA", 1, 1, 1 }, { "flaguslarge", "Base.Mov_FlagUSALarge", 1, 1, 1 }, { "flagky", "Base.Mov_FlagAdmin", 1, 1, 1 } }) do
         local mat, item, small, large, back = table.unpack(case)
         for _, spot in ipairs({ { "小窗", W.window(x, 10, "N", SMALL), small }, { "高窗", W.window(x + 1, 10, "N", TALL), large }, { "玻璃門", W.door(x + 2, 10, "N", GLASS), large }, { "半玻璃門", W.door(x + 3, 10, "N", "fixtures_doors_01_1"), small } }) do
             local name, o, n = table.unpack(spot)
             local chr = W.player(o.sq.x, o.sq.y, FULL)
-            local tape = (mat == "sheet" or mat == "tarp") and 0 or 1
+            local tape = large == 1 and 0 or 1
             check(M.hang(chr, o, mat) and has(o), mat .. " " .. name .. "：掛上")
             same(count(chr, item), 9 - n, mat .. " " .. name .. "：扣 " .. n .. " 份")
             same(uses(chr), 12 - tape, mat .. " " .. name .. "：膠帶扣 " .. tape)
@@ -695,6 +701,110 @@ scenario("扣料：收藏的不動、先用只剩一次的膠帶、袋子裡的�
     local before = #other.inv.list
     check(M.hang(other, W.door(12, 10, "N", GLASS), "bag") == false, "引擎沒掛上去就回報失敗")
     same(#other.inv.list, before, "沒掛上去不扣東西、不多床單")
+    return W
+end)
+
+scenario("旗子：從牆上哪個方向拿下來、讀過檔都認得，退原來那一種", function()
+    local W = world("server")
+    local M = W.M
+    -- 從牆上拿下、讀過檔或過了網路：型別是圖塊名
+    local function flag(chr, tile)
+        local item = chr.inv:AddItem("Base." .. tile)
+        item.world, item.is = tile, { InventoryItem = true, Moveable = true }
+        return item
+    end
+    local x = 10
+    for _, case in ipairs({
+        { "flagus", "Base.Mov_FlagUSA", "walls_decoration_01_16", "walls_decoration_01_17" },
+        { "flaguslarge", "Base.Mov_FlagUSALarge", "location_military_knox_01_8", "location_military_knox_01_13" }, -- 三格寬，朝南、朝東的第一格
+        { "flagky", "Base.Mov_FlagAdmin", "walls_decoration_01_18", "walls_decoration_01_19" },
+    }) do
+        for i = 3, 4 do
+            local w, chr = W.window(x, 10, "N", TALL), W.player(x, 10)
+            local item = flag(chr, case[i])
+            for _, mat in ipairs(M.MATS) do same(M.have(chr, mat), mat == case[1] and 1 or 0, case[i] .. "：算不算 " .. mat) end
+            item.fav = true
+            check(M.have(chr, case[1]) == 0 and not M.hang(chr, w, case[1]), case[i] .. "：收藏的不用")
+            item.fav = nil
+            check(M.hang(chr, w, case[1]) and #chr.inv.list == 0, case[i] .. "：一面遮高窗，不用膠帶")
+            check(tear(chr, w:HasCurtains()) and #chr.inv.list == 1, case[i] .. "：撕下拿回一面")
+            same(count(chr, case[2]), 1, case[i] .. "：拿回原來那一種")
+            x = x + 2
+        end
+    end
+    -- 圖塊編號緊鄰的別的牆飾、別的旗子
+    local other = W.player(40, 10)
+    for _, tile in ipairs({ "walls_decoration_01_15", "walls_decoration_01_20", "location_military_knox_01_7", "location_military_knox_01_14" }) do flag(other, tile) end
+    for _, mat in ipairs(M.MATS) do same(M.have(other, mat), 0, "隔壁編號的牆飾不算 " .. mat) end
+    -- 小面和州旗 3 公斤、大面 1 公斤
+    for mat, kg in pairs({ flagus = 3, flaguslarge = 1, flagky = 3 }) do
+        local w, chr = W.window(x, 10, "N"), W.player(x, 10, FULL)
+        M.hang(chr, w, mat)
+        chr.inv.room = kg
+        check(M.canCarry(chr, w:HasCurtains()), mat .. "：剛好背得動 " .. kg .. " 公斤")
+        chr.inv.room = kg - 0.1
+        check(not M.canCarry(chr, w:HasCurtains()) and tear(chr, w:HasCurtains()), mat .. "：背不動也撕得下")
+        same(ground(w.sq, M.INFO[mat].name), 1, mat .. "：放在腳邊")
+        x = x + 2
+    end
+    return W
+end)
+
+scenario("旗子：大面和小面同一套圖，存檔寫的是同一種原版窗簾", function()
+    local W = world("sp")
+    local M, x = W.M, 10
+    for mat, picture in pairs({ flagus = "flagus", flaguslarge = "flagus", flagky = "flagky" }) do
+        local w, chr = W.window(x, 10, "N", TALL), W.player(x, 10, FULL)
+        M.hang(chr, w, mat)
+        same(w:HasCurtains().spr.name, CURTAIN .. "26", mat .. "：先掛的是藍色窗簾")
+        W.tick()
+        local c = w:HasCurtains()
+        check(c.spr.name:find("^MinidoracatCoverAny_" .. picture .. "_%d+$"), mat .. "：換成旗子的圖")
+        same(W.byId[c.down.id].name .. " " .. W.byId[c.up.id].name, CURTAIN .. "26 " .. CURTAIN .. "30", mat .. "：存檔時關著、掀開兩張都報藍色窗簾")
+        local back = IsoCurtain.new(nil, w.sq, CURTAIN .. "30", true) -- 讀檔：只剩原版圖與 modData
+        back.md = c.md
+        c.sq.objs[c:getObjectIndex() + 1], c.sq.specials[2] = back, back
+        W.fire("LoadGridsquare", w.sq)
+        W.tick()
+        c = w:HasCurtains()
+        check(c.open and c.spr.name:find("^MinidoracatCoverAny_" .. picture .. "_%d+$"), mat .. "：讀檔後換回旗子")
+        check(tear(chr, c) and count(chr, M.INFO[mat].name) == 9, mat .. "：讀檔後拿回原來那一種")
+        local d = W.door(x, 14, "N", GLASS)
+        chr.y = 14.5
+        M.hang(chr, d, mat)
+        local n = tonumber(d:getCurtainSprite().name:match("^MinidoracatCoverAny_swing_(%d+)$"))
+        check(n and W.models[n]:find("^Base%.MinidoracatCoverAnyLong_" .. picture .. "%d$") and W.models[n + 4]:find("^Base%.MinidoracatCoverAnyLongFolded_" .. picture .. "%d$"), mat .. "：玻璃門的模型")
+        check(d:getCurtainSprite().art:find("^MinidoracatCoverAny_" .. picture .. "_%d+$"), mat .. "：玻璃門在選單有圖示")
+        local slide = W.door(x, 18, "N", "fixtures_doors_01_117")
+        chr.y = 18.5
+        M.hang(chr, slide, mat)
+        check(slide:getCurtainSprite().art:find("^MinidoracatCoverAny_door_" .. picture .. "_%d+$"), mat .. "：推拉門的圖")
+        x = x + 2
+    end
+    -- 選單寫的名字和背包裡看到的一樣
+    local w, chr = W.window(x, 10, "N"), W.player(x, 10, { ["Base.Mov_FlagUSALarge"] = 1 })
+    W.chr = chr
+    local menu = W.menu({ w })
+    local sub = menu:getSubMenu(menu.options[1].subOption)
+    for i, name in pairs({ [6] = "Stars n Stripes Flag", [7] = "USA Flag", [8] = "Administrative Flag" }) do
+        same(sub.options[i].name, "moveable:" .. name .. " x1", "選單寫 " .. name)
+        same(sub.options[i].notAvailable, i ~= 7, name .. "：身上有才能選")
+    end
+    same(sub.options[7].iconTexture, "icon:MinidoracatCoverAny_flagus_2", "大面美國旗的小圖")
+    W.click(sub.options[7])
+    W.runQueue()
+    W.tick()
+    local ctx = ISContextMenu:getNew()
+    ctx:addGetUpOption("Remove Curtains", {}, ISWorldObjectContextMenu.onRemoveCurtain, w:HasCurtains(), 0)
+    W.fire("OnFillWorldObjectContextMenu", 0, ctx, { w }, false)
+    same(ctx.options[1].name, "ContextMenu_MinidoracatCoverAny_Remove|moveable:USA Flag", "撕下大面美國旗")
+    -- 烏克蘭文兩種美國旗同名
+    local translate = Translator.getMoveableDisplayName
+    Translator.getMoveableDisplayName = function(name) return name == "Administrative Flag" and name or "same" end
+    menu = W.menu({ W.window(x + 2, 10, "N") })
+    sub = menu:getSubMenu(menu.options[1].subOption)
+    same(sub.options[6].name .. "," .. sub.options[7].name, "same x1,same (1/1) x1", "兩種美國旗同名時分得出來")
+    Translator.getMoveableDisplayName = translate
     return W
 end)
 
@@ -1469,7 +1579,7 @@ scenario("圖包裡每一張都在", function()
         if found then n = n + 1 end
         if found ~= there then wrong[#wrong + 1] = name end
     end
-    for _, mat in ipairs(W.M.MATS) do
+    for _, mat in ipairs(PICTURES) do
         for i = 0, #W.M.SHAPES * 16 - 1 do want("MinidoracatCoverAny_" .. mat .. "_" .. i, true) end
         -- 推拉門、車庫門只能有關著的內外兩側（北向 2、3，西向 0、1）：門開著時沒有圖，引擎就不畫（IsoSprite.java:1331）
         for g = 0, 3 do for v = 0, 1 do for i = 0, 7 do
@@ -1477,7 +1587,7 @@ scenario("圖包裡每一張都在", function()
         end end end
     end
     same(table.concat(wrong, " "), "", "該有的都有，開著的門沒有圖")
-    same(n, 560 + 160, "窗 560 張、門 160 張")
+    same(n, 784 + 224, "窗 784 張、門 224 張")
     return W
 end)
 
@@ -1549,7 +1659,7 @@ scenario("圖包沒載入：照原版窗簾顯示，功能不受影響", functio
     same(count(chr, "Base.Garbagebag"), 9, "退料照常")
     local menu = W.menu({ w })
     local sub = menu:getSubMenu(menu.options[1].subOption)
-    same(#sub.options, 5, "選單照樣開得出來")
+    same(#sub.options, 8, "選單照樣開得出來")
     W.click(sub.options[3])
     W.runQueue()
     check(has(w), "從選單貼得上")
@@ -1559,10 +1669,11 @@ end)
 scenario("第一人稱 MOD：裝了它，窗的圖塊在遊戲本體也登記，和我們自己的檔一致；沒裝就不動遊戲本體那份", function()
     same(next(world("client").depth), nil, "沒裝就不登記")
     local W = world("client", nil, true)
-    local want, n, wrong = {}, 0, 0
+    local want, n, wrong, pictures = {}, 0, 0, {}
+    for _, art in ipairs(PICTURES) do pictures[art] = true end
     for line in io.lines(DEPTH) do
-        local tile, mat, other = line:match("^%s*(MinidoracatCoverAny_(%l+)_%d+)%s*=%s*([%w_]+)")
-        if W.M.INFO[mat] then -- 其他是門的槽位，它不照這份畫
+        local tile, art, other = line:match("^%s*(MinidoracatCoverAny_(%l+)_%d+)%s*=%s*([%w_]+)")
+        if pictures[art] then -- 其他是門的槽位，它不照這份畫
             if want[tile] then wrong = wrong + 1 end -- 重複的，遊戲只認最後一行
             want[tile] = other
         end
@@ -1572,7 +1683,7 @@ scenario("第一人稱 MOD：裝了它，窗的圖塊在遊戲本體也登記，
         if W.depth[tile] ~= other then wrong = wrong + 1 end
     end
     for tile in pairs(W.depth) do if not want[tile] then wrong = wrong + 1 end end
-    same(n, 560, "檔裡有 560 張不同的窗圖塊")
+    same(n, 784, "檔裡有 784 張不同的窗圖塊")
     same(wrong, 0, "兩份一張不差")
     return W
 end)
@@ -1581,7 +1692,7 @@ end)
 scenario("每一張圖塊都指定了深度圖，借的那張也對", function()
     local W = world("client")
     local want, wrong, n = {}, {}, 0
-    for _, mat in ipairs(W.M.MATS) do
+    for _, mat in ipairs(PICTURES) do
         for i = 0, #W.M.SHAPES * 16 - 1 do want["MinidoracatCoverAny_" .. mat .. "_" .. i] = i % 4 end
     end
     -- 門的槽位也畫真的床單，旋轉門照原版門上的床單借。原版的 19～23 自己沒有深度圖，引擎不會再往下找它們借的那張，所以不能借（TileDepthTextureAssignmentManager.java:102-112）
@@ -1597,7 +1708,7 @@ scenario("每一張圖塊都指定了深度圖，借的那張也對", function()
         end
     end
     for tile in pairs(want) do wrong[#wrong + 1] = tile .. " 沒指定" end
-    same(n, 560 + 3 * 512, "窗 560 張、三組門的槽位各 512 張")
+    same(n, 784 + 3 * 512, "窗 784 張、三組門的槽位各 512 張")
     same(table.concat(wrong, " "), "", "一張不差")
     return W
 end)
@@ -1623,7 +1734,7 @@ scenario("選單", function()
     check(menu:getSubMenu(menu.options[1].subOption).options[1].iconTexture == "icon:MinidoracatCoverAny_news_2", "材料旁邊有小圖")
     same(#menu.options, 1, "一扇窗只有「遮起來」")
     local sub = menu:getSubMenu(menu.options[1].subOption)
-    same(#sub.options, 5, "五種材料")
+    same(#sub.options, 8, "每種材料一項")
     check(not sub.options[1].notAvailable and sub.options[1].name:find("x1"), "報紙可以選，寫 x1")
     check(sub.options[2].notAvailable and sub.options[2].toolTip.description:find("<BHC>name:Base.Mov_CardboardBox 0/1", 1, true), "沒有紙箱：變灰，寫 0/1")
     check(sub.options[3].toolTip.description:find("_Back|name:Base.Garbagebag|1", 1, true), "垃圾袋寫拿得回來")
@@ -1672,7 +1783,8 @@ scenario("選單", function()
         and menu.options[1].toolTip.description:find("_ShutFirst", 1, true), "推拉門開著：「遮起來」變灰，寫先關上")
     slide.open = false
     menu = W.menu({ slide })
-    check(#menu.options == 1 and not menu.options[1].notAvailable and menu.options[1].subOption, "關上：五種材料都在")
+    check(#menu.options == 1 and not menu.options[1].notAvailable, "關上：可以選")
+    same(#menu:getSubMenu(menu.options[1].subOption).options, 8, "關上：八種材料都在")
     M.hang(W.player(20, 10, FULL), slide, "tarp")
     slide.open = true
     same(#W.menu({ slide }).options, 0, "遮好再打開：沒有「遮起來」")

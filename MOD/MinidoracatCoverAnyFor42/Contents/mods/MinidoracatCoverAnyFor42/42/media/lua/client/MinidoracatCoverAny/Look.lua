@@ -15,12 +15,12 @@ local function variant(o) return (math.floor(o:getX()) + math.floor(o:getY())) %
 -- 存檔只寫圖塊編號（IsoObject.java:1105-1114、IsoCurtain.java:146-151）。讓我們的圖塊「對外報」原版窗簾的編號，
 -- 單機存進去的就是原版窗簾，拿掉 MOD 也讀得回來；查編號時仍然對到原版那張
 Events.OnLoadedTileDefinitions.Add(function(manager)
-    local last = IsoSpriteManager.instance:getNamedMap():get(TILE .. "tarp_" .. (#M.SHAPES * 16 - 1))
+    local last = IsoSpriteManager.instance:getNamedMap():get(TILE .. M.INFO[M.MATS[#M.MATS]].art .. "_" .. (#M.SHAPES * 16 - 1))
     local ok = last ~= nil and not last:hasNoTextures()
     for _, mat in ipairs(M.MATS) do
         for n = 0, #M.SHAPES * 16 - 1 do
             if ok then
-                local ours, vanilla = getSprite(TILE .. mat .. "_" .. n), getSprite(M.CURTAIN .. (M.INFO[mat].base + n % 8))
+                local ours, vanilla = getSprite(TILE .. M.INFO[mat].art .. "_" .. n), getSprite(M.CURTAIN .. (M.INFO[mat].base + n % 8))
                 local id = vanilla:getID()
                 IsoSprite.setSpriteID(manager, id, ours)
                 IsoSprite.setSpriteID(manager, id, vanilla)
@@ -39,7 +39,7 @@ Events.OnGameBoot.Add(function()
     if not Viewpoint then return end -- 它的 Java 部分載入後才有這個全域
     local depth = TileDepthTextureAssignmentManager.getInstance()
     for _, mat in ipairs(M.MATS) do
-        for n = 0, #M.SHAPES * 16 - 1 do depth:assignTileName("game", TILE .. mat .. "_" .. n, M.CURTAIN .. (n % 4)) end
+        for n = 0, #M.SHAPES * 16 - 1 do depth:assignTileName("game", TILE .. M.INFO[mat].art .. "_" .. n, M.CURTAIN .. (n % 4)) end
     end
 end)
 
@@ -54,7 +54,7 @@ local function dress(curtain)
     if not d or not M.alive(curtain) or luautils.stringStarts(group, "MinidoracatCoverAny") then return end
     local n = ((ORDER[d.s] or 0) * 2 + variant(curtain)) * 8 + side % 4 + 4
     local sq = curtain:getSquare()
-    local new = IsoCurtain.new(getCell(), sq, TILE .. d.m .. "_" .. n, curtain:isNorth())
+    local new = IsoCurtain.new(getCell(), sq, TILE .. M.INFO[d.m].art .. "_" .. n, curtain:isNorth())
     for key, value in pairs(curtain:getModData()) do new:getModData()[key] = value end
     sq:getObjects():set(curtain:getObjectIndex(), new)
     local list = sq:getSpecialObjects()
@@ -93,7 +93,7 @@ end
 local function skin(s)
     if not s.at then return end
     local d = M.coverOf(s.door)
-    local look = d and d.m or "vanilla"
+    local look = d and M.INFO[d.m].art or "vanilla"
     if look == s.look then return end
     s.look = look
     local v, kind = variant(s.door), M.doorKind(s.door)
@@ -102,13 +102,13 @@ local function skin(s)
         if s.group == "swing" then
             local name = i < 4 and "Base.SheetDoorClosed" or "Base.SheetDoorOpen"
             if d then
-                name = "Base.MinidoracatCoverAny" .. kind .. (i < 4 and "" or "Folded") .. "_" .. d.m .. v
-                picture = TILE .. d.m .. "_" .. (v * 8 + i)
+                name = "Base.MinidoracatCoverAny" .. kind .. (i < 4 and "" or "Folded") .. "_" .. look .. v
+                picture = TILE .. look .. "_" .. (v * 8 + i)
             end
             model(n):setModelScriptName(name)
         elseif d then
             local g = (kind == "garage" and 2 or 0) + (s.group == "west" and 1 or 0)
-            picture = TILE .. "door_" .. d.m .. "_" .. ((g * 2 + v) * 8 + i)
+            picture = TILE .. "door_" .. look .. "_" .. ((g * 2 + v) * 8 + i)
         end
         -- 旋轉門畫的是模型，但原版選單會拿這張圖當圖示，沒有圖整個選單會斷掉（ISWorldObjectContextMenuLogic.java:2346-2349）
         getSprite(TILE .. s.group .. "_" .. n):LoadSingleTexture(picture)

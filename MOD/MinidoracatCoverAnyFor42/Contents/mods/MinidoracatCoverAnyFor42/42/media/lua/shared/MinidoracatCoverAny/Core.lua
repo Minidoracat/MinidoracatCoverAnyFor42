@@ -9,15 +9,21 @@ M.KEY = "MinidoracatCoverAny"
 M.CURTAIN = "fixtures_windows_curtains_01_" -- 原版窗簾圖塊
 
 -- name＝原版物品；back＝撕下或被打壞時退得回來；one＝一張就夠、不用膠帶；
--- base＝存檔裡寫的原版窗簾（每種 8 張的第一張），拿掉 MOD 之後看到的就是它。避開 16～23：別的遮布 MOD 只認那 8 張
-M.MATS = { "news", "card", "bag", "sheet", "tarp" }
+-- base＝存檔裡寫的原版窗簾（每種 8 張的第一張），拿掉 MOD 之後看到的就是它。避開 16～23：別的遮布 MOD 只認那 8 張；
+-- art＝畫成哪一套圖（不寫就是自己），同一套圖的 base 要一樣；tiles＝可搬家具在背包裡的圖塊名，不管從哪個方向拿下來的都要列；
+-- label＝可搬家具的顯示名（圖塊的 GroupName＋CustomName），物品名和背包裡看到的不一樣才要寫
+M.MATS = { "news", "card", "bag", "sheet", "tarp", "flagus", "flaguslarge", "flagky" }
 M.INFO = {
     news = { name = "Base.Newspaper", base = 48 },
-    card = { name = "Base.Mov_CardboardBox", base = 40, back = true },
+    card = { name = "Base.Mov_CardboardBox", base = 40, back = true, tiles = { "trashcontainers_01_", 24, 25 } },
     bag = { name = "Base.Garbagebag", base = 72, back = true },
     sheet = { name = "Base.Sheet", base = 8, back = true, one = true },
     tarp = { name = "Base.Tarp", base = 0, back = true, one = true },
+    flagus = { name = "Base.Mov_FlagUSA", base = 24, back = true, one = true, tiles = { "walls_decoration_01_", 16, 17 }, label = "Stars n Stripes Flag" },
+    flaguslarge = { name = "Base.Mov_FlagUSALarge", base = 24, back = true, one = true, tiles = { "location_military_knox_01_", 8, 13 }, label = "USA Flag", art = "flagus" },
+    flagky = { name = "Base.Mov_FlagAdmin", base = 24, back = true, one = true, tiles = { "walls_decoration_01_", 18, 19 }, label = "Administrative Flag" },
 }
+for mat, info in pairs(M.INFO) do info.art = info.art or mat end
 
 local function option(name) return SandboxVars.MinidoracatCoverAny[name] end
 
@@ -224,14 +230,17 @@ function M.canCarry(chr, o)
     return n == 0 or chr:getInventory():hasRoomFor(chr, instanceItem(M.INFO[M.coverOf(o).m].name):getActualWeight() * n)
 end
 
--- 紙箱是可搬家具：收過網路或讀過存檔之後，型別會從 Base.Mov_CardboardBox 變成 Base.trashcontainers_01_24
--- （Moveable.java:380-393），只有圖塊名不變；兩個編號是同一種箱子的兩個朝向
-local BOX = { trashcontainers_01_24 = true, trashcontainers_01_25 = true }
+-- 紙箱和旗子是可搬家具：收過網路或讀過存檔之後，型別會從 Base.Mov_CardboardBox 變成 Base.trashcontainers_01_24
+-- （Moveable.java:380-393），只有圖塊名不變
 local MATCH = {}
 for _, mat in ipairs(M.MATS) do
+    local tiles, known = M.INFO[mat].tiles, {}
+    if tiles then
+        for n = tiles[2], tiles[3] do known[tiles[1] .. n] = true end
+    end
     MATCH[mat] = function(item)
         if item:isFavorite() then return false end
-        if mat == "card" then return instanceof(item, "Moveable") and BOX[item:getWorldSprite()] == true end
+        if tiles then return instanceof(item, "Moveable") and known[item:getWorldSprite()] == true end
         if mat == "news" then return luautils.stringStarts(item:getFullType(), M.INFO.news.name) end
         -- 垃圾桶裡翻到的是另一種物品（Bag_TrashBag），名字和圖示都一樣：跟原版的集雨桶一樣照標籤認
         if mat == "bag" then return instanceof(item, "InventoryContainer") and item:hasTag(ItemTag.GARBAGE_BAG) and item:getInventory():isEmpty() end
