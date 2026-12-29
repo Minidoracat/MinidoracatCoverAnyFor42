@@ -1,7 +1,8 @@
--- 右鍵選單：遮起來、整排貼上，並把原版窗簾的選項改成遮布的說法
+-- 右鍵選單：遮起來、整排貼上、窺視，並把原版窗簾的選項改成遮布的說法
 require "ISUI/ISWorldObjectContextMenu"
 require "ISUI/ISInventoryPaneContextMenu"
 require "TimedActions/ISMinidoracatCoverAnyAction"
+require "MinidoracatCoverAny/Peek"
 
 local M = MinidoracatCoverAny
 local RED = "<RGB:1,0,0> "
@@ -15,21 +16,26 @@ local function nameOf(mat)
     return name
 end
 
--- 照原版 onAddSheet 的走法；不清掉已經排著的動作，才能連著貼好幾片
-local function walkAndCover(chr, o, mat)
-    local sq = o:getAddSheetSquare(chr)
-    if sq and sq:isFree(false) then
-        local walk = ISWalkToTimedAction:new(chr, sq)
-        if instanceof(o, "IsoDoor") then walk:setOnComplete(ISWorldObjectContextMenu.restoreDoor, chr, o, o:IsOpen()) end
-        ISTimedActionQueue.add(walk)
-    elseif not luautils.walkAdjWindowOrDoor(chr, o:getSquare(), o, true) then
-        return
-    end
-    ISTimedActionQueue.add(ISMinidoracatCoverAnyAction:new(chr, o, mat, o:isNorth()))
+-- 照原版 onAddSheet 的走法，走到 sq；那格被佔住就走到旁邊。不清掉已經排著的動作，才能連著貼好幾片
+local function walkTo(chr, o, sq)
+    if not sq or not sq:isFree(false) then return luautils.walkAdjWindowOrDoor(chr, o:getSquare(), o, true) end
+    local walk = ISWalkToTimedAction:new(chr, sq)
+    if instanceof(o, "IsoDoor") then walk:setOnComplete(ISWorldObjectContextMenu.restoreDoor, chr, o, o:IsOpen()) end
+    ISTimedActionQueue.add(walk)
+    return true
 end
 
 local function onCover(chr, pieces, mat)
-    for _, o in ipairs(pieces) do walkAndCover(chr, o, mat) end
+    for _, o in ipairs(pieces) do
+        if walkTo(chr, o, o:getAddSheetSquare(chr)) then ISTimedActionQueue.add(ISMinidoracatCoverAnyAction:new(chr, o, mat, o:isNorth())) end
+    end
+end
+
+local function onPeek(chr, o)
+    if not M.coverOf(o) then return end -- 站起來的時候被人撕掉了
+    local sq
+    if instanceof(o, "IsoDoor") then sq = o:getSheetSquare() else sq = o:getSquare() end
+    if walkTo(chr, o, sq) then ISTimedActionQueue.add(ISMinidoracatCoverAnyPeekAction:new(chr, o)) end
 end
 
 local function getBack(mat, n)
@@ -101,6 +107,11 @@ local function rename(menu)
         local d = option.onSelect == menu.onGetUpAndThen and (instanceof(o, "IsoCurtain") or instanceof(o, "IsoDoor")) and M.coverOf(o)
         if d and fn == ISWorldObjectContextMenu.onOpenCloseCurtain then
             option.name = getText(o:isCurtainOpen() and "ContextMenu_MinidoracatCoverAny_Unfold" or "ContextMenu_MinidoracatCoverAny_Fold")
+            if not o:isCurtainOpen() and M.canPeek(o) then
+                local peek = menu:insertOptionAfter(option.name, getText("ContextMenu_MinidoracatCoverAny_Peek"), menu, menu.onGetUpAndThen, onPeek, getSpecificPlayer(menu.player), o)
+                peek.toolTip = ISWorldObjectContextMenu.addToolTip()
+                peek.toolTip.description = getText("Tooltip_MinidoracatCoverAny_Peek")
+            end
             changed = true
         elseif d and fn == ISWorldObjectContextMenu.onRemoveCurtain then
             option.name = getText("ContextMenu_MinidoracatCoverAny_Remove", nameOf(d.m))

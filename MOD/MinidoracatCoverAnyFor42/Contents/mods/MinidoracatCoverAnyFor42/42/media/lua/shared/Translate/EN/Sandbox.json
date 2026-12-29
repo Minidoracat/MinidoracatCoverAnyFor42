@@ -9,5 +9,7 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "Time multiplier",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "Multiplies how long it takes to put up or take down a cover.",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Newspaper needs glass",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "When enabled, newspaper only sticks to unbroken glass and falls off when the glass breaks. When disabled, it can also cover empty window frames, broken windows and barred doors."
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "When enabled, newspaper only sticks to unbroken glass and falls off when the glass breaks. When disabled, it can also cover empty window frames, broken windows and barred doors.",
+    "Sandbox_MinidoracatCoverAny_AllowPeek": "Allow peeking",
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "When enabled, covered doors and windows get a \"Peek Outside\" option: you can see out without zombies spotting you. When disabled, you have to lift the cover to look out, and zombies can see you too."
 }

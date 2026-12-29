@@ -1,0 +1,183 @@
+-- 窺視：看得到外面，外面的殭屍不會因此發現你。
+-- 引擎用同一份視線算「你看不看得到那一格」和「那一格的殭屍看不看得到你」，沒有單向的布。所以布只在自己的遊戲裡打開
+-- （伺服器和別人那邊一直蓋著），每次玩家更新時，輪到殭屍看人之前先讓「只能從這個洞看到你」的殭屍不理人，看完馬上還原。
+-- 順序（IsoPlayer.java:2070-2079、2286）：OnPlayerUpdate → 殭屍看人 → 動作的 update → 送殭屍封包 → OnTick
+require "TimedActions/ISBaseTimedAction"
+require "MinidoracatCoverAny/Core"
+
+local M = MinidoracatCoverAny
+local TAIL = 500 -- 毫秒：布蓋回去之後，引擎還有 70～290 毫秒當作看得到
+local FRAME = 50 -- 毫秒：遊戲卡住時（例如存檔）引擎也沒有重算，所以 TAIL 每次更新最多扣這麼多
+local NEAR = 2 -- 格：離洞口這麼近的殭屍照樣可能發現你
+local RADIUS = 25 -- 格：打開之前，記下多遠以內本來就看得到的地方
+local SLACK = 0.25 -- 格：引擎一格一格算視線，穿過牆的位置會偏到洞外一點
+
+local peek = nil -- 正在窺視的動作；布蓋回去之後還留著 TAIL 毫秒
+local hidden = {} -- 這次更新裡動過手腳、還沒還原的殭屍或格子
+
+ISMinidoracatCoverAnyPeekAction = ISBaseTimedAction:derive("ISMinidoracatCoverAnyPeekAction")
+local Action = ISMinidoracatCoverAnyPeekAction
+
+-- 只改自己這個遊戲裡的布，不送封包（多人也一樣）
+local function show(cover, open)
+    if instanceof(cover, "IsoDoor") then cover:setCurtainOpen(open) else cover:syncIsoObject(true, open and 1 or 0, nil) end
+end
+
+local function key(sq) return (sq:getX() * 100000 + sq:getY()) * 100 + sq:getZ() + 32 end -- 地下室的樓層是負的
+
+-- 現在就看得到的格子
+local function seen(p)
+    local cell, n, out = getCell(), p:getPlayerNum(), {}
+    local px, py, pz = math.floor(p:getX()), math.floor(p:getY()), math.floor(p:getZ())
+    for z = pz - 1, pz + 1 do
+        for x = px - RADIUS, px + RADIUS do
+            for y = py - RADIUS, py + RADIUS do
+                local sq = cell:getGridSquare(x, y, z)
+                if sq and sq:isCouldSee(n) then out[key(sq)] = true end
+            end
+        end
+    end
+    return out
+end
+
+-- 離洞那面牆多遠（牆的兩邊正負相反）、沿著牆離洞的邊緣多遠（洞是 0 到 1）
+local function fromHole(x, y)
+    x, y = x - peek.hole.x, y - peek.hole.y
+    if peek.hole.north then return y, x end
+    return x, y
+end
+
+-- 站在那一格的殭屍，是不是只能從這個洞看到人
+local function onlyHere(p, sq)
+    if peek.known[key(sq)] then return false end
+    local mine, from = fromHole(p:getX(), p:getY())
+    local other, to = fromHole(sq:getX() + 0.5, sq:getY() + 0.5)
+    if mine * other >= 0 then return false end
+    local at = from + (to - from) * mine / (mine - other)
+    return at >= -SLACK and at <= 1 + SLACK
+end
+
+-- 要不要讓這隻不理人。正在翻窗的，引擎連牠的頭在哪一格也看（IsoZombie.java:5656-5684）
+local function fooled(p, zombie, sq)
+    local n, head = p:getPlayerNum(), zombie:getHeadSquare(p)
+    local body, face = sq:isCouldSee(n), head ~= nil and head:isCouldSee(n)
+    if not body and not face or body and not onlyHere(p, sq) or face and not onlyHere(p, head) then return false end
+    local off, along = fromHole(zombie:getX(), zombie:getY())
+    return off * off + (along - 0.5) * (along - 0.5) > NEAR * NEAR
+end
+
+local function hunting(sq)
+    local list = sq:getMovingObjects()
+    for i = 0, list:size() - 1 do
+        if instanceof(list:get(i), "IsoZombie") and list:get(i):getTarget() ~= nil then return true end
+    end
+    return false
+end
+
+local function hide(p)
+    if not peek or p ~= peek.character then return end
+    if peek.closing then
+        local now = getTimestampMs()
+        peek.tail = peek.tail - math.min(now - peek.closing, FRAME)
+        peek.closing = now
+        if peek.tail <= 0 then
+            peek = nil
+            return
+        end
+    end
+    local list = getCell():getZombieList()
+    for i = 0, list:size() - 1 do
+        local zombie = list:get(i)
+        local sq = zombie:getCurrentSquare()
+        if sq and zombie:getTarget() == nil and not zombie:isUseless() and fooled(p, zombie, sq) then
+            if not peek.closing then
+                zombie:setUseless(true)
+                hidden[#hidden + 1] = zombie
+            elseif not sq:getProperties():has(IsoFlagType.smoke) and not hunting(sq) then
+                -- 動作已經結束，沒有人在送封包之前還原：useless 會跟著封包送出去，改標那一格有煙，煙不會送。
+                -- 煙會讓那一格正在追人的也放棄，有那種就不標
+                sq:getProperties():set(IsoFlagType.smoke)
+                hidden[#hidden + 1] = sq
+            end
+        end
+    end
+end
+
+local function restore()
+    for i = #hidden, 1, -1 do
+        local o = hidden[i]
+        if instanceof(o, "IsoZombie") then o:setUseless(false) else o:getProperties():unset(IsoFlagType.smoke) end
+        hidden[i] = nil
+    end
+end
+
+-- 還是同一片布
+function Action:there()
+    local d = M.alive(self.cover) and M.coverOf(self.cover)
+    return d and d.t == self.t
+end
+
+-- 開始之後不再取消：取消會連後面排的動作一起清掉。不能繼續時由 update 收尾
+function Action:isValid()
+    return self:isStarted() or self:there() and not self.cover:isCurtainOpen() and M.canPeek(self.cover)
+end
+
+function Action:waitToStart()
+    self.character:faceThisObjectAlt(self.cover)
+    return self.character:shouldBeTurning()
+end
+
+function Action:start()
+    local _, sq = M.openingOf(self.cover)
+    self.hole = { x = sq:getX(), y = sq:getY(), north = self.cover:isNorth() }
+    self.known = seen(self.character)
+    self.closing = nil
+    peek = self
+    show(self.cover, true)
+    self:setOverrideHandModels(nil, nil)
+    self:setActionAnim("MinidoracatCoverAny_Peek")
+end
+
+-- 把布蓋回去。多人時途中可能有人動過同一片布，我們這邊看不出來：請伺服器把真正的狀態再送一次
+function Action:close()
+    if self.closing then return end
+    self.closing, self.tail = getTimestampMs(), TAIL
+    if not self:there() then return end
+    show(self.cover, false)
+    if isClient() then
+        local sq = self.cover:getSquare()
+        sendClientCommand(self.character, M.KEY, "peeked", { x = sq:getX(), y = sq:getY(), z = sq:getZ(), index = self.cover:getObjectIndex() })
+    end
+end
+
+function Action:update()
+    restore()
+    if self.closing or self.character:isPlayerMoving() or self.character:isAiming() or #ISTimedActionQueue.getTimedActionQueue(self.character).queue > 1
+        or not self:there() or not self.cover:isCurtainOpen() or not M.canPeek(self.cover) then
+        self:close()
+        self:forceComplete()
+    end
+end
+
+-- 被打、揮武器、按互動鍵開窗：引擎當下就把動作清掉
+function Action:stop()
+    restore()
+    self:close()
+    self.character:setTimedActionToRetrigger(nil) -- 原版開完窗會把被打斷的動作接回來，窺視不用
+    ISBaseTimedAction.stop(self)
+end
+
+function Action:new(character, cover)
+    local o = ISBaseTimedAction.new(self, character)
+    o.cover = cover
+    o.t = M.coverOf(cover).t
+    o.maxTime = -1 -- 不會自己結束
+    o.useProgressBar = false
+    o.stopOnWalk, o.stopOnRun, o.stopOnAim = false, false, false -- 引擎會連後面排的動作一起清掉，改由 update 看
+    return o
+end
+
+Events.OnPlayerUpdate.Add(hide)
+Events.OnTick.Add(restore)
+-- 存檔時布要是蓋著的。這個事件在存地圖之前（GameWindow.java:1033）
+Events.OnSave.Add(function() if peek then peek:close() end end)

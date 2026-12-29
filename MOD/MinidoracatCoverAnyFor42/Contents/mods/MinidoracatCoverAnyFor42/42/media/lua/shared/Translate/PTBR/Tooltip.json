@@ -3,5 +3,6 @@
     "Tooltip_MinidoracatCoverAny_ShutFirst": "Feche a porta primeiro.",
     "Tooltip_MinidoracatCoverAny_Back": "Ao remover, você recupera: %1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "O jornal não pode ser reutilizado depois de removido.",
-    "Tooltip_MinidoracatCoverAny_Tape": "Fita adesiva"
+    "Tooltip_MinidoracatCoverAny_Tape": "Fita adesiva",
+    "Tooltip_MinidoracatCoverAny_Peek": "Você vê o lado de fora sem que os zumbis de lá descubram você. <LINE> Mover-se, mirar ou fazer outra coisa fecha a cobertura. <LINE> Zumbis a até 2 quadrados da abertura ainda podem notar você, e continuam ouvindo você."
 }

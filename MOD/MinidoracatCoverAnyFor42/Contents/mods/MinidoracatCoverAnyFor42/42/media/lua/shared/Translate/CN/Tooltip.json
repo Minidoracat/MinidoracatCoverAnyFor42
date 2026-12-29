@@ -3,5 +3,6 @@
     "Tooltip_MinidoracatCoverAny_ShutFirst": "先把门关上。",
     "Tooltip_MinidoracatCoverAny_Back": "撕下来会拿回：%1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "报纸撕下来就不能再用了。",
-    "Tooltip_MinidoracatCoverAny_Tape": "胶带"
+    "Tooltip_MinidoracatCoverAny_Tape": "胶带",
+    "Tooltip_MinidoracatCoverAny_Peek": "看得到外面，外面的僵尸不会因此发现你。 <LINE> 走动、瞄准或做别的事就会盖回去。 <LINE> 离开口 2 格内的僵尸还是可能发现你，声音也照样会引来它们。"
 }

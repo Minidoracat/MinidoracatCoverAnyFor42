@@ -9,5 +9,7 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "時間倍率",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "貼上和撕下要花的時間乘上這個倍率。",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "報紙要貼在玻璃上",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "開啟時，報紙只能貼在沒破的玻璃上，玻璃破了就會掉。\n關閉時，空窗框、破掉的窗和鐵柵門也能貼報紙。"
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "開啟時，報紙只能貼在沒破的玻璃上，玻璃破了就會掉。\n關閉時，空窗框、破掉的窗和鐵柵門也能貼報紙。",
+    "Sandbox_MinidoracatCoverAny_AllowPeek": "允許窺視",
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "開啟時，遮起來的門窗多一個「窺視」選項：看得到外面，殭屍不會因此發現你。\n關閉時，要看外面只能掀開一角，殭屍也看得到你。"
 }

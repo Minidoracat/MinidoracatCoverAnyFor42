@@ -9,5 +9,7 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "시간 배율",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "붙이고 떼는 데 걸리는 시간에 곱하는 값입니다.",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "신문은 유리에만",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "켜면 신문은 깨지지 않은 유리에만 붙고, 유리가 깨지면 떨어집니다. 끄면 빈 창틀, 깨진 창문, 쇠창살 문에도 붙일 수 있습니다."
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "켜면 신문은 깨지지 않은 유리에만 붙고, 유리가 깨지면 떨어집니다. 끄면 빈 창틀, 깨진 창문, 쇠창살 문에도 붙일 수 있습니다.",
+    "Sandbox_MinidoracatCoverAny_AllowPeek": "엿보기 허용",
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "켜면 가린 문과 창문에 '밖을 엿보기'가 생겨 좀비에게 들키지 않고 밖을 볼 수 있습니다. 끄면 밖을 보려면 가림막을 들춰야 하고, 좀비도 나를 볼 수 있습니다."
 }

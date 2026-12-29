@@ -1,4 +1,4 @@
--- 誰說了算的那一端（單機、伺服器）：貼上、撕下、打壞退料、沒了支撐就掉
+-- 誰說了算的那一端（單機、伺服器）：貼上、撕下、打壞退料、沒了支撐就掉、窺視完重送布的狀態
 if isClient() then return end -- 多人客戶端也會載入 media/lua/server
 require "MinidoracatCoverAny/Core"
 require "TimedActions/ISAddSheetAction"
@@ -252,6 +252,18 @@ local function inspect()
         end
     end
 end
+
+-- 窺視 ----------------------------------------------------------------------------------------------
+-- 窺視時布只在那個人自己的遊戲裡打開（client 的 Peek.lua），結束時他那邊一律蓋回去。途中有人真的把它掀開的話他看不出來，
+-- 所以結束時問一次：真的掀開著就把狀態再送一遍。這裡不改布
+Events.OnClientCommand.Add(function(module, command, _, args)
+    if module ~= M.KEY or command ~= "peeked" then return end
+    local sq = getCell():getGridSquare(args.x, args.y, args.z)
+    local list = sq and sq:getObjects()
+    local o = list and args.index >= 0 and args.index < list:size() and list:get(args.index) or nil
+    if not M.coverOf(o) or not o:isCurtainOpen() then return end
+    if instanceof(o, "IsoDoor") then o:transmitSetCurtainOpen(true) else o:syncIsoObject(false, 1, nil) end
+end)
 
 Events.OnTick.Add(inspect)
 Events.OnTick.Add(dropFallen)

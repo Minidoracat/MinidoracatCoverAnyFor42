@@ -9,5 +9,7 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "Множитель времени",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "Умножает время, за которое вы закрываете проём или снимаете покрытие.",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Газете нужно стекло",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Если включено, газета держится только на целом стекле и падает, когда стекло разбивается. Если выключено, её можно повесить и на пустую оконную раму, разбитое окно или решётчатую дверь."
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Если включено, газета держится только на целом стекле и падает, когда стекло разбивается. Если выключено, её можно повесить и на пустую оконную раму, разбитое окно или решётчатую дверь.",
+    "Sandbox_MinidoracatCoverAny_AllowPeek": "Разрешить подглядывание",
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Если включено, у закрытых дверей и окон есть пункт «Выглянуть украдкой»: вы видите, что снаружи, а зомби вас не замечают. Если выключено, чтобы посмотреть наружу, нужно приподнять покрытие, и зомби тоже вас видят."
 }

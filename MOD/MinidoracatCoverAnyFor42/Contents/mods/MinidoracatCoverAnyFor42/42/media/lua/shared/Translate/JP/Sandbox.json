@@ -9,5 +9,7 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "時間の倍率",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "貼る時間とはがす時間に掛ける倍率です。",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "新聞紙にはガラスが必要",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "有効にすると、新聞紙は割れていないガラスにだけ貼れ、ガラスが割れるとはがれ落ちます。\n無効にすると、ガラスのない窓枠、割れた窓、鉄格子のドアにも貼れます。"
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "有効にすると、新聞紙は割れていないガラスにだけ貼れ、ガラスが割れるとはがれ落ちます。\n無効にすると、ガラスのない窓枠、割れた窓、鉄格子のドアにも貼れます。",
+    "Sandbox_MinidoracatCoverAny_AllowPeek": "のぞき見を許可",
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "有効にすると、目隠しをしたドアや窓に「外をのぞく」が加わり、ゾンビに見つからずに外を見られます。\n無効にすると、外を見るには目隠しをめくるしかなく、ゾンビからも見えます。"
 }

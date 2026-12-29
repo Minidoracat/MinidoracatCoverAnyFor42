@@ -10,6 +10,7 @@
 - OnObjectAboutToBeRemoved 裡不能拿掉那個物件，也不該動同一格
 - 燒掉：門窗與窗簾先被拿掉，整格燒完才標焦黑；車庫門每一片的格子都會被燒一次；地圖上的空窗框留著，玩家蓋的整個換成焦牆、不發事件
 - Java 例外不會中斷 Lua：記一筆錯誤、回 nil（fault）。每個情境最後都要求沒有錯誤
+- 窺視時每次玩家更新的順序（W.step）：OnPlayerUpdate → 殭屍看人 → 動作的 update → 送殭屍封包 → OnTick
 
 限制：這是標準 Lua，不是 Kahlua；長相、光線、封包先後要實機（.claude/skills/coverany-e2e/）。
 ]]
@@ -55,12 +56,16 @@ local function world(mode, sandbox, firstPerson)
     getItemName = function(t) return "name:" .. t end
     Translator = { getMoveableDisplayName = function(n) return "moveable:" .. n end }
     ZombRandFloat = function(a) return a end
-    SandboxVars = { MinidoracatCoverAny = { SmallCost = 1, LargeCost = 2, TapeUses = 1, TimeMultiplier = 1, NewspaperNeedsGlass = true } }
+    SandboxVars = { MinidoracatCoverAny = { SmallCost = 1, LargeCost = 2, TapeUses = 1, TimeMultiplier = 1, NewspaperNeedsGlass = true, AllowPeek = true } }
     for k, v in pairs(sandbox or {}) do SandboxVars.MinidoracatCoverAny[k] = v end
     ItemTag = { TAPE = "Tape", GARBAGE_BAG = "GarbageBag" }
-    IsoFlagType = { burntOut = "burntOut" }
+    IsoFlagType = { burntOut = "burntOut", smoke = "smoke" }
     local clock = 0
     getTimestampMs = function() if not W.sameMs then clock = clock + 1 end return clock end
+    function W.wait(ms) clock = clock + ms end
+    getNumActivePlayers = function() return W.players or 1 end
+    sendClientCommand = function(_, module, command, args) W.commands = W.commands or {}; table.insert(W.commands, { module, command, args }) end
+    W.zombies = {}
     Metabolics = {}
     invalidateLighting = function() sent("lighting") end
 
@@ -185,7 +190,7 @@ local function world(mode, sandbox, firstPerson)
         squares[k] = squares[k] or Square.make({ x = x, y = y, z = z, objs = {}, specials = {}, items = {} })
         return squares[k]
     end
-    getCell = function() return { getGridSquare = function(_, x, y, z) return squareAt(x, y, z) end } end
+    getCell = function() return { getGridSquare = function(_, x, y, z) return squareAt(x, y, z) end, getZombieList = function() return jlist(W.zombies) end } end
     local function touching(sq) if removing == sq then fault("動到正在移除物件的那一格") end end
     function Square:getX() return self.x end
     function Square:getY() return self.y end
@@ -196,6 +201,15 @@ local function world(mode, sandbox, firstPerson)
     function Square:getWorldObjects() return jlist(self.items) end
     function Square:isFree() return not self.full end
     function Square:has(flag) return flag == "burntOut" and self.burnt == true end
+    function Square:getProperties()
+        return { has = function(_, k) return self[k] == true end, set = function(_, k) self[k] = true end, unset = function(_, k) self[k] = nil end }
+    end
+    function Square:isCouldSee() return W.sees ~= nil and W.sees(self) end
+    function Square:getMovingObjects()
+        local out = {}
+        for _, z in ipairs(W.zombies) do if z.sq == self then out[#out + 1] = z end end
+        return jlist(out)
+    end
     function Square:RecalcProperties() sent("recalc") end
     function Square:AddSpecialObject(o, at)
         table.insert(self.objs, at >= 0 and at + 1 or #self.objs + 1, o)
@@ -257,7 +271,10 @@ local function world(mode, sandbox, firstPerson)
     function Curtain:IsOpen() return self.open end
     function Curtain:isCurtainOpen() return self.open end
     function Curtain:ToggleDoorSilent() self:put(not self.open) end
-    function Curtain:syncIsoObject(remote, v) assert(remote); if self:getObjectIndex() < 0 then fault("sync: not in the world") end self:put(v == 1) end
+    function Curtain:syncIsoObject(remote, v)
+        if self:getObjectIndex() < 0 then fault("sync: not in the world") end
+        if remote then self:put(v == 1) else assert(mode == "server"); sent("curtainState") end -- 不是 remote：照自己現在的狀態送（IsoCurtain.java:366-399）
+    end
     function Curtain:transmitCompleteItemToClients() assert(mode == "server"); if self.open then fault("送出去時還開著") end sent("curtain") end
     function Curtain:removeSheet(chr) chr:getInventory():AddItem("Base.Sheet"); self.sq:transmitRemoveItemFromSquare(self) end
 
@@ -303,6 +320,9 @@ local function world(mode, sandbox, firstPerson)
     function Door:HasCurtains() return self.sheet and self or nil end
     function Door:isCurtainOpen() return self.sheet == true and self.up == true end
     function Door:toggleCurtain() self.up = not self.up end
+    function Door:setCurtainOpen(open) if self.sheet then self.up = open end end
+    function Door:transmitSetCurtainOpen(open) assert(mode == "server" and open == self.up); sent("curtainState") end
+    function Door:getSheetSquare() return self.sq end
     function Door:getCurtainSprite()
         if not self.sheet then return nil end
         if not self.lock then
@@ -380,6 +400,10 @@ local function world(mode, sandbox, firstPerson)
     function Player:getVehicle() return self.car end
     function Player:getCurrentSquare() return squareAt(math.floor(self.x), math.floor(self.y), self.z) end
     function Player:isTimedActionInstant() return self.instant == true end
+    function Player:getPlayerNum() return 0 end
+    function Player:isPlayerMoving() return self.moving == true end
+    function Player:isAiming() return self.aiming == true end
+    function Player:setTimedActionToRetrigger(a) self.retrigger = a end
     function W.player(x, y, items)
         local p = Player.make({ x = x + 0.5, y = y + 0.5, z = 0, inv = Inv.make({ list = {} }) })
         for t, n in pairs(items or {}) do for _ = 1, n do p.inv:AddItem(t) end end
@@ -387,6 +411,37 @@ local function world(mode, sandbox, firstPerson)
         return p
     end
     getSpecificPlayer = function() return W.chr end
+    local Zombie = class("IsoZombie")
+    function Zombie:getX() return self.x end
+    function Zombie:getY() return self.y end
+    function Zombie:getCurrentSquare() return self.sq end
+    function Zombie:getHeadSquare() return self.head end
+    function Zombie:getTarget() return self.target end
+    function Zombie:isUseless() return self.useless == true end
+    function Zombie:setUseless(v) self.useless = v end
+    function W.zombie(x, y, f)
+        f = f or {}
+        f.x, f.y, f.sq = x + 0.5, y + 0.5, squareAt(x, y, 0)
+        W.zombies[#W.zombies + 1] = Zombie.make(f)
+        return f
+    end
+    -- 一次玩家更新：W.sees 說的那些格子看得到人。sent＝封包裡「不理人」的有幾隻
+    function W.step(p)
+        W.fire("OnPlayerUpdate", p)
+        for _, z in ipairs(W.zombies) do
+            if z.useless or z.sq.smoke then z.target = nil -- IsoZombie.java:2061-2067
+            elseif z.sq:isCouldSee() or z.head and z.head:isCouldSee() then z.target = p end
+        end
+        local queue = ISTimedActionQueue.getTimedActionQueue(p).queue
+        local a = queue[1]
+        if a and a.started then
+            a:update()
+            if a.finished then table.remove(queue, 1) end
+        end
+        W.leaked = 0
+        for _, z in ipairs(W.zombies) do if z.useless then W.leaked = W.leaked + 1 end end
+        W.tick()
+    end
     SafeHouse = { isSafehouseAllowInteract = function(sq, _) return not sq.private end }
     buildUtil = { setHaveConstruction = function() W.construction = true end }
 
@@ -395,6 +450,10 @@ local function world(mode, sandbox, firstPerson)
     function Base:derive() local c = setmetatable({}, self); self.__index = self; return c end
     function Base.new(cls, chr) cls.__index = cls; return setmetatable({ character = chr }, cls) end
     function Base:isStarted() return self.started end
+    function Base:forceComplete() self.finished = true end
+    function Base:setActionAnim(name) self.anim = name end
+    function Base:setOverrideHandModels() end
+    function Base:stop() ISTimedActionQueue.getTimedActionQueue(self.character).queue = {} end
     ISBaseTimedAction = Base
     ISRemoveSheetAction = Base:derive()
     function ISRemoveSheetAction:new(chr, item) local o = Base.new(self, chr); o.item = item; o.maxTime = o:getDuration(); return o end
@@ -449,13 +508,27 @@ local function world(mode, sandbox, firstPerson)
         return o
     end
     function ISContextMenu:addGetUpOption(name, target, fn, p2, p3) return self:addOption(name, self, self.onGetUpAndThen, fn, target, p2, p3) end
+    function ISContextMenu:insertOptionAfter(prev, ...)
+        local o = self:addOption(...)
+        table.remove(self.options)
+        for i, v in ipairs(self.options) do if v.name == prev then table.insert(self.options, i + 1, o) return o end end
+        error("沒有這個選項：" .. prev)
+    end
     ISInventoryPaneContextMenu = { ghs = "<GHC>", bhs = "<BHC>" }
     ISWorldObjectContextMenu = {
         addToolTip = function() return {} end, setTest = function() W.test = true; return true end, restoreDoor = function() end,
         onOpenCloseCurtain = function() end, onRemoveCurtain = function() end,
     }
     ISWalkToTimedAction = { new = function() return { setOnComplete = function() end, walk = true } end }
-    ISTimedActionQueue = { add = function(a) W.queue = W.queue or {}; W.queue[#W.queue + 1] = a end }
+    local queue = { queue = {} }
+    ISTimedActionQueue = { add = function(a) W.queue = W.queue or {}; W.queue[#W.queue + 1] = a end, getTimedActionQueue = function() return queue end }
+    function W.begin(action) -- 引擎真的開始做這個動作
+        queue.queue = { action }
+        if not action:isValid() then return false end
+        action.started = true
+        action:start()
+        return true
+    end
     function W.menu(objects, test) -- fetchVars：原版把點到的那一格上的東西各記一個（ISWorldObjectContextMenuLogic.java:117-355）
         local top, seen = ISContextMenu:getNew(), {}
         for _, picked in ipairs(objects) do
@@ -499,7 +572,7 @@ local function world(mode, sandbox, firstPerson)
     require("TimedActions/ISMinidoracatCoverAnyAction")
     require("TimedActions/ISMinidoracatCoverAnyTearAction")
     if mode ~= "server" then
-        load("client/MinidoracatCoverAny/Look"); load("client/MinidoracatCoverAny/Menu")
+        load("client/MinidoracatCoverAny/Look"); load("client/MinidoracatCoverAny/Peek"); load("client/MinidoracatCoverAny/Menu")
         W.fire("OnGameBoot") -- 在主選單，還沒有世界（core/Core.java:3575-3588）
     end
     W.entered = true
@@ -1750,10 +1823,31 @@ scenario("選單", function()
     ctx:addGetUpOption("Other", {}, function() end, 5, 0)
     W.fire("OnFillWorldObjectContextMenu", 0, ctx, { w }, false)
     check(ctx.options[1].name:find("_Fold", 1, true), "蓋著：掀開一角")
-    check(ctx.options[2].name:find("_Remove|name:Base.Newspaper", 1, true), "移除窗簾改成撕下報紙")
-    same(ctx.options[3].name, "Other", "別的選項不動")
-    same(#ctx.options, 3, "已經遮了就沒有「遮起來」")
+    check(ctx.options[2].name:find("_Peek", 1, true) and ctx.options[2].toolTip.description:find("_Peek", 1, true), "下面多一個窺視")
+    check(ctx.options[3].name:find("_Remove|name:Base.Newspaper", 1, true), "移除窗簾改成撕下報紙")
+    same(ctx.options[4].name, "Other", "別的選項不動")
+    same(#ctx.options, 4, "已經遮了就沒有「遮起來」")
     check(ctx.fitted, "選單寬度重算")
+    W.queue = {}
+    W.click(ctx.options[2])
+    check(#W.queue == 2 and W.queue[1].walk and W.queue[2].cover == w:HasCurtains(), "點窺視：走過去再開始")
+    -- 什麼時候不給窺視
+    local function peeks(o)
+        local menu = ISContextMenu:getNew()
+        menu:addGetUpOption("Close Curtains", {}, ISWorldObjectContextMenu.onOpenCloseCurtain, o, 0)
+        W.fire("OnFillWorldObjectContextMenu", 0, menu, { w }, false)
+        return menu.options[2] ~= nil and menu.options[2].name:find("_Peek", 1, true) ~= nil
+    end
+    check(peeks(w:HasCurtains()), "蓋著：可以窺視")
+    w:HasCurtains():put(true)
+    check(not peeks(w:HasCurtains()), "已經掀開：沒有窺視")
+    w:HasCurtains():put(false)
+    W.players = 2
+    check(not peeks(w:HasCurtains()), "分割畫面兩個人：沒有窺視")
+    W.players = nil
+    SandboxVars.MinidoracatCoverAny.AllowPeek = false
+    check(not peeks(w:HasCurtains()), "沙盒關掉：沒有窺視")
+    SandboxVars.MinidoracatCoverAny.AllowPeek = true
     local box = W.window(12, 10, "N")
     M.hang(W.player(12, 10, FULL), box, "card")
     W.tick()
@@ -1789,6 +1883,152 @@ scenario("選單", function()
     slide.open = true
     same(#W.menu({ slide }).options, 0, "遮好再打開：沒有「遮起來」")
     same(#W.menu({ W.door(22, 10, "N", "fixtures_doors_01_4", { glass = false, open = true }) }).options, 0, "不透明的門開著：沒有選項")
+    return W
+end)
+
+-- 窺視：窗在 (10,10) 北牆，人在 (10,10)。洞外正對面的殭屍在 y=5。W.sees 照布開沒開回答
+local function peeking(mode)
+    local W = world(mode)
+    local w, chr = W.window(10, 10, "N"), W.player(10, 10, FULL)
+    local c
+    if mode == "client" then
+        c = IsoCurtain.new(nil, w.sq, CURTAIN .. "46", true)
+        c.md = { MinidoracatCoverAny = { m = "card", n = 1, s = "small", t = 5 } }
+        c:put(false)
+        w.sq:AddSpecialObject(c, -1)
+        W.fire("OnObjectAdded", c)
+    else
+        W.M.hang(chr, w, "card")
+    end
+    W.tick(3)
+    W.other = {} -- 不靠這個洞也看得到的格子
+    W.sees = function(sq) return W.other[sq] == true or w:HasCurtains() ~= nil and w:HasCurtains().open and sq.y < 10 end
+    W.w = w
+    local action = ISMinidoracatCoverAnyPeekAction:new(chr, w:HasCurtains())
+    return W, chr, w:HasCurtains(), action
+end
+
+scenario("窺視：正對面的殭屍不會發現，貼近的、從別處看得到的照樣會", function()
+    local W, chr, c, action = peeking("sp")
+    local far, near, side, slant = W.zombie(10, 5), W.zombie(10, 8), W.zombie(12, 5), W.zombie(30, 5)
+    W.other[side.sq] = true -- 從隔壁的窗看得到
+    local climbing = W.zombie(10, 6, { head = W.square(14, 9) }) -- 頭在別處露出來
+    W.other[climbing.head] = true
+    check(W.begin(action), "開始")
+    same(action.anim, "MinidoracatCoverAny_Peek", "做窺視的姿勢")
+    check(c.open, "自己這邊的布打開")
+    W.step(chr)
+    check(far.target == nil and W.leaked == 0, "正對面的：沒發現，封包裡沒有不理人")
+    check(near.target == chr, "離洞口 1.5 格：會發現")
+    check(side.target == chr, "從隔壁的窗看得到的：會發現")
+    check(slant.target == chr, "連線沒穿過這個洞：不歸窺視管")
+    check(climbing.target == chr, "翻窗的頭從別處露出來：會發現")
+    check(not far.useless and not far.sq.smoke, "每次都還原")
+    local chasing = W.zombie(10, 4, { target = chr })
+    W.step(chr)
+    check(chasing.target == chr, "已經在追的：不會被洗掉")
+    for _ = 1, 5 do W.step(chr) end
+    check(not action.finished, "沒事就一直看下去")
+    return W
+end)
+
+scenario("窺視：走動、瞄準、排了別的事就蓋布結束，之後半秒還是不會被發現", function()
+    for _, case in ipairs({ "moving", "aiming", "queue", "folded", "gone", "second" }) do
+        local W, chr, c, action = peeking("sp")
+        local far = W.zombie(10, 5)
+        W.begin(action)
+        W.step(chr)
+        if case == "queue" then table.insert(ISTimedActionQueue.getTimedActionQueue().queue, {})
+        elseif case == "folded" then c:put(false)
+        elseif case == "gone" then c.sq:transmitRemoveItemFromSquare(c)
+        elseif case == "second" then W.players = 2
+        else chr[case] = true end
+        W.step(chr)
+        if case ~= "gone" then check(not c.open, case .. "：布蓋回去") end
+        check(action.finished, case .. "：結束，後面的事馬上做")
+        W.sees = function(sq) return sq.y < 10 end -- 引擎還當作看得到
+        W.step(chr)
+        W.wait(2000) -- 遊戲卡住兩秒（存檔）：這段時間引擎也沒重算
+        W.step(chr)
+        for _ = 1, 8 do W.wait(50); W.step(chr) end
+        check(far.target == nil and W.leaked == 0 and not far.sq.smoke, case .. "：這段時間還是沒被發現，煙也收走")
+        for _ = 1, 2 do W.wait(50); W.step(chr) end
+        check(far.target == chr, case .. "：之後不再插手")
+        same(#W.faults, 0, case .. "：沒有引擎例外")
+    end
+    return world("sp")
+end)
+
+scenario("窺視：被打、開窗，動作當場被清掉", function()
+    local W, chr, c, action = peeking("client")
+    local far, chaser = W.zombie(10, 5), W.zombie(10, 3, { target = chr })
+    local mate = W.zombie(10, 3)
+    W.begin(action)
+    W.step(chr)
+    chr.retrigger = "peek"
+    W.fire("OnPlayerUpdate", chr) -- 標了之後、還原之前被清掉
+    check(far.useless, "這時殭屍還標著")
+    action:stop()
+    check(not far.useless and not c.open, "當下就還原、蓋布")
+    same(chr.retrigger, nil, "不讓原版接回來")
+    W.sees = function(sq) return sq.y < 10 end
+    W.step(chr)
+    check(far.target == nil and W.leaked == 0 and not far.sq.smoke, "收尾：沒被發現，封包乾淨，煙也收走")
+    check(chaser.target == chr and mate.target == chr, "那一格有正在追人的：不標，追的繼續追")
+    for _ = 1, 10 do W.wait(50); W.step(chr) end
+    check(far.target == chr, "半秒後不再插手")
+    same(#W.commands, 1, "多人：問伺服器一次")
+    local cmd = W.commands[1]
+    check(cmd[1] == "MinidoracatCoverAny" and cmd[2] == "peeked" and cmd[3].x == 10 and cmd[3].y == 10 and cmd[3].index == c:getObjectIndex(), "問的是這片布")
+    return W
+end)
+
+scenario("窺視：走到之前布被換掉或掀開就不做；存檔前先蓋回去；門也一樣", function()
+    local W, chr, c, action = peeking("sp")
+    c:put(true)
+    check(not action:isValid(), "已經被掀開：不做")
+    c:put(false)
+    c:getModData().MinidoracatCoverAny.t = 99
+    check(not action:isValid(), "換了一片：不做")
+    action = ISMinidoracatCoverAnyPeekAction:new(chr, c)
+    W.begin(action)
+    W.fire("OnSave")
+    check(not c.open, "存檔時布是蓋著的")
+    same(W.commands, nil, "單機不送指令")
+    local d = W.door(20, 10, "N", GLASS)
+    chr.x = 20.5
+    W.M.hang(chr, d, "tarp")
+    W.tick()
+    local peek = ISMinidoracatCoverAnyPeekAction:new(chr, d)
+    check(W.begin(peek) and d.up, "門：打開")
+    W.step(chr)
+    d.open = true
+    W.step(chr)
+    check(not d.up, "門被打開：蓋回去")
+    check(not ISMinidoracatCoverAnyPeekAction:new(chr, d):isValid(), "開著的門不能窺視")
+    return W
+end)
+
+scenario("窺視完問伺服器：真的掀開著才重送，亂給的不理", function()
+    local W = world("server")
+    local w, d, chr = W.window(10, 10, "N"), W.door(12, 10, "N", GLASS), W.player(10, 10, FULL)
+    W.M.hang(chr, w, "card")
+    chr.x = 12.5
+    W.M.hang(chr, d, "tarp")
+    local c = w:HasCurtains()
+    local function ask(x, index) W.fire("OnClientCommand", "MinidoracatCoverAny", "peeked", chr, { x = x, y = 10, z = 0, index = index }) end
+    ask(10, c:getObjectIndex()); ask(12, d:getObjectIndex())
+    same(W.sent.curtainState, nil, "蓋著：不用送")
+    c:put(true)
+    d.up = true
+    ask(10, c:getObjectIndex())
+    same(W.sent.curtainState, 1, "窗的布被人掀開了：重送")
+    ask(12, d:getObjectIndex())
+    same(W.sent.curtainState, 2, "門的布被人掀開了：重送")
+    check(c.open and d.up, "伺服器這邊不變")
+    ask(10, w:getObjectIndex()); ask(10, -1); ask(10, 99)
+    W.fire("OnClientCommand", "other", "peeked", chr, {})
+    same(W.sent.curtainState, 2, "不是遮布、編號不對、別的 MOD 的指令：不理")
     return W
 end)
 

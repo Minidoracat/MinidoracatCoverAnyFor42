@@ -9,5 +9,7 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "Zeitfaktor",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "Multipliziert, wie lange das Anbringen und Abnehmen dauert.",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Zeitung braucht Glas",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Wenn aktiviert, hält Zeitung nur auf unbeschädigtem Glas und fällt ab, wenn das Glas zerbricht. Wenn deaktiviert, lässt sie sich auch an leeren Fensterrahmen, zerbrochenen Fenstern und Gittertüren anbringen."
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Wenn aktiviert, hält Zeitung nur auf unbeschädigtem Glas und fällt ab, wenn das Glas zerbricht. Wenn deaktiviert, lässt sie sich auch an leeren Fensterrahmen, zerbrochenen Fenstern und Gittertüren anbringen.",
+    "Sandbox_MinidoracatCoverAny_AllowPeek": "Hinausspähen erlauben",
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Wenn aktiviert, haben abgedeckte Türen und Fenster die Option „Hinausspähen“: Du siehst nach draußen, ohne dass Zombies dich entdecken. Wenn deaktiviert, musst du zum Hinaussehen die Abdeckung anheben, und Zombies sehen dich auch."
 }

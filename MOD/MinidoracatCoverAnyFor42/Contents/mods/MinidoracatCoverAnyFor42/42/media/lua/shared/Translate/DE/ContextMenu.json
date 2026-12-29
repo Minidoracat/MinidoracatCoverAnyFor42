@@ -1,7 +1,8 @@
 {
     "ContextMenu_MinidoracatCoverAny_Cover": "Abdecken",
     "ContextMenu_MinidoracatCoverAny_Row": "Ganze Reihe abdecken (%1)",
-    "ContextMenu_MinidoracatCoverAny_Fold": "Guckloch öffnen",
-    "ContextMenu_MinidoracatCoverAny_Unfold": "Guckloch schließen",
+    "ContextMenu_MinidoracatCoverAny_Fold": "Abdeckung anheben",
+    "ContextMenu_MinidoracatCoverAny_Unfold": "Abdeckung schließen",
+    "ContextMenu_MinidoracatCoverAny_Peek": "Hinausspähen",
     "ContextMenu_MinidoracatCoverAny_Remove": "Abnehmen: %1"
 }

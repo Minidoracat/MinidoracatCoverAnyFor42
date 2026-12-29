@@ -3,5 +3,6 @@
     "Tooltip_MinidoracatCoverAny_ShutFirst": "Fermez d'abord la porte.",
     "Tooltip_MinidoracatCoverAny_Back": "En retirant, vous récupérez : %1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "Le journal n'est plus réutilisable une fois retiré.",
-    "Tooltip_MinidoracatCoverAny_Tape": "Ruban adhésif"
+    "Tooltip_MinidoracatCoverAny_Tape": "Ruban adhésif",
+    "Tooltip_MinidoracatCoverAny_Peek": "Vous voyez dehors sans que les zombies à l'extérieur vous repèrent. <LINE> Bouger, viser ou faire autre chose referme la protection. <LINE> Les zombies à 2 cases ou moins de l'ouverture peuvent quand même vous voir, et ils vous entendent toujours."
 }

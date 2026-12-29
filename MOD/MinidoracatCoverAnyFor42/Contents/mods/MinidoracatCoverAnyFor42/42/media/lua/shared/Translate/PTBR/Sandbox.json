@@ -9,5 +9,7 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "Multiplicador de tempo",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "Multiplica o tempo para colocar ou remover uma cobertura.",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Jornal precisa de vidro",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Quando ativado, o jornal só gruda em vidro inteiro e cai quando o vidro quebra. Quando desativado, também pode ser colocado em molduras de janela vazias, janelas quebradas e portas com grades."
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Quando ativado, o jornal só gruda em vidro inteiro e cai quando o vidro quebra. Quando desativado, também pode ser colocado em molduras de janela vazias, janelas quebradas e portas com grades.",
+    "Sandbox_MinidoracatCoverAny_AllowPeek": "Permitir espiar",
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Quando ativado, portas e janelas cobertas têm a opção \"Espiar Lá Fora\": você vê o lado de fora sem que os zumbis descubram você. Quando desativado, é preciso levantar a cobertura para olhar, e os zumbis também veem você."
 }

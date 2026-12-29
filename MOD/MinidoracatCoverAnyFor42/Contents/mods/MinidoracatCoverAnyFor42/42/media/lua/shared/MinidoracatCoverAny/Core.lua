@@ -160,6 +160,11 @@ function M.canHang(chr, o, mat)
     return mat == nil or M.sticks(o, mat)
 end
 
+-- 這片遮布能不能拿來窺視（只有客戶端問）。分割畫面不給：引擎把殭屍的「不理人」記在殭屍身上，會連另一個玩家也不理
+function M.canPeek(o)
+    return option("AllowPeek") and getNumActivePlayers() == 1 and not (instanceof(o, "IsoDoor") and o:IsOpen())
+end
+
 local function slidePiece(x, y, z, north)
     local sq = getCell():getGridSquare(x, y, z)
     local list = sq and sq:getSpecialObjects()

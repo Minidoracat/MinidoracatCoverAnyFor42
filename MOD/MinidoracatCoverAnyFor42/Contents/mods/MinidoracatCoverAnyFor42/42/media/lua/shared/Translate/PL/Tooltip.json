@@ -3,5 +3,6 @@
     "Tooltip_MinidoracatCoverAny_ShutFirst": "Najpierw zamknij drzwi.",
     "Tooltip_MinidoracatCoverAny_Back": "Po zdjęciu odzyskasz: %1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "Zdjętej gazety nie da się użyć ponownie.",
-    "Tooltip_MinidoracatCoverAny_Tape": "Taśma"
+    "Tooltip_MinidoracatCoverAny_Tape": "Taśma",
+    "Tooltip_MinidoracatCoverAny_Peek": "Widzisz, co jest na zewnątrz, a zombie stamtąd cię nie zauważą. <LINE> Ruch, celowanie lub inna czynność opuszcza osłonę. <LINE> Zombie w odległości do 2 pól od otworu nadal mogą cię zauważyć i nadal cię słyszą."
 }

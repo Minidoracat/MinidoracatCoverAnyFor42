@@ -39,6 +39,10 @@ Project Zomboid Build 42 MOD。
 - `PZ_Test.bat`：暗色點選視窗，啟動前增量同步目前 MOD 與家族依賴；首次預設 no-Steam，之後記住各專案的選擇。需要換檔但遊戲仍在執行時拒絕同步與新啟動，不停止既有遊戲；完整驗證與資料邊界見 `../pz-family-docs/tools.md`
 - `Publish_Workshop.bat`：發布到 Steam Workshop（需 Steam 用戶端已登入；可選擇只更新內容／封面／簡介；首發仍走遊戲內上傳器）
 
+## 授權
+
+程式碼是 MIT（`LICENSE`）。窺視的動畫由原版角色動畫改作，不在 MIT 內，見 `LICENSE-ASSETS.md`。
+
 ## 版本
 
 版本號格式：`{PZ 版本}-{mod 版本}`（例 `42.23.0-0.1.0`），詳見 [CHANGELOG.md](CHANGELOG.md)。
