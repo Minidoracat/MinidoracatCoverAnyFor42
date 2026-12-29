@@ -32,9 +32,10 @@ local function onCover(chr, pieces, mat)
 end
 
 local function onPeek(chr, o)
-    if not M.coverOf(o) then return end -- 站起來的時候被人撕掉了
-    local sq
-    if instanceof(o, "IsoDoor") then sq = o:getSheetSquare() else sq = o:getSquare() end
+    if not M.alive(o) or not M.coverOf(o) then return end -- 站起來的時候被人撕掉了
+    local door, sq = instanceof(o, "IsoDoor"), nil
+    if door then sq = o:getSheetSquare() else sq = o:getSquare() end
+    if door and not sq:isFree(false) then return end -- 門前被家具佔住：原版也不能掀、不能撕
     if walkTo(chr, o, sq) then ISTimedActionQueue.add(ISMinidoracatCoverAnyPeekAction:new(chr, o)) end
 end
 
@@ -99,7 +100,8 @@ end
 -- 原版的「打開／關上／移除窗簾」：掛的是我們的遮布就改寫
 local function rename(menu)
     local changed = false
-    for _, option in ipairs(menu.options) do
+    for i = #menu.options, 1, -1 do -- 從後面改起：途中會插新選項，插的位置是照名字從前面找的
+        local option = menu.options[i]
         local sub = option.subOption and menu:getSubMenu(option.subOption)
         if sub then rename(sub) end
         -- 原版包一層「先站起來」：param1＝真正的函式、param3＝窗簾或門（ISContextMenu.lua:1038-1044）

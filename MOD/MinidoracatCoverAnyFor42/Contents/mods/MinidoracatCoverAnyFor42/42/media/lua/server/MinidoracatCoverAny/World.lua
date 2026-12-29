@@ -256,12 +256,18 @@ end
 -- 窺視 ----------------------------------------------------------------------------------------------
 -- 窺視時布只在那個人自己的遊戲裡打開（client 的 Peek.lua），結束時他那邊一律蓋回去。途中有人真的把它掀開的話他看不出來，
 -- 所以結束時問一次：真的掀開著就把狀態再送一遍。這裡不改布
-Events.OnClientCommand.Add(function(module, command, _, args)
+local asked = {} -- 玩家 → 上次問的時間
+Events.OnClientCommand.Add(function(module, command, player, args)
     if module ~= M.KEY or command ~= "peeked" or type(args) ~= "table" then return end
     for _, name in ipairs({ "x", "y", "z", "index" }) do
         local n = args[name]
         if type(n) ~= "number" or n * 0 ~= 0 or math.floor(n) ~= n then return end -- n * 0：擋掉無限大和 NaN
     end
+    -- 重送是送給每個人的：只理就在旁邊的，也不讓人一直問（正常的兩次窺視至少隔 500 毫秒）
+    local name, now = player:getUsername(), getTimestampMs()
+    if math.abs(player:getX() - args.x) > 5 or math.abs(player:getY() - args.y) > 5 or math.floor(player:getZ()) ~= args.z
+        or now - (asked[name] or 0) < 100 then return end
+    asked[name] = now
     local sq = getCell():getGridSquare(args.x, args.y, args.z)
     local list = sq and sq:getObjects()
     local o = list and args.index >= 0 and args.index < list:size() and list:get(args.index) or nil
@@ -276,6 +282,11 @@ Events.LoadGridsquare.Add(function(sq)
     local list = sq:getSpecialObjects()
     for i = 0, list:size() - 1 do
         local o = list:get(i)
-        if instanceof(o, "IsoCurtain") and M.coverOf(o) then M.watch(o) end
+        local d = M.coverOf(o)
+        if d and d.peek then -- 單機窺視到一半當掉的存檔：布其實是蓋著的
+            d.peek = nil
+            if instanceof(o, "IsoDoor") then o:setCurtainOpen(false) else o:syncIsoObject(true, 0, nil) end
+        end
+        if d and instanceof(o, "IsoCurtain") then M.watch(o) end
     end
 end)
