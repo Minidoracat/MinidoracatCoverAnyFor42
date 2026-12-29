@@ -168,9 +168,11 @@ function M.fitsSheet(o)
     return option("FitSheets") and (instanceof(o, "IsoDoor") or not FittedSheets)
 end
 
--- 這片遮布能不能拿來窺視（只有客戶端問）。分割畫面不給：引擎把殭屍的「不理人」記在殭屍身上，會連另一個玩家也不理
+-- 這片遮布能不能拿來窺視（只有客戶端問）。分割畫面不給：引擎把殭屍的「不理人」記在殭屍身上，會連另一個玩家也不理。
+-- 設定直接問引擎：單人玩到一半改沙盒，SandboxVars 停在舊值（ISServerSandboxOptionsUI.lua:738-740）
 function M.canPeek(o)
-    return option("AllowPeek") and getNumActivePlayers() == 1 and not (instanceof(o, "IsoDoor") and o:IsOpen())
+    return getSandboxOptions():getOptionByName("MinidoracatCoverAny.AllowPeek"):getValue() and getNumActivePlayers() == 1
+        and not (instanceof(o, "IsoDoor") and o:IsOpen())
 end
 
 local function slidePiece(x, y, z, north)

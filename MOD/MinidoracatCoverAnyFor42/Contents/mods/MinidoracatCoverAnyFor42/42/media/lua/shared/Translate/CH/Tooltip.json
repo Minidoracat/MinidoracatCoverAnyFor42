@@ -5,5 +5,6 @@
     "Tooltip_MinidoracatCoverAny_Back": "撕下來會拿回：%1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "報紙撕下來就不能再用了。",
     "Tooltip_MinidoracatCoverAny_Tape": "膠帶",
+    "Tooltip_MinidoracatCoverAny_Fold": "會一直翻開，直到你選「蓋回去」。 <LINE> 外面的殭屍看得到你。",
     "Tooltip_MinidoracatCoverAny_Peek": "看得到外面，外面的殭屍不會因此發現你。 <LINE> 走動、瞄準或做別的事就會蓋回去。 <LINE> 離開口兩格內的殭屍還是可能發現你。 <LINE> 聲音也照樣會引來牠們。"
 }

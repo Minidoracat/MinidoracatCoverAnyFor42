@@ -5,5 +5,6 @@
     "Tooltip_MinidoracatCoverAny_Back": "Sökünce geri alırsın: %1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "Sökülen gazete tekrar kullanılamaz.",
     "Tooltip_MinidoracatCoverAny_Tape": "Bant",
+    "Tooltip_MinidoracatCoverAny_Fold": "Sen indirene kadar örtü kalkık kalır. <LINE> Dışarıdaki zombiler seni görebilir.",
     "Tooltip_MinidoracatCoverAny_Peek": "Dışarıdaki zombilere fark edilmeden dışarıyı görürsün. <LINE> Hareket etmek, nişan almak veya başka bir şey yapmak örtüyü kapatır. <LINE> Açıklığa 2 kare veya daha yakın zombiler seni yine de fark edebilir ve seni duymaya devam eder."
 }

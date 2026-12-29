@@ -3,13 +3,14 @@
 -- （伺服器和別人那邊一直蓋著），每次玩家更新時，輪到殭屍看人之前先讓「只能從這個洞看到你」的殭屍不理人，看完馬上還原。
 -- 順序（IsoPlayer.java:2070-2079、2286）：OnPlayerUpdate → 殭屍看人 → 動作的 update → 送殭屍封包 → OnTick
 require "TimedActions/ISBaseTimedAction"
+require "TimedActions/ISOpenCloseCurtain"
 require "MinidoracatCoverAny/Core"
 
 local M = MinidoracatCoverAny
 local TAIL = 500 -- 毫秒：布蓋回去之後，引擎還有 70～290 毫秒當作看得到
 local FRAME = 50 -- 毫秒：遊戲卡住時（例如存檔）引擎也沒有重算，所以 TAIL 每次更新最多扣這麼多
 local NEAR = 2 -- 格：離洞口這麼近的殭屍照樣可能發現你
-local RADIUS = 25 -- 格：打開之前，記下多遠以內本來就看得到的地方
+local RADIUS = 25 -- 格：只管這個範圍。殭屍最遠看 20 格（IsoZombie.java:5430）
 local SLACK = 0.25 -- 格：引擎一格一格算視線，穿過牆的位置會偏到洞外一點
 local LIFT = 110 -- 毫秒：布掀到一半的三格，每格停多久。姿勢花 0.45 秒擺好，布差不多同時掀開
 
@@ -86,10 +87,10 @@ local function hide(p)
             return
         end
     end
-    local list = getCell():getZombieList()
+    local list, px, py = getCell():getZombieList(), p:getX(), p:getY()
     for i = 0, list:size() - 1 do
         local zombie = list:get(i)
-        local sq = zombie:getCurrentSquare()
+        local sq = math.abs(zombie:getX() - px) < RADIUS and math.abs(zombie:getY() - py) < RADIUS and zombie:getCurrentSquare()
         if sq and zombie:getTarget() == nil and not zombie:isUseless() and fooled(p, zombie, sq) then
             if not peek.closing then
                 zombie:setUseless(true)
@@ -141,10 +142,25 @@ end
 -- 開始之後不再取消：取消會連後面排的動作一起清掉。不能繼續時由 update 收尾
 function Action:isValid()
     return self:isStarted() or self:there() and not self.cover:isCurtainOpen() and M.canPeek(self.cover)
+        and select(2, M.openingOf(self.cover)) ~= nil
+end
+
+local function queued(chr) return #ISTimedActionQueue.getTimedActionQueue(chr).queue > 1 end
+
+-- 離開了站的那一格、在瞄準、排了別的事：不看了
+function Action:left()
+    return self.character:getCurrentSquare() ~= self.from or self.character:isAiming() or queued(self.character)
 end
 
 function Action:waitToStart()
+    self.from = self.from or self.character:getCurrentSquare()
+    if self:left() then
+        self:forceComplete()
+        return true
+    end
     self.character:faceThisObjectAlt(self.cover)
+    -- 上一次的收尾還沒完：那個洞外面還算看得到，現在開始會把那些格子記成「本來就看得到」，整段都不保護
+    if peek and peek.closing and peek.character == self.character then return true end
     return self.character:shouldBeTurning() or not M.liftReady(self.cover)
 end
 
@@ -153,9 +169,10 @@ function Action:start()
     self.hole = { x = sq:getX(), y = sq:getY(), north = self.cover:isNorth() }
     self.known = seen(self.character)
     self.closing = nil
-    settle() -- 前一片可能還在蓋回去
     self.at, self.pos, self.drawn = getTimestampMs(), 0, nil
     peek = self
+    -- 單機開窗簾會讓這一區在一秒內先存一次（IsoCurtain.java:418、IsoChunkMap.java:248）。留個記號，當掉後讀檔時蓋回去（World.lua）
+    if not isClient() then M.coverOf(self.cover).peek = true end
     show(self.cover, true)
     animate()
     self:setOverrideHandModels(nil, nil)
@@ -164,6 +181,7 @@ end
 
 -- 把布蓋回去。多人時途中可能有人動過同一片布，我們這邊看不出來：請伺服器把真正的狀態再送一次
 function Action:close()
+    self.character:setTimedActionToRetrigger(nil) -- 原版開完窗、開關完窗簾會把被打斷的動作接回來，窺視不用
     if self.closing then return end
     self.closing, self.tail, self.pos, self.drawn = getTimestampMs(), TAIL, self.pos or 2.99, nil
     self.at = self.closing
@@ -173,23 +191,26 @@ function Action:close()
     if isClient() then
         local sq = self.cover:getSquare()
         sendClientCommand(self.character, M.KEY, "peeked", { x = sq:getX(), y = sq:getY(), z = sq:getZ(), index = self.cover:getObjectIndex() })
+    else
+        M.coverOf(self.cover).peek = nil
     end
 end
 
 function Action:update()
     restore()
-    if self.closing or self.character:isPlayerMoving() or self.character:isAiming() or #ISTimedActionQueue.getTimedActionQueue(self.character).queue > 1
+    if self.closing or self.character:isPlayerMoving() or self:left()
         or not self:there() or not self.cover:isCurtainOpen() or not M.canPeek(self.cover) then
+        self.queued = queued(self.character)
         self:close()
         self:forceComplete()
     end
 end
 
--- 被打、揮武器、按互動鍵開窗：引擎當下就把動作清掉
+-- 被打、揮武器、按互動鍵開窗：引擎當下就把動作清掉。按鍵在殭屍看人之前（IsoPlayer.java:2351），所以馬上補收尾的標記
 function Action:stop()
     restore()
     self:close()
-    self.character:setTimedActionToRetrigger(nil) -- 原版開完窗會把被打斷的動作接回來，窺視不用
+    hide(self.character)
     ISBaseTimedAction.stop(self)
 end
 
@@ -201,6 +222,18 @@ function Action:new(character, cover)
     o.useProgressBar = false
     o.stopOnWalk, o.stopOnRun, o.stopOnAim = false, false, false -- 引擎會連後面排的動作一起清掉，改由 update 看
     return o
+end
+
+-- 窺視時選「蓋回去」、點布、按互動鍵：原版排的是「切換」，窺視自己已經先蓋回去，再切一次就變成真的掀開。
+-- 不能只說它無效：長度 0 的動作無效也照做（IsoGameCharacter.java:9205-9209）。只略過讓窺視結束的那一次，蓋好之後才按的照做
+local begin = ISOpenCloseCurtain.begin
+function ISOpenCloseCurtain:begin()
+    if peek and peek.queued and peek.cover == self.item then
+        peek.queued = nil
+        ISTimedActionQueue.getTimedActionQueue(self.character):onCompleted(self)
+    else
+        begin(self)
+    end
 end
 
 Events.OnPlayerUpdate.Add(hide)
