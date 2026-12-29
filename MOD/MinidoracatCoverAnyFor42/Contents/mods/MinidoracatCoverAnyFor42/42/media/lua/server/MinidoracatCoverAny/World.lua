@@ -257,7 +257,11 @@ end
 -- 窺視時布只在那個人自己的遊戲裡打開（client 的 Peek.lua），結束時他那邊一律蓋回去。途中有人真的把它掀開的話他看不出來，
 -- 所以結束時問一次：真的掀開著就把狀態再送一遍。這裡不改布
 Events.OnClientCommand.Add(function(module, command, _, args)
-    if module ~= M.KEY or command ~= "peeked" then return end
+    if module ~= M.KEY or command ~= "peeked" or type(args) ~= "table" then return end
+    for _, name in ipairs({ "x", "y", "z", "index" }) do
+        local n = args[name]
+        if type(n) ~= "number" or n * 0 ~= 0 or math.floor(n) ~= n then return end -- n * 0：擋掉無限大和 NaN
+    end
     local sq = getCell():getGridSquare(args.x, args.y, args.z)
     local list = sq and sq:getObjects()
     local o = list and args.index >= 0 and args.index < list:size() and list:get(args.index) or nil

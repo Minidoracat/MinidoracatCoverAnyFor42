@@ -107,6 +107,10 @@ local function rename(menu)
         local d = option.onSelect == menu.onGetUpAndThen and (instanceof(o, "IsoCurtain") or instanceof(o, "IsoDoor")) and M.coverOf(o)
         if d and fn == ISWorldObjectContextMenu.onOpenCloseCurtain then
             option.name = getText(o:isCurtainOpen() and "ContextMenu_MinidoracatCoverAny_Unfold" or "ContextMenu_MinidoracatCoverAny_Fold")
+            if not o:isCurtainOpen() then -- 掀開和窺視的布長得一樣，差別只寫在這裡
+                option.toolTip = ISWorldObjectContextMenu.addToolTip()
+                option.toolTip.description = getText("Tooltip_MinidoracatCoverAny_Fold")
+            end
             if not o:isCurtainOpen() and M.canPeek(o) then
                 local peek = menu:insertOptionAfter(option.name, getText("ContextMenu_MinidoracatCoverAny_Peek"), menu, menu.onGetUpAndThen, onPeek, getSpecificPlayer(menu.player), o)
                 peek.toolTip = ISWorldObjectContextMenu.addToolTip()

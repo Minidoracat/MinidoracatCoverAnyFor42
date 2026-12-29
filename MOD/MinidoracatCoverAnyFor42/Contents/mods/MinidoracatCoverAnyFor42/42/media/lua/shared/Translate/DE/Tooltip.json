@@ -4,5 +4,6 @@
     "Tooltip_MinidoracatCoverAny_Back": "Beim Abnehmen bekommst du zurück: %1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "Zeitung lässt sich nach dem Abnehmen nicht wiederverwenden.",
     "Tooltip_MinidoracatCoverAny_Tape": "Klebeband",
+    "Tooltip_MinidoracatCoverAny_Fold": "Bleibt angehoben, bis du sie wieder schließt. <LINE> Zombies draußen können dich sehen.",
     "Tooltip_MinidoracatCoverAny_Peek": "Du siehst nach draußen, ohne dass die Zombies dort dich entdecken. <LINE> Bewegen, Zielen oder jede andere Handlung schließt die Abdeckung. <LINE> Zombies im Umkreis von 2 Feldern um die Öffnung können dich trotzdem bemerken, und hören können sie dich weiterhin."
 }

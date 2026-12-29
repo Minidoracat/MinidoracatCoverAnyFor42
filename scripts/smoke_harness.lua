@@ -1822,7 +1822,7 @@ scenario("選單", function()
     ctx:addGetUpOption("Remove Curtains", {}, ISWorldObjectContextMenu.onRemoveCurtain, w:HasCurtains(), 0)
     ctx:addGetUpOption("Other", {}, function() end, 5, 0)
     W.fire("OnFillWorldObjectContextMenu", 0, ctx, { w }, false)
-    check(ctx.options[1].name:find("_Fold", 1, true), "蓋著：掀開一角")
+    check(ctx.options[1].name:find("_Fold", 1, true) and ctx.options[1].toolTip.description:find("_Fold", 1, true), "蓋著：掀開一角，有說明")
     check(ctx.options[2].name:find("_Peek", 1, true) and ctx.options[2].toolTip.description:find("_Peek", 1, true), "下面多一個窺視")
     check(ctx.options[3].name:find("_Remove|name:Base.Newspaper", 1, true), "移除窗簾改成撕下報紙")
     same(ctx.options[4].name, "Other", "別的選項不動")
@@ -1836,11 +1836,13 @@ scenario("選單", function()
         local menu = ISContextMenu:getNew()
         menu:addGetUpOption("Close Curtains", {}, ISWorldObjectContextMenu.onOpenCloseCurtain, o, 0)
         W.fire("OnFillWorldObjectContextMenu", 0, menu, { w }, false)
-        return menu.options[2] ~= nil and menu.options[2].name:find("_Peek", 1, true) ~= nil
+        return menu.options[2] ~= nil and menu.options[2].name:find("_Peek", 1, true) ~= nil, menu.options[1]
     end
     check(peeks(w:HasCurtains()), "蓋著：可以窺視")
     w:HasCurtains():put(true)
-    check(not peeks(w:HasCurtains()), "已經掀開：沒有窺視")
+    local more, fold = peeks(w:HasCurtains())
+    check(not more, "已經掀開：沒有窺視")
+    check(fold.name:find("_Unfold", 1, true) and fold.toolTip == nil, "蓋回去：不用說明")
     w:HasCurtains():put(false)
     W.players = 2
     check(not peeks(w:HasCurtains()), "分割畫面兩個人：沒有窺視")
@@ -2029,6 +2031,10 @@ scenario("窺視完問伺服器：真的掀開著才重送，亂給的不理", f
     ask(10, w:getObjectIndex()); ask(10, -1); ask(10, 99)
     W.fire("OnClientCommand", "other", "peeked", chr, {})
     same(W.sent.curtainState, 2, "不是遮布、編號不對、別的 MOD 的指令：不理")
+    ask("10", c:getObjectIndex()); ask(nil, c:getObjectIndex()); ask(10, tostring(c:getObjectIndex())); ask(10, nil); ask({}, true)
+    ask(10.5, c:getObjectIndex()); ask(math.huge, 0); ask(0 / 0, 0)
+    W.fire("OnClientCommand", "MinidoracatCoverAny", "peeked", chr, nil)
+    same(W.sent.curtainState, 2, "型別不對、少欄位、小數、無限大：不理，也不出錯")
     return W
 end)
 
