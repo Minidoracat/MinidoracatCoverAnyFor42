@@ -1,4 +1,4 @@
-"""每種材料的平面圖（全部自己畫，不用原版素材）。
+"""報紙、紙板、旗子的平面圖（全部自己畫，不用原版素材）；床單、防水布、垃圾袋在 cloth.py。
 panel(材料, 花樣, 寬公尺, 高公尺, 背面, 州徽) → 蓋著的樣子；lift(那張圖, 材料, 背面, 下緣, 上緣, 幾成) → 掀開的樣子。州徽＝肯塔基州旗的圖案在多高（0＝上緣）。
 畫在 PX 像素／公尺的平面上，貼到牆面時縮成約 64 像素／公尺，所以線條故意畫粗。字用 PT Serif（OFL，fonts/）。"""
 import os
@@ -8,7 +8,7 @@ from tear import tear
 PX = 300
 HEAD = ["ROADS SHUT", "STAY INSIDE", "FAIR CALLED OFF", "RAIN ALL WEEK", "MILK PRICE UP", "BRIDGE CLOSED", "NO SCHOOL", "WHERE IS HELP"]   # 自己編的標題
 MATS = ("news", "card", "bag", "sheet", "tarp", "flagus", "flagky")   # 新的加在最後：花樣的亂數用順序當種子
-TAPE = {"news": (203, 183, 128), "card": (150, 153, 156), "bag": (158, 161, 165)}
+TAPE = {"news": (203, 183, 128), "card": (150, 153, 156)}
 
 
 def font(px):
@@ -74,21 +74,6 @@ def card_piece(rng, w, h, back):
     return im
 
 
-def bag_piece(rng, w, h):
-    """垃圾袋：黑底、皺褶反光"""
-    W, H = int(w * PX), int(h * PX); y, x = np.mgrid[0:H, 0:W] / PX
-    warp = noise(rng, H, W, .30 * PX) * .8 + noise(rng, H, W, .09 * PX) * .18
-    z = np.zeros((H, W))
-    for _ in range(5):
-        th = rng.uniform(-.9, .9); fq = rng.uniform(5, 13)
-        z += (1 - np.abs(np.sin((x * np.cos(th) + y * np.sin(th) * .55) * fq + warp * rng.uniform(2, 5) + rng.uniform(0, 6)))) ** 3 * rng.uniform(.5, 1)
-    z = np.asarray(Image.fromarray((z / z.max() * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(4)), float) / 255
-    gy, gx = np.gradient(z); lit = np.clip((-gx * .8 - gy) * 26, -1, 1.6)
-    v = 34 + 16 * noise(rng, H, W, .4 * PX) + 26 * np.clip(lit, -1, .5) + 95 * np.clip(lit - .55, 0, 1) ** 1.1
-    c = np.dstack([v * .96, v * .985, v * 1.07, np.full((H, W), 255.)])
-    return Image.fromarray(c.clip(8, 255).astype("uint8"), "RGBA")
-
-
 def drape(rng, w, h, bands, depth):
     """直的垂褶；bands＝粗到細每種每公尺幾道"""
     W, H = int(w * PX), int(h * PX); y, x = np.mgrid[0:H, 0:W] / PX
@@ -103,17 +88,6 @@ def hem(rng, w, h):
     W, H = int(w * PX), int(h * PX); y, x = np.mgrid[0:H, 0:W] / PX
     edge = lambda n, amp: (noise(rng, 4, n, .10 * PX)[1] - .5) * 2 * amp
     return (y > .004 + .010 * np.abs(np.sin(np.pi * x / w * round(w / .3 + 1)))) & (y < h - .012 + edge(W, .012)[None, :]) & (x > .006 + edge(H, .006)[:, None]) & (x < w - .006 + edge(H, .006)[:, None])
-
-
-def sheet_piece(rng, w, h, striped):
-    """床單：直的垂褶、上下緣有車線；striped＝下襬兩條藍邊"""
-    W, H = int(w * PX), int(h * PX); y = np.mgrid[0:H, 0:W][0] / PX
-    z = drape(rng, w, h, ((4.2, 5.2), (7, 9), (12, 15)), 4.6)
-    v = 1 + .125 * z * np.clip(.45 + y / h, 0, 1) + .10 * (noise(rng, H, W, .35 * PX) - .5)
-    c = np.dstack([np.full((H, W), k, float) for k in (216, 210, 194)])
-    for a, b, col in ((.045, .052, (168, 160, 142)), (h - .052, h - .045, (168, 160, 142))) + (((h - .17, h - .135, (96, 122, 158)), (h - .115, h - .095, (96, 122, 158))) if striped else ()):
-        c[(y >= a) & (y < b)] = col
-    return Image.fromarray(np.dstack([(c * v[..., None]).clip(0, 255), hem(rng, w, h) * 255.]).astype("uint8"), "RGBA")
 
 
 def us_flag(W, H):
@@ -157,29 +131,6 @@ def flag_piece(rng, w, h, im):
     a[..., :3] *= (1 + .13 * z * np.clip(.35 + y / h, 0, 1) + .12 * (noise(rng, H, W, .35 * PX) - .5))[..., None]
     a[..., 3] = hem(rng, w, h) * 255.
     return Image.fromarray(a.clip(0, 255).astype("uint8"), "RGBA")
-
-
-def tarp_piece(rng, w, h, back):
-    """防水布：橘黃底、摺過的格線、包邊和雞眼扣"""
-    W, H = int(w * PX), int(h * PX); base = np.array((176, 142, 90) if back else (204, 146, 58), float); y, x = np.mgrid[0:H, 0:W] / PX
-    warp = noise(rng, H, W, .34 * PX) * .9 + noise(rng, H, W, .11 * PX) * .22; z = np.zeros((H, W))
-    for _ in range(4):
-        th = rng.uniform(-1.2, 1.2); z += (1 - np.abs(np.sin((x * np.cos(th) + y * np.sin(th) * .6) * rng.uniform(4, 8) + warp * rng.uniform(2, 4) + rng.uniform(0, 6)))) ** 4 * rng.uniform(.5, 1)
-    z = np.asarray(Image.fromarray((z / z.max() * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(4)), float) / 255
-    gy, gx = np.gradient(z); v = 1 + np.clip((-gx * .8 - gy) * 13, -.24, .34) + .10 * (noise(rng, H, W, .5 * PX) - .5)
-    def crease(t, n, px):                          # 收在店裡時摺出來的格線：一暗一亮
-        d = t * n - np.round(t * n); on = (np.abs(d) * px / n < 4) & (t > .06) & (t < .94)
-        return .13 * (on & (d >= 0)) - .16 * (on & (d < 0))
-    v = v + crease(x / w, max(2, round(w / .42)), W) + crease(y / h, max(2, round(h / .46)), H)
-    c = base * v[..., None]; e = np.minimum(np.minimum(x, w - x), np.minimum(y, h - y)); c[e < .045] *= .80; c[(e >= .045) & (e < .056)] *= .62
-    im = Image.fromarray(np.dstack([c.clip(0, 255), np.full((H, W), 255.)]).astype("uint8"), "RGBA"); d = ImageDraw.Draw(im); r = .030 * PX
-    nx, ny = max(2, round(w / .32) + 1), max(2, round(h / .36) + 1)
-    for i in range(nx):
-        for j in range(ny):
-            if i in (0, nx - 1) or j in (0, ny - 1):
-                a, b = (.042 + (w - .084) * i / (nx - 1)) * PX, (.042 + (h - .084) * j / (ny - 1)) * PX
-                d.ellipse((a - r, b - r, a + r, b + r), (214, 210, 196)); d.ellipse((a - r * .45, b - r * .45, a + r * .45, b + r * .45), (52, 42, 30))
-    return im
 
 
 def put(canvas, piece, cx, cy, deg, shadow=70):
@@ -232,29 +183,17 @@ def panel(mat, var, w, h, back=False, seal=.5):
             for s in seams: tape(c, mat, rng, *s, .07)
             for x in (.07, w - .07):
                 for y, a in ((.05, 45 if x < w / 2 else -45), (h - .05, -45 if x < w / 2 else 45)): tape(c, mat, rng, x, y, .24, a, .07)
-    elif mat in ("sheet", "flagus", "flagky"):
-        put(c, sheet_piece(rng, w, h, var == 1) if mat == "sheet" else flag_piece(rng, w, h, us_flag(*c.size) if mat == "flagus" else ky_flag(*c.size, seal)), w / 2, h / 2, 0)
+    else:
+        put(c, flag_piece(rng, w, h, us_flag(*c.size) if mat == "flagus" else ky_flag(*c.size, seal)), w / 2, h / 2, 0)
         if not back:
             d = ImageDraw.Draw(c); n = max(2, round(w / .3) + 1)
             for i in range(n): a, b = (.05 + (w - .10) * i / (n - 1)) * PX, .028 * PX; d.ellipse((a - 7, b - 7, a + 7, b + 7), (62, 58, 52))      # 釘子
-    elif mat == "tarp":
-        put(c, tarp_piece(rng, w * .985, h * .985, back), w / 2, h / 2, rng.uniform(-.5, .5))
-    else:
-        put(c, bag_piece(rng, w * .985, h * .985), w / 2, h / 2, rng.uniform(-.6, .6))
-        if not back:
-            x = w * rng.uniform(.4, .6) if w > .7 else None
-            if x: tape(c, mat, rng, x, h / 2, h * .96, 90 + rng.uniform(-1.5, 1.5), .06)
-            n = max(2, round(w / .3)); m = max(2, round(h / .42))
-            for y in (.035, h - .035):
-                for i in range(n): tape(c, mat, rng, w * (i + .5) / n, y, .17, rng.uniform(-9, 9), .06)
-            for s in (.035, w - .035):
-                for j in range(m): tape(c, mat, rng, s, h * (j + .5) / m, .17, 90 + rng.uniform(-9, 9), .06)
     return c
 
 
-BACK = {"news": (201, 194, 173), "card": (204, 166, 118), "bag": (74, 78, 86), "sheet": (226, 221, 207), "tarp": (200, 164, 108), "flagus": (206, 170, 164), "flagky": (70, 98, 156)}
-KEEP = {"news": .45, "card": .80, "bag": .50, "sheet": .40, "tarp": .70, "flagus": .42, "flagky": .60}     # 背面的顏色蓋掉幾成正面
-PAPER = ("news", "card", "bag")                  # 撕開的邊是毛的；其他是布，邊是順的
+BACK = {"news": (201, 194, 173), "card": (204, 166, 118), "flagus": (206, 170, 164), "flagky": (70, 98, 156)}
+KEEP = {"news": .45, "card": .80, "flagus": .42, "flagky": .60}     # 背面的顏色蓋掉幾成正面
+PAPER = ("news", "card")                         # 撕開的邊是毛的；旗子是布，邊是順的
 
 
 def lift(c, mat, back, h0, h1, grow=1):
