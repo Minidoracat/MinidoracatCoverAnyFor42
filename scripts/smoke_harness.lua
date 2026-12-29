@@ -2282,6 +2282,7 @@ scenario("窺視：布一格一格掀開，蓋回去倒著播", function()
         W.slow = false
         check(not action:waitToStart(), kind .. "：讀好了就開始")
         W.begin(action)
+        same(look(), 1, kind .. "：一掀就是第一格，不先閃一下掀開的樣子")
         local seen = {}
         for _ = 1, 5 do W.step(chr); seen[#seen + 1] = look(); W.wait(115) end
         same(table.concat(seen, " "), "1 2 3 open open", kind .. "：掀開")
@@ -2289,6 +2290,8 @@ scenario("窺視：布一格一格掀開，蓋回去倒著播", function()
             same(W.sprite("MinidoracatCoverAny_lift_2").props.LightFilterIntensity, "55", "透光照這種材料的")
             same(W.sprite("MinidoracatCoverAny_lift_2").id, W.sprite(CURTAIN .. "46").id, "萬一被存檔，寫的是原版編號")
         end
+        action:close()
+        same(look(), 3, kind .. "：一放就是第三格，不先閃一下蓋著的樣子")
         chr.moving, seen = true, {}
         for _ = 1, 5 do W.step(chr); seen[#seen + 1] = look(); W.wait(115) end
         same(table.concat(seen, " "), "3 2 1 0 0", kind .. "：蓋回去")

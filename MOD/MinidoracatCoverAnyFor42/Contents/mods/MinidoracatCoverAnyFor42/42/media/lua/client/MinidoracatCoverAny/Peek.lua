@@ -112,7 +112,8 @@ local function restore()
     end
 end
 
--- 布掀開、蓋回去各播三格（Look.lua）。只是畫面：開合在 start、close 當下就改好了
+-- 布掀開、蓋回去各播三格（Look.lua）。只是畫面：開合在 start、close 當下就改好了，引擎也當下就換成開好（蓋好）的圖，
+-- 所以那兩個地方改完要馬上叫一次，不然會先閃一格
 local function animate()
     if not peek or not peek.pos then return end
     local now = getTimestampMs()
@@ -156,6 +157,7 @@ function Action:start()
     self.at, self.pos, self.drawn = getTimestampMs(), 0, nil
     peek = self
     show(self.cover, true)
+    animate()
     self:setOverrideHandModels(nil, nil)
     self:setActionAnim("MinidoracatCoverAny_Peek")
 end
@@ -167,6 +169,7 @@ function Action:close()
     self.at = self.closing
     if not self:there() then return end
     show(self.cover, false)
+    animate()
     if isClient() then
         local sq = self.cover:getSquare()
         sendClientCommand(self.character, M.KEY, "peeked", { x = sq:getX(), y = sq:getY(), z = sq:getZ(), index = self.cover:getObjectIndex() })
