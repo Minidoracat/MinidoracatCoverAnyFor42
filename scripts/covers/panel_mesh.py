@@ -29,26 +29,22 @@ def make(name, bottom, grow):
             uvs.append((tu * .5 if front else (1 - tu) * .5 + .5, 1 - tv * span))
         faces.append(list(range(first, len(verts)))[::-1 if flipped else 1])
 
-    down = lambda h: (HIGH - h) / PER / height
-    holes = [([(min(u, 1), max(down(h), 0)) for u, h in poly], (a[0], down(a[1])), (b[0], down(b[1])), k) for poly, a, b, k in tear(HIGH - PER * height, HIGH, grow)] if grow else []
-    if holes:                                          # 剩下的那片：左、下，再沿著洞的邊（由下往上）回到上緣
-        rim = [p for poly, *_ in holes for p in poly]; right = sorted({p for p in rim if p[0] == 1}, key=lambda p: -p[1]); inner = min(rim)
-        edge = [right[0], inner] + ([right[-1], (1, 0)] if right[-1][1] > 0 else [])
-        parts = [[(.004, 0), (0, .45), (.004, 1), (.3, .99), (.6, 1), (.99, .992)] + edge]
-    else:                                              # 邊緣不要一直線
-        parts = [[(.004, 0), (0, .45), (.004, 1), (.3, .99), (.6, 1), (.99, .992), (1, .5), (.996, .010 / height), (.66, 0), (.33, .012 / height)]]
-    for p in parts:
-        add([(u, v, 0) for u, v in p], True, False, p); add([(u, v, THICK) for u, v in p], False, True, p)
-    wide = HALF_WIDTH * 2; area = lambda ps: sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(ps, ps[1:] + ps[:1]))
-    for poly, a, b, k in holes:                         # 翻起來的那片：沿摺線翻過來，朝人的那面是背面
-        m = lambda p: (p[0] * wide, p[1] * height); a, b = m(a), m(b)
+    left, low = [(.004, 0), (0, .45), (.004, 1)], [(.3, .99), (.6, 1), (.99, .992)]     # 邊緣不要一直線
+    if grow:                                           # 剩下的那片：左、下，再沿著洞的邊回到上緣。洞在布的中段時，下半截還在
+        down = lambda h: (HIGH - h) / PER / height
+        hole, a, b, k = tear(HIGH - PER * height, HIGH, grow); hole = [(min(u, 1), min(down(h), 1)) for u, h in hole]; corner, right, inner = hole
+        rest = left + ([*low, corner] if corner[1] < 1 else [p for p in low if p[0] < inner[0]]) + [inner, right, (1, 0)]
+    else: rest = left + low + [(1, .5), (.996, .010 / height), (.66, 0), (.33, .012 / height)]
+    add([(u, v, 0) for u, v in rest], True, False, rest); add([(u, v, THICK) for u, v in rest], False, True, rest)
+    if grow:                                           # 翻起來的那片：沿摺線翻過來，朝人的那面是背面；超出左緣的收在邊上
+        wide = HALF_WIDTH * 2; area = lambda ps: sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(ps, ps[1:] + ps[:1]))
+        m = lambda p: (p[0] * wide, p[1] * height); a, b = m((a[0], down(a[1]))), m((b[0], down(b[1])))
         n = math.hypot(b[0] - a[0], b[1] - a[1]); tx, ty = (b[0] - a[0]) / n, (b[1] - a[1]) / n; flap = []
-        for p in poly:
+        for p in hole:
             x, y = m(p); d = (x - a[0]) * -ty + (y - a[1]) * tx; l = (x - a[0]) * tx + (y - a[1]) * ty
-            flap.append(((a[0] + tx * l + ty * d * k) / wide, (a[1] + ty * l - tx * d * k) / height, -.006 - abs(d) * .10))
-        uv = list(poly)
-        if area(flap) * area(parts[0]) < 0: flap.reverse(); uv.reverse()
-        add(flap, False, False, uv); add([(u, v, out + .003) for u, v, out in flap], True, True, uv)
+            flap.append((max((a[0] + tx * l + ty * d * k) / wide, 0), (a[1] + ty * l - tx * d * k) / height, -.006 - abs(d) * .10))
+        if area(flap) * area(rest) < 0: flap.reverse(); hole.reverse()
+        add(flap, False, False, hole); add([(u, v, out + .003) for u, v, out in flap], True, True, hole)
 
     mesh = bpy.data.meshes.new(name); mesh.from_pydata(verts, [], faces); layer = mesh.uv_layers.new(name="UVMap")
     for loop in mesh.loops: layer.data[loop.index].uv = uvs[loop.vertex_index]

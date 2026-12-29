@@ -27,6 +27,6 @@ JOBS = [f"{k}{v}" for k in (*RECT, "slide", "garage") for v in (0, 1)] + ["Long"
 
 
 def cloth_stamp():
-    """cloth.py 與這支的雜湊：認 temp/cloth 裡的成品是不是現在這版算的"""
+    """cloth.py、tear.py 與這支的雜湊：認 temp/cloth 裡的成品是不是現在這版算的"""
     here = os.path.dirname(os.path.abspath(__file__))
-    return hashlib.sha256(b"".join(open(f"{here}/{f}", "rb").read().replace(b"\r", b"") for f in ("cloth.py", "sizes.py"))).hexdigest()
+    return hashlib.sha256(b"".join(open(f"{here}/{f}", "rb").read().replace(b"\r", b"") for f in ("cloth.py", "sizes.py", "tear.py"))).hexdigest()

@@ -38,8 +38,10 @@ SLOTS = 64                                       # 每種門同時能換圖的�
 STOREY = 2.45                                    # 一層樓幾公尺（畫材料用）
 # 深度圖：每個像素離鏡頭多遠（1～255），引擎靠它排前後，沒有值的地方不畫（media/shaders/tileWithDepth.frag）。不借原版窗簾的：
 # 它只有原版窗簾那麼大，布多出來的邊會被切掉。我們的做滿整格，當成一面平的布：往下一格差 170，往右一格差 170（方向見第二個數）。
-# 起點量自原版：前四張窗簾 0～3，後四張門上的床單 16、17、18、3。順序都是西、東、北、南
-PLANES = ((25.7, 1), (-126.7, 1), (198.8, -1), (40.7, -1), (26.2, 1), (-126.9, 1), (191.5, -1), (40.7, -1))
+# 起點量自原版門上的床單（fixtures_windows_curtains_01_16、17、18、3），順序是西、東、北、南。不照窗簾那組：北向的普通窗比它還靠近鏡頭，窗框會畫到布上。
+# 每組是沿牆兩端的起點。連著的窗，相鄰兩塊布會疊一小條；一樣遠的話那一條會一行一行交錯，所以西、北斜一點，讓後面那格的永遠在前：
+# 斜 1.75 階，減掉一格本來就差的 63.75 剛好是整數，每個像素都差一樣多（東、南不排深度，不用斜）
+PLANES = ((24.95, 26.7, 1), (-126.9, -126.9, 1), (191.5, 193.25, -1), (40.7, 40.7, -1))
 # 報紙透一點暖光；床單和旗子不寫，用引擎給窗簾的預設；其他全黑（LightingJNI.java:672-701）
 LIGHT = dict(news=dict(LightFilterIntensity="55", LightFilterR="210", LightFilterG="190", LightFilterB="150"),
              card=dict(LightFilterIntensity="0"), bag=dict(LightFilterIntensity="0"), tarp=dict(LightFilterIntensity="0"), sheet={}, flagus={}, flagky={}, fit={})
@@ -78,6 +80,12 @@ def cloth(name, i, size=(128, 256)):
     return Image.fromarray(a, "RGBA")
 
 
+def crisp(im):
+    """西、北的布會寫深度，邊上半透明的像素擋住後面的窗、露出一圈黑點。所以邊要就有、不要就沒有，同原版"""
+    a = np.asarray(im).copy(); a[..., 3] = np.where(a[..., 3] > 127, 255, 0)
+    return Image.fromarray(a, "RGBA")
+
+
 def window_tiles(mat):
     """一種材料的 112 張窗圖與屬性，加上掀到一半的 168 張"""
     tiles, props, half = [], [], []
@@ -86,7 +94,9 @@ def window_tiles(mat):
             f = None if mat in (*CLOTH, "fit") else faces(mat, v, r)
             for i in range(8):
                 e, folded = "WENS"[i % 4], i >= 4; back = e in "ES"; n = (s * 2 + v) * 8 + i
-                draw = lambda grow, name: warp(f[back, grow], "N" if e in "NS" else "W", back, *r) if f else cloth(name, i)
+                def draw(grow, name):
+                    im = warp(f[back, grow], "N" if e in "NS" else "W", back, *r) if f else cloth(name, i)
+                    return im if back else crisp(im)
                 im = draw(int(folded), f"{'sheet' if mat == 'fit' and not folded else mat}_{n}")
                 tiles.append((f"{NAME}_{mat}_{n}", im, 0, 0))
                 props.append({"curtain" + e: "", "attached" + e: "", "CurtainSound": "Sheet", **LIGHT[mat], **({} if folded else {"IsClosedState": ""})})
@@ -121,7 +131,7 @@ def trim(name, im, ox, oy):
 
 def depth_sheet():
     y, x = np.mgrid[0:256, 0:128] + .5
-    d = np.hstack([start + way * x * 170 / 128 + y * 170 / 256 for start, way in PLANES]).clip(1, 255).astype("uint8")
+    d = np.hstack([a + (b - a) * way * (64 - x) / 64 + way * x * 170 / 128 + y * 170 / 256 for a, b, way in PLANES]).clip(1, 255).astype("uint8")
     return Image.fromarray(np.dstack([d, d, d, np.full_like(d, 255)]), "RGBA")
 
 
@@ -166,12 +176,13 @@ def build():
     tilesets += [(f"{NAME}_fit", windows["fit"][1]), (f"{NAME}_lift", windows["sheet"][1][4:8] + [{}] * 4)]
     with open(f"{MEDIA}/{NAME}_tiles.tiles", "wb") as f:
         f.write(pzfmt.write_tiles([dict(name=k, image=k + ".png", w=8, h=len(p) // 8, number=i + 1, tiles=p) for i, (k, p) in enumerate(tilesets)]))
+    # 從牆外看的東、南才照原版窗簾標 Translucent。標了就不寫深度，同一格裡後加的蓋在最上面；西、北標了會蓋住擺在窗前的家具。
+    # 西、北標 OpaquePixelsOnly：畫面縮放時邊上又會取到半透明，不畫那些（media/shaders/opaqueWithDepth.frag）
     text(COMMON + "/tileGeometry.txt", "tileGeometry\n{\n    VERSION = 2,\n\n" + "\n".join(tileset_block(f"{NAME}_{m}", (
-        f"        tile\n        {{\n            xy = {i % 8}x{i // 8},\n\n            properties\n            {{\n                Translucent = true,\n            }}\n        }}\n" for i in range(c))) for m, c in shown) + "}\n")
+        f"        tile\n        {{\n            xy = {i % 8}x{i // 8},\n\n            properties\n            {{\n                {('OpaquePixelsOnly', 'Translucent')[i % 2]} = true,\n            }}\n        }}\n" for i in range(c))) for m, c in shown) + "}\n")
     os.makedirs(COMMON + "/depthmaps", exist_ok=True); depth_sheet().save(f"{COMMON}/depthmaps/DEPTH_{NAME}_depth.png", optimize=True)
-    depth = [f"    {NAME}_{m}_{i} = {NAME}_depth_{i % 4},\n" for m, c in shown for i in range(c)]
     # 槽位 8 張都要：別的 MOD 的推拉門打開時，原版會改畫另一個方向的床單（IsoDoor.java:303-477）
-    depth += [f"    {NAME}_{k}_{i} = {NAME}_depth_{4 + i % 4},\n" for k in ("swing", "north", "west") for i in range(n)]
+    depth = [f"    {NAME}_{m}_{i} = {NAME}_depth_{i % 4},\n" for m, c in (*shown, *((k, n) for k in ("swing", "north", "west"))) for i in range(c)]
     text(COMMON + "/tileDepthTextureAssignments.txt", "tileDepthTextureAssignments\n{\n    VERSION = 1,\n\n" + "".join(depth) + "}\n")
     # 槽位平常是原版床單的模型；位置、角度、大小照原版 fixtures_windows_curtains_01_16～23
     text(COMMON + "/spriteModels.txt", "spriteModel\n{\n    VERSION = 1,\n\n" + tileset_block(f"{NAME}_swing", (

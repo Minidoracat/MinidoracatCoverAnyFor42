@@ -1991,8 +1991,8 @@ scenario("每一張圖塊都指定了深度圖，方向也對；深度圖自己�
         for i = 0, #W.M.SHAPES * 16 - 1 do want["MinidoracatCoverAny_" .. mat .. "_" .. i] = i % 4 end
     end
     for i = 0, 3 do want["MinidoracatCoverAny_lift_" .. i] = i end
-    for _, group in ipairs({ "swing", "north", "west" }) do -- 門的槽位也畫真的床單，8 張都要；後四張是門上的布
-        for i = 0, 511 do want["MinidoracatCoverAny_" .. group .. "_" .. i] = 4 + i % 4 end
+    for _, group in ipairs({ "swing", "north", "west" }) do -- 門的槽位也畫真的床單，8 張都要
+        for i = 0, 511 do want["MinidoracatCoverAny_" .. group .. "_" .. i] = i % 4 end
     end
     for line in io.lines(DEPTH) do
         local tile, other = line:match("^%s*(%S+)%s*=%s*(%S-),?%s*$")
@@ -2004,6 +2004,24 @@ scenario("每一張圖塊都指定了深度圖，方向也對；深度圖自己�
     end
     for tile in pairs(want) do wrong[#wrong + 1] = tile .. " 沒指定" end
     same(n, 896 + 4 + 3 * 512, "窗 896 張、掀到一半借用的 4 張、三組門的槽位各 512 張")
+    same(table.concat(wrong, " "), "", "一張不差")
+    return W
+end)
+
+-- 標了 Translucent 就不寫深度，同一格裡後加的蓋在最上面：從房間裡看的西、北標了，布會蓋住擺在窗前的家具
+scenario("從房間裡看的西、北靠深度排前後，從牆外看的東、南標 Translucent", function()
+    local W, n, wrong, group, tile, side = world("client"), 0, {}, nil, nil, nil
+    for line in io.lines((DEPTH:gsub("tileDepthTextureAssignments.txt", "tileGeometry.txt"))) do
+        group = line:match("^%s*name = (%S+),") or group
+        local column, row = line:match("^%s*xy = (%d+)x(%d+),")
+        if column then tile, side = group .. "_" .. (row * 8 + column), column % 2 end
+        local property = line:match("^%s*(%a+) = true,")
+        if property then
+            n = n + 1
+            if property ~= (side == 0 and "OpaquePixelsOnly" or "Translucent") then wrong[#wrong + 1] = tile end
+        end
+    end
+    same(n, 896 + 4, "窗的每一張，加上掀到一半借用的 4 張")
     same(table.concat(wrong, " "), "", "一張不差")
     return W
 end)

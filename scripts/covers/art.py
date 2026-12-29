@@ -266,34 +266,29 @@ def lift(c, mat, back, h0, h1, grow=1):
     soft = 0 if mat in PAPER else 10
     jx = jx + wob(90) * soft; jy = jy + wob(90) * soft
     px = lambda p: np.array([(1 - p[0] if back else p[0]) * W, (h1 - p[1]) / (h1 - h0) * H])
-    parts = [([px(p) for p in poly], px(f0), px(f1), k) for poly, f0, f1, k in tear(h0, h1, grow)]
-    masks = [np.asarray(_poly(c.size, poly)) > 0 for poly, *_ in parts]
-    take = lambda m, x, y: m[np.clip(y, 0, H - 1).astype(int), np.clip(x, 0, W - 1).astype(int)] & (x >= 0) & (x < W) & (y >= 0) & (y < H)
-    hole = np.zeros((H, W), bool)
-    for m in masks: hole |= m[np.clip(yy + jy, 0, H - 1).astype(int), np.clip(xx + jx, 0, W - 1).astype(int)]
+    poly, f0, f1, k = tear(h0, h1, grow); poly, f0, f1 = [px(p) for p in poly], px(f0), px(f1); cut = np.asarray(_poly(c.size, poly)) > 0
+    take = lambda x, y: cut[np.clip(y, 0, H - 1).astype(int), np.clip(x, 0, W - 1).astype(int)]; hole = take(xx + jx, yy + jy)
     out = a.copy(); out[hole] = 0
     if back: return Image.fromarray(out.clip(0, 255).astype("uint8"), "RGBA")
     base = np.array(BACK[mat], float); blend = KEEP[mat]
-    for m, (poly, f0, f1, k) in zip(masks, parts):
-        t = (f1 - f0) / np.linalg.norm(f1 - f0); n = np.array([-t[1], t[0]])
-        far = max(((p - f0) @ n for p in poly), key=abs); n = n * np.sign(far); far = abs(far)      # n＝摺線到洞那邊；翻過來在另一邊
-        d = -((xx - f0[0]) * n[0] + (yy - f0[1]) * n[1]); along = (xx - f0[0]) * t[0] + (yy - f0[1]) * t[1]
-        curl = d / k; sx = f0[0] + t[0] * along + n[0] * curl; sy = f0[1] + t[1] * along + n[1] * curl
-        flap = (d >= -1.5) & take(m, sx + jx, sy + jy)
-        if not flap.any(): continue
-        # 影子：往右下偏一點，貼著摺線深、遠處淡
-        s = Image.fromarray((flap * 210).astype("uint8")).filter(ImageFilter.GaussianBlur(11))
-        s = np.roll(np.asarray(s, float), (16, 9), (0, 1)); s[:16] = 0; s[:, :9] = 0
-        out[..., :3] *= (1 - .85 * s / 255 * (~hole))[..., None]
-        ix, iy = np.clip(sx, 0, W - 1).astype(int), np.clip(sy, 0, H - 1).astype(int)
-        tex = a[iy, ix, :3] * (1 - blend) + base * blend
-        r = np.clip(d / (far * k), 0, 1)
-        light = 1.16 - .34 * r ** 1.4 - .20 * np.exp(-((r - .10) / .05) ** 2) * (mat in PAPER)          # 摺線後面一道暗的凹痕
-        if mat not in PAPER: light = light + .10 * np.sin(along / W * 17 + r * 3)                        # 布垂著的褶
-        light = np.where(d < 6, 1.38, light)                                                             # 摺線反光
-        inner = np.asarray(Image.fromarray((flap * 255).astype("uint8")).filter(ImageFilter.MinFilter(7)), float) > 0
-        light = np.where(flap & ~inner & (d >= 6), .62, light)                                           # 邊緣厚度
-        out[flap, :3] = (tex * light[..., None])[flap]; out[flap, 3] = 255
+    t = (f1 - f0) / np.linalg.norm(f1 - f0); n = np.array([-t[1], t[0]])
+    far = max(((p - f0) @ n for p in poly), key=abs); n = n * np.sign(far); far = abs(far)      # n＝摺線到洞那邊；翻過來在另一邊
+    d = -((xx - f0[0]) * n[0] + (yy - f0[1]) * n[1]); along = (xx - f0[0]) * t[0] + (yy - f0[1]) * t[1]
+    curl = d / k; sx = f0[0] + t[0] * along + n[0] * curl; sy = f0[1] + t[1] * along + n[1] * curl; fx, fy = sx + jx, sy + jy
+    flap = (d >= -1.5) & take(fx, fy) & (fx >= 0) & (fx < W) & (fy >= 0) & (fy < H)
+    # 影子：往右下偏一點，貼著摺線深、遠處淡
+    s = Image.fromarray((flap * 210).astype("uint8")).filter(ImageFilter.GaussianBlur(11))
+    s = np.roll(np.asarray(s, float), (16, 9), (0, 1)); s[:16] = 0; s[:, :9] = 0
+    out[..., :3] *= (1 - .85 * s / 255 * (~hole))[..., None]
+    ix, iy = np.clip(sx, 0, W - 1).astype(int), np.clip(sy, 0, H - 1).astype(int)
+    tex = a[iy, ix, :3] * (1 - blend) + base * blend
+    r = np.clip(d / (far * k), 0, 1)
+    light = 1.16 - .34 * r ** 1.4 - .20 * np.exp(-((r - .10) / .05) ** 2) * (mat in PAPER)          # 摺線後面一道暗的凹痕
+    if mat not in PAPER: light = light + .10 * np.sin(along / W * 17 + r * 3)                        # 布垂著的褶
+    light = np.where(d < 6, 1.38, light)                                                             # 摺線反光
+    inner = np.asarray(Image.fromarray((flap * 255).astype("uint8")).filter(ImageFilter.MinFilter(7)), float) > 0
+    light = np.where(flap & ~inner & (d >= 6), .62, light)                                           # 邊緣厚度
+    out[flap, :3] = (tex * light[..., None])[flap]; out[flap, 3] = 255
     return Image.fromarray(out.clip(0, 255).astype("uint8"), "RGBA")
 
 
