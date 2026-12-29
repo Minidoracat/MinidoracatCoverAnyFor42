@@ -81,9 +81,17 @@ local function world(mode, sandbox, firstPerson)
     getTimestampMs = function() if not W.sameMs then clock = clock + 1 end return clock end
     function W.wait(ms) clock = clock + ms end
     getNumActivePlayers = function() return W.players or 1 end
-    KeybindId = { INTERACT = "Interact" }
-    isKeyDown = function(key) return W.key == key end
-    isShiftKeyDown = function() return W.shift == true end
+    -- 鍵盤：W.key＝手指按著的，W.shift＝Shift 按著。W.typing＝正在打字：引擎當作沒按，只有 Raw 看得到（GameKeyboard.java:96-130）
+    isShiftKeyDown = function() return not W.typing and W.shift == true end
+    GameKeyboard = { isKeyDownRaw = function(code)
+        assert(code < 256, "滑鼠鍵不在鍵盤的表裡")
+        return code == 18 and not W.mouse and W.key == "Interact"
+    end }
+    isMouseButtonDown = function(n) return n == 3 and W.mouse == true and W.key == "Interact" end -- W.mouse＝互動鍵改綁滑鼠側鍵
+    getCore = function() return {
+        getKey = function(_, name) return name == "Interact" and (W.mouse and 10003 or 18) or 0 end,
+        getAltKey = function() return 0 end,
+    } end
     sendClientCommand = function(_, module, command, args) W.commands = W.commands or {}; table.insert(W.commands, { module, command, args }) end
     W.zombies = {}
     Metabolics = {}
@@ -450,6 +458,9 @@ local function world(mode, sandbox, firstPerson)
     function Player:getUsername() return "p" end
     function Player:faceThisObjectAlt() end
     function Player:shouldBeTurning() return false end
+    function Player:isInteractButtonDown() return W.pad == true or not W.typing and W.key == "Interact" end -- W.pad＝按著手把的互動鍵
+    function Player:isIgnoreContextKey() return self.muted == true end
+    function Player:setIgnoreContextKey(v) self.muted = v end
     function W.player(x, y, items)
         local p = Player.make({ x = x + 0.5, y = y + 0.5, z = 0, inv = Inv.make({ list = {} }) })
         for t, n in pairs(items or {}) do for _ = 1, n do p.inv:AddItem(t) end end
@@ -478,22 +489,24 @@ local function world(mode, sandbox, firstPerson)
             elseif z.sq:isCouldSee() or z.head and z.head:isCouldSee() then z.target = p end
         end
     end
-    -- 引擎的互動鍵（IsoPlayer.java:3666-3701）：按滿半秒做一次，放開再做一次；做的那一刻 Shift 按著才是切換布。W.facing＝面前那片
+    -- 引擎的互動鍵（IsoPlayer.java:3666-3701）：按滿半秒做一次，放開再做一次；有做成才重新計時，不然每格都再試。旗標設著就不動手（4701-4703）。
+    -- 做的那一刻 Shift 按著是切換布，沒按是開關門窗（W.swung 數幾次）。W.facing＝面前那片
     local armed, since = false, 0
-    local function useKey()
-        local down, o = W.key == "Interact", W.facing
+    local function useKey(p)
+        local down, o = p:isInteractButtonDown(), W.facing
         if down and clock - since < 500 then armed = true return end
-        if armed and W.shift and o then
-            if instanceof(o, "IsoCurtain") then ISWorldObjectContextMenu.onOpenCloseCurtain(nil, o, 0) -- ISContextualActions.lua:32-58
-            elseif mode == "client" then sendClientCommand(nil, "object", "openCloseCurtain", { open = not o.up }) -- IsoDoor.java:2303-2329
-            else o:toggleCurtain() end
-        end
-        if armed or not down then armed, since = false, clock end
+        if W.typing then armed = false end
+        local did = armed and o ~= nil and not p.muted
+        if did and not isShiftKeyDown() then W.swung = (W.swung or 0) + 1
+        elseif did and instanceof(o, "IsoCurtain") then ISWorldObjectContextMenu.onOpenCloseCurtain(nil, o, 0) -- ISContextualActions.lua:32-58
+        elseif did and mode == "client" then sendClientCommand(p, "object", "openCloseCurtain", { open = not o.up }) -- IsoDoor.java:2303-2329
+        elseif did then o:toggleCurtain() end
+        if did or not down then armed, since = false, clock end
     end
     -- 一次玩家更新。leaked＝封包裡「不理人」的有幾隻
     function W.step(p)
         W.fire("OnPlayerUpdate", p)
-        useKey()
+        useKey(p)
         W.look(p)
         local queue = ISTimedActionQueue.getTimedActionQueue(p).queue
         local a = queue[1]
@@ -2396,56 +2409,61 @@ scenario("窺視：途中選蓋回去、點布或按互動鍵，布留在蓋著�
     return world("sp")
 end)
 
-scenario("窺視：Shift＋互動鍵不管按多久、途中有沒有瞄準，都只是不看了；放開後再按一次才真的掀開", function()
+scenario("窺視：Shift＋互動鍵不管按多久、途中做什麼、先放哪個鍵，都只是不看了；放開後再按一次才真的掀開", function()
     for _, mode in ipairs({ "sp", "client" }) do
         for _, door in ipairs({ false, true }) do
-            for _, held in ipairs({ 100, 700, 1200, 1700 }) do -- 引擎分別做 1、2、3、4 次
-                for _, cut in ipairs({ "", "aiming", "moving" }) do
-                    local case = string.format("%s，%s，按 %d 毫秒%s", mode, door and "門" or "窗", held, cut == "" and "" or "，途中 " .. cut)
-                    local W, chr, c, action = peeking(mode, door)
-                    local real, flips = false, 0 -- 多人的門：伺服器那份，和它真的打開過幾次
-                    W.facing = c
-                    local function frames(ms)
-                        for _ = 1, ms / 50 do
-                            W.wait(50)
-                            W.step(chr)
-                            for _, cmd in ipairs(W.commands or {}) do -- 伺服器照順序做，做完告訴大家（ClientCommands.lua:63-72）
-                                if cmd[1] == "object" and cmd[3].open ~= real then
-                                    real = cmd[3].open
-                                    c.up = real
-                                    if real then flips = flips + 1 end
+            for _, held in ipairs({ 100, 700, 1200 }) do -- 引擎分別做 1、2、3 次
+                for _, cut in ipairs({ "", "aiming", "moving", "typing" }) do
+                    for _, order in ipairs({ "先放互動鍵", "先放 Shift", "一起放", "放開時在打字" }) do
+                        local W, chr, c, action = peeking(mode, door)
+                        local real, asked, why = false, 0, nil -- 多人的門：伺服器那份、引擎叫伺服器切過幾次
+                        local function must(ok, what) if not ok then why = why or what end end
+                        W.facing = c
+                        local function frames(ms)
+                            for _ = 1, ms / 50 do
+                                W.wait(50)
+                                W.step(chr)
+                                for _, cmd in ipairs(W.commands or {}) do -- 伺服器照順序做，做完告訴大家（ClientCommands.lua:63-72）
+                                    if cmd[1] == "object" and cmd[2] == "openCloseCurtain" then
+                                        real, asked = cmd[3].open, asked + 1
+                                        c.up = real
+                                    end
                                 end
+                                W.commands = nil
+                                if action.finished then W.finish() end
+                                must(not chr.muted, "旗標沒有當格就還")
                             end
-                            W.commands = nil
-                            if action.finished then W.finish() end
                         end
+                        local function press(ms, how)
+                            W.key, W.shift = "Interact", true
+                            frames(50)
+                            if how and cut == "typing" then W.typing = true elseif how and cut ~= "" then chr[cut] = true end
+                            if how and cut ~= "" then frames(50) end
+                            W.typing, chr.aiming, chr.moving = nil, nil, nil
+                            frames(ms)
+                            if how == "放開時在打字" then W.typing = true; frames(50) end
+                            if how == "先放 Shift" then W.shift = nil else W.key = nil end
+                            if how == "一起放" then W.shift = nil end
+                            frames(50)
+                            W.key, W.shift = nil, nil
+                            frames(50)
+                            W.typing = nil
+                        end
+                        W.begin(action)
+                        frames(200)
+                        press(held, order)
+                        must(action.finished and not c:isCurtainOpen() and not real, "放開後布開著")
+                        must(asked == 0, "引擎叫伺服器動過")
+                        must(not W.swung, "引擎把門窗打開了")
+                        frames(600)
+                        must(not c:isCurtainOpen() and not real, "之後自己打開")
+                        press(100)
+                        must(c:isCurtainOpen() and (real or mode == "sp" or not door), "再按一次沒有真的掀開")
+                        press(100)
+                        must(not c:isCurtainOpen() and not real, "再按一次沒有蓋回去")
+                        must(#W.faults == 0, "引擎例外")
+                        same(why, nil, string.format("%s，%s，按 %d 毫秒，途中 %s，%s", mode, door and "門" or "窗", held, cut, order))
                     end
-                    local function press(ms)
-                        W.key, W.shift = "Interact", true
-                        frames(ms)
-                        W.key = nil
-                        frames(50)
-                        W.shift = nil
-                    end
-                    W.begin(action)
-                    frames(200)
-                    if cut ~= "" then
-                        W.key, W.shift = "Interact", true
-                        frames(50)
-                        chr[cut] = true
-                        frames(50)
-                        chr[cut] = nil
-                    end
-                    press(held)
-                    check(action.finished and not c:isCurtainOpen() and not real, case .. "：窺視結束，布蓋著")
-                    if cut == "" then same(flips, 0, case .. "：伺服器那份沒有開過") end
-                    frames(600)
-                    check(not c:isCurtainOpen() and not real, case .. "：之後也沒有自己打開")
-                    press(100)
-                    check(c:isCurtainOpen() and (real or mode == "sp" or not door), case .. "：再按一次，真的掀開")
-                    press(100)
-                    check(not c:isCurtainOpen() and not real, case .. "：再按一次，蓋回去")
-                    same(#W.faults, 0, case .. "：沒有引擎例外")
                 end
             end
         end
@@ -2453,68 +2471,112 @@ scenario("窺視：Shift＋互動鍵不管按多久、途中有沒有瞄準，�
     return world("sp")
 end)
 
-scenario("窺視：多人的門按 Shift＋互動鍵，放開才收", function()
-    -- 引擎只請伺服器「關上」，那邊本來就關著，什麼都不回（IsoDoor.java:2297-2333、ClientCommands.lua:63-72）；這裡只看得到鍵
-    local W, chr, d, first = peeking("client", true)
-    W.facing = d
-    local function start()
-        for _ = 1, 11 do W.wait(50); W.step(chr) end
-        local action = ISMinidoracatCoverAnyPeekAction:new(chr, d)
-        check(W.begin(action) and d.up, "開始窺視")
+scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", function()
+    for _, mode in ipairs({ "sp", "client" }) do
+        local W, chr, d, first = peeking(mode, true)
+        W.facing = d
+        local function start()
+            W.key, W.shift, W.typing, W.swung, chr.moving = nil, nil, nil, nil, true -- 上一次還在看的話，走開就收
+            for _ = 1, 12 do W.wait(50); W.step(chr) end
+            chr.moving = nil
+            local action = ISMinidoracatCoverAnyPeekAction:new(chr, d)
+            check(W.begin(action) and d.up, mode .. "：開始窺視")
+            W.step(chr)
+            return action
+        end
+        W.key, W.shift = "Interact", true
+        check(W.begin(first) and d.up, mode .. "：按著鍵的時候開始窺視")
+        W.key = nil
         W.step(chr)
-        return action
+        check(first.finished and not d.up, mode .. "：下一格就放開：也算")
+        local action = start()
+        W.key = "Interact"
+        W.step(chr)
+        W.key, W.shift = nil, true
+        W.step(chr)
+        check(action.finished and not d.up, mode .. "：放開的那一刻才按下 Shift：也算")
+        action = start()
+        W.shift = true
+        for _ = 1, 3 do W.step(chr) end
+        check(not action.finished, mode .. "：只按 Shift：繼續看")
+        W.typing, W.key = true, "Interact"
+        for _ = 1, 3 do W.step(chr) end
+        W.typing, W.key = nil, nil
+        W.step(chr)
+        check(not action.finished, mode .. "：打字時按到這兩個鍵：繼續看")
+        action = start()
+        W.key = "Interact"
+        W.step(chr)
+        W.key = nil
+        W.step(chr)
+        same(W.swung, 1, mode .. "：只按互動鍵：交給引擎，門打開")
+        d.open = true
+        W.step(chr)
+        check(action.finished and not d.up, mode .. "：門開了：蓋回去")
+        d.open = false
+        action = start()
+        chr.moving = true
+        W.step(chr)
+        chr.moving, W.commands = nil, nil
+        W.key, W.shift = "Interact", true
+        W.step(chr)
+        W.key = nil
+        W.step(chr)
+        check(action.finished and (d.up or W.commands and W.commands[1][3].open), mode .. "：剛收好又按一次：那是新的一次，真的掀開")
+        d.up = false
+        action = start()
+        W.key, W.shift = "Interact", true
+        W.step(chr)
+        chr.muted = true -- 教學、別的 MOD 也用這個旗標：按到一半他設的，我們不能替他還
+        W.step(chr)
+        W.key, W.shift = nil, nil
+        W.step(chr)
+        check(chr.muted, mode .. "：旗標是別人設的：留給他")
+        chr.muted = nil
+        for _, by in ipairs({ "mouse", "pad" }) do -- 互動鍵綁滑鼠側鍵，按著移到視窗上：引擎說沒按；手把的互動鍵配鍵盤的 Shift
+            action = start()
+            local function down(on)
+                if by == "pad" then W.pad = on else W.mouse, W.key = true, on and "Interact" or nil end
+            end
+            down(true)
+            W.shift, W.commands = true, nil
+            for _ = 1, 4 do W.wait(50); W.step(chr) end
+            W.typing = true
+            W.step(chr)
+            W.typing = nil
+            for _ = 1, 14 do W.wait(50); W.step(chr) end
+            down(nil)
+            W.step(chr)
+            W.shift, W.mouse = nil, nil
+            local asked = false
+            for _, cmd in ipairs(W.commands or {}) do asked = asked or cmd[1] == "object" end
+            check(action.finished and not d.up and not asked, mode .. "：" .. by .. "：按很久也只是不看了")
+        end
     end
-    W.key, W.shift = "Interact", true
-    check(W.begin(first) and d.up, "按著鍵的時候開始窺視")
-    W.key = nil
+    -- 按著的時候，隊友真的掀開同一片：放開鍵不能去關他的
+    local W, chr, d, action = peeking("client", true)
+    W.facing = d
+    W.begin(action)
     W.step(chr)
-    check(first.finished and not d.up, "下一次更新就放開：也算")
-    W.shift = nil
-    local action = start()
-    W.key, W.shift = "Interact", true
-    for _ = 1, 3 do W.step(chr) end
-    check(not action.finished and d.up, "還按著：不能先蓋，不然引擎會變成請伺服器「打開」")
-    W.key = nil
-    W.step(chr)
-    check(action.finished and not d.up, "放開：蓋回去")
-    W.shift = nil
-    action = start()
-    W.key = "Interact"
-    W.step(chr)
-    W.key, W.shift = nil, true
-    W.step(chr)
-    check(action.finished and not d.up, "放開的那一刻才按下 Shift：引擎也當成切換布")
-    W.shift = nil
-    action = start()
     W.key, W.shift = "Interact", true
     W.step(chr)
-    W.key, W.shift = nil, nil -- 打字的時候什麼鍵都讀不到，引擎那一下也不算
+    W.commands = nil
+    d.up = true
+    for _ = 1, 14 do W.wait(50); W.step(chr) end
+    W.key, W.shift = nil, nil
     W.step(chr)
-    check(not action.finished and d.up, "按到一半去打字：繼續看")
-    W.shift = true
-    for _ = 1, 3 do W.step(chr) end
-    W.shift = nil
-    check(not action.finished, "只按 Shift：繼續看")
+    check(d.up and W.commands == nil, "隊友真的掀開的：留著，什麼都不送")
+    -- 按著的時候死掉、換了新角色：旗標不留在舊的身上，新的照常
+    action = ISMinidoracatCoverAnyPeekAction:new(chr, d)
+    d.up = false
+    for _ = 1, 12 do W.wait(50); W.step(chr) end
+    W.begin(action)
     W.key, W.shift = "Interact", true
     W.step(chr)
-    W.shift = nil -- 先放開 Shift：引擎當成開門
-    W.step(chr)
-    W.key = nil
-    W.step(chr)
-    check(not action.finished, "先放開 Shift 再放開互動鍵：那是開門，交給引擎")
-    d.open = true
-    W.step(chr)
-    check(action.finished and not d.up, "門開了：蓋回去")
-    d.open = false
-    action = start()
-    W.key, W.shift = "Interact", true
-    W.step(chr)
-    chr.aiming = true
-    W.step(chr)
-    chr.aiming, d.md, W.commands = nil, { MinidoracatCoverAny = { m = "tarp", n = 1, t = 8 } }, nil
-    W.key = nil
-    W.step(chr)
-    same(W.commands and #W.commands, 1, "按到一半布被人換成另一片：只剩引擎自己送的那一下，不去關別人的")
+    action:stop()
+    local new = W.player(10, 10)
+    W.step(new)
+    check(not chr.muted and not new.muted, "換了角色：旗標兩邊都沒留")
     return W
 end)
 
@@ -2714,19 +2776,19 @@ scenario("窺視：布一格一格掀開，蓋回去倒著播", function()
         W.wait(-300)
         rest(W, chr)
         same(look(), 0, kind .. "：時鐘往回調，最後還是蓋好的樣子")
-        if kind ~= "window" then -- 按住 Shift＋互動鍵超過半秒：引擎切兩次，第二次切開的當場蓋回去，動畫照樣播完
-            chr.moving = false
-            rest(W, chr)
-            W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, cover))
-            W.step(chr); W.wait(500); W.step(chr)
-            W.facing, W.key, W.shift = cover, "Interact", true
-            for _ = 1, 12 do W.wait(50); W.step(chr) end
-            W.key = nil
-            W.wait(50); W.step(chr)
-            check(not cover:isCurtainOpen(), kind .. "：按住超過半秒，布還是蓋著")
-            same(look(), 2, kind .. "：放開鍵那一刻，蓋回去的動畫接著播")
-            W.shift, W.facing = nil, nil
-        end
+        -- 按住 Shift＋互動鍵：按下去就開始蓋回去，播完不再動，按再久也一樣
+        chr.moving = false
+        rest(W, chr)
+        W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, cover))
+        W.step(chr); W.wait(500); W.step(chr)
+        W.facing, W.key, W.shift = cover, "Interact", true
+        W.wait(50); W.step(chr)
+        check(not cover:isCurtainOpen() and look() == 3, kind .. "：按下去就開始蓋回去")
+        for _ = 1, 24 do W.wait(50); W.step(chr) end
+        same(look(), 0, kind .. "：按著的時候播完，沒有再打開")
+        W.key, W.shift, W.facing = nil, nil, nil
+        W.step(chr)
+        same(look(), 0, kind .. "：放開也不動")
         -- 存檔、又看一次、布被撕掉重貼：都不會停在半路
         chr.moving = false
         rest(W, chr)

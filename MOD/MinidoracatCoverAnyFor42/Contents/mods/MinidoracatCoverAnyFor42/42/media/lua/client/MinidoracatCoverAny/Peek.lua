@@ -17,9 +17,8 @@ local LIFT = 110 -- 毫秒：布掀到一半的三格，每格停多久。姿勢
 
 local peek = nil -- 正在窺視的動作；布蓋回去之後還留著 TAIL 毫秒
 local hidden = {} -- 這次更新裡動過手腳、還沒還原的殭屍或格子
--- 途中按下互動鍵的那次窺視，留到放開鍵為止：整次按壓都算「不看了」。引擎按滿半秒就切一次、放開再切一次（IsoPlayer.java:3672-3701），
--- 第一次把布蓋回去，第二次就會變成真的掀開
-local press = nil
+local press = nil -- 窺視收走的那次互動鍵是誰按的，到他真的放開為止
+local ours = false -- 「不理互動鍵」的旗標是不是我們這一格設的
 
 ISMinidoracatCoverAnyPeekAction = ISBaseTimedAction:derive("ISMinidoracatCoverAnyPeekAction")
 local Action = ISMinidoracatCoverAnyPeekAction
@@ -125,6 +124,34 @@ local function restore()
     end
 end
 
+-- 窺視時按 Shift＋互動鍵，意思是不看了，整次按壓只有這個意思。引擎按滿半秒就切一次布，之後每半秒、放開時都再切（IsoPlayer.java:3672-3701），
+-- 切到第二次就是真的掀開，多人還直接叫伺服器做。所以到放開為止都不給它：這裡比它早（2286、2351），它看到這個旗標就不動手（4702）。
+-- 旗標每格借、OnTick 就還：點門點窗也看它（ISObjectClickHandler.lua:193），教學和別的 MOD 也會設
+local function mute(p)
+    if peek and p == peek.character then
+        local down = p:isInteractButtonDown()
+        if (down or peek.down) and isShiftKeyDown() and not peek.closing then press, peek.over = p, true end
+        peek.down = down
+    end
+    if p == press and not p:isIgnoreContextKey() then
+        p:setIgnoreContextKey(true)
+        ours = true
+    end
+end
+
+-- 手指還按著嗎。打字時、滑鼠移到視窗上時，引擎會說沒有，回來又算一次新的按壓（GameKeyboard.java:122-130）
+local function held(key)
+    if key < 10000 then return GameKeyboard.isKeyDownRaw(key) end
+    return isMouseButtonDown(key - 10000)
+end
+
+local function unmute()
+    if not press then return end
+    if ours then press:setIgnoreContextKey(false) end
+    ours = false
+    if not (press:isInteractButtonDown() or held(getCore():getKey("Interact")) or held(getCore():getAltKey("Interact"))) then press = nil end
+end
+
 -- 布掀開、蓋回去各播三格（Look.lua）。只是畫面：開合在 start、close 當下就改好了，引擎也當下就換成開好（蓋好）的圖，
 -- 所以那兩個地方改完要馬上叫一次，不然會先閃一格
 local function animate()
@@ -175,9 +202,9 @@ function Action:start()
     self.hole = { x = sq:getX(), y = sq:getY(), north = self.cover:isNorth() }
     self.known = seen(self.character)
     self.closing = nil
+    self.down = self.character:isInteractButtonDown() -- 開始之前就按著的，放開那一下也要收走
     self.at, self.pos, self.drawn = getTimestampMs(), 0, nil
     peek = self
-    if isKeyDown(KeybindId.INTERACT) then press = self end
     -- 單機開窗簾會讓這一區在一秒內先存一次（IsoCurtain.java:418、IsoChunkMap.java:248）。留個記號，當掉後讀檔時蓋回去（World.lua）
     if not isClient() then M.coverOf(self.cover).peek = true end
     show(self.cover, true)
@@ -205,10 +232,6 @@ end
 
 function Action:update()
     restore()
-    -- 多人時門上的布按 Shift＋互動鍵，引擎只請伺服器「關上」（IsoPlayer.java:4683-4685），那邊本來就關著，什麼都不會回。
-    -- 它在放開鍵的那一次更新送，比這裡早（IsoPlayer.java:2351、3666-3697）：看到放開才收，太早收它會變成請伺服器「打開」。
-    -- 放開那一刻 Shift 按著才算，和引擎一樣（IsoPlayer.java:5411）
-    if isKeyDown(KeybindId.INTERACT) then press = self elseif press == self and isShiftKeyDown() then self.over = true end
     if self.closing or self.over or self.character:isPlayerMoving() or self:left()
         or not self:there() or not self.cover:isCurtainOpen() or not M.canPeek(self.cover) then
         self:close()
@@ -234,12 +257,12 @@ function Action:new(character, cover)
     return o
 end
 
--- 窺視時按互動鍵、點布，意思是不看了。原版排的是「切換」，輪到它時窺視已經自己蓋回去，再切一次就變成真的掀開：
--- 所以不讓它排，直接結束窺視。選單的「蓋回去」在 Menu.lua，多人的門在上面的 update
+-- 窺視時點布、選「蓋回去」，意思也是不看了。原版排的是「切換」，輪到它時窺視已經自己蓋回去，再切一次就變成真的掀開：
+-- 所以不讓它排，直接結束窺視。按鍵在上面的 mute
 local function over(o)
-    local watching = peek and not peek.closing and peek.cover == o
-    if watching then peek.over = true end
-    return watching or press ~= nil and press.cover == o
+    if not peek or peek.closing or peek.cover ~= o then return false end
+    peek.over = true
+    return true
 end
 local toggle, later = ISWorldObjectContextMenu.onOpenCloseCurtain, ISTimedActionQueue.addGetUpAndThen
 function ISWorldObjectContextMenu.onOpenCloseCurtain(worldobjects, o, player)
@@ -249,23 +272,9 @@ function ISTimedActionQueue.addGetUpAndThen(character, action)
     if action.Type ~= "ISOpenCloseCurtain" or not over(action.item) then later(character, action) end
 end
 
--- 門上的布由引擎自己切，攔不到：窺視收掉之後又被同一次按鍵切開的，這裡蓋回去。畫面和視線都在這之後才更新，看不出來
-local function guard()
-    if not press then return end
-    local down, o = isKeyDown(KeybindId.INTERACT), press.cover
-    if press.closing and instanceof(o, "IsoDoor") and press:there() then
-        if not isClient() then
-            if o:isCurtainOpen() then o:setCurtainOpen(false) end
-        elseif not down and isShiftKeyDown() then -- 引擎剛請伺服器「打開」：緊接著請它關上（ClientCommands.lua:63-72）
-            sendClientCommand(press.character, "object", "openCloseCurtain",
-                { x = o:getX(), y = o:getY(), z = o:getZ(), index = o:getObjectIndex(), open = false })
-        end
-    end
-    if not down then press = nil end
-end
-
+Events.OnPlayerUpdate.Add(mute)
 Events.OnPlayerUpdate.Add(hide)
-Events.OnTick.Add(guard)
+Events.OnTick.Add(unmute)
 Events.OnTick.Add(restore)
 Events.OnTick.Add(animate)
 -- 存檔時布要是蓋著的，圖也要是。這個事件在存地圖之前（GameWindow.java:1033）
