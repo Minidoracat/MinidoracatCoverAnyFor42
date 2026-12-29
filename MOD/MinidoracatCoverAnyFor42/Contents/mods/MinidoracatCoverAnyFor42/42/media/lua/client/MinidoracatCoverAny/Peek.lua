@@ -3,7 +3,8 @@
 -- （伺服器和別人那邊一直蓋著），每次玩家更新時，輪到殭屍看人之前先讓「只能從這個洞看到你」的殭屍不理人，看完馬上還原。
 -- 順序（IsoPlayer.java:2070-2079、2286）：OnPlayerUpdate → 殭屍看人 → 動作的 update → 送殭屍封包 → OnTick
 require "TimedActions/ISBaseTimedAction"
-require "TimedActions/ISOpenCloseCurtain"
+require "TimedActions/ISTimedActionQueue"
+require "ISUI/ISWorldObjectContextMenu"
 require "MinidoracatCoverAny/Core"
 
 local M = MinidoracatCoverAny
@@ -80,7 +81,7 @@ local function hide(p)
     if not peek or p ~= peek.character then return end
     if peek.closing then
         local now = getTimestampMs()
-        peek.tail = peek.tail - math.min(now - peek.closing, FRAME)
+        peek.tail = peek.tail - math.max(0, math.min(now - peek.closing, FRAME)) -- 系統時鐘可能往回調
         peek.closing = now
         if peek.tail <= 0 then
             peek = nil
@@ -121,7 +122,8 @@ local function animate()
     local step = (now - peek.at) / LIFT
     peek.at, peek.pos = now, peek.pos + (peek.closing and -step or step)
     local k = math.floor(peek.pos) + 1
-    if k < 1 or k > 3 or not peek:there() then k, peek.pos = 0, nil end
+    -- 播完了、換過一片了、蓋回去的途中又開了（伺服器說它真的掀開著，或自己馬上又掀）：照現在的開合畫
+    if k < 1 or k > 3 or not peek:there() or peek.closing and peek.cover:isCurtainOpen() then k, peek.pos = 0, nil end
     if k ~= peek.drawn then M.lift(peek.cover, k) end
     peek.drawn = k
 end
@@ -190,7 +192,7 @@ function Action:close()
     animate()
     if isClient() then
         local sq = self.cover:getSquare()
-        sendClientCommand(self.character, M.KEY, "peeked", { x = sq:getX(), y = sq:getY(), z = sq:getZ(), index = self.cover:getObjectIndex() })
+        sendClientCommand(self.character, M.KEY, "peeked", { x = sq:getX(), y = sq:getY(), z = sq:getZ(), t = self.t })
     else
         M.coverOf(self.cover).peek = nil
     end
@@ -198,9 +200,13 @@ end
 
 function Action:update()
     restore()
-    if self.closing or self.character:isPlayerMoving() or self:left()
+    -- 多人時門上的布按 Shift＋互動鍵，引擎只請伺服器「關上」（IsoPlayer.java:4683-4685），那邊本來就關著，什麼都不會回。
+    -- 它在放開鍵的那一次更新送，比這裡早（IsoPlayer.java:2351、3666-3697）：看到放開才收，太早收它會變成請伺服器「打開」
+    local down = isKeyDown(KeybindId.INTERACT)
+    if self.held and not down then self.over = true end
+    self.held = down and isShiftKeyDown()
+    if self.closing or self.over or self.character:isPlayerMoving() or self:left()
         or not self:there() or not self.cover:isCurtainOpen() or not M.canPeek(self.cover) then
-        self.queued = queued(self.character)
         self:close()
         self:forceComplete()
     end
@@ -224,16 +230,19 @@ function Action:new(character, cover)
     return o
 end
 
--- 窺視時選「蓋回去」、點布、按互動鍵：原版排的是「切換」，窺視自己已經先蓋回去，再切一次就變成真的掀開。
--- 不能只說它無效：長度 0 的動作無效也照做（IsoGameCharacter.java:9205-9209）。只略過讓窺視結束的那一次，蓋好之後才按的照做
-local begin = ISOpenCloseCurtain.begin
-function ISOpenCloseCurtain:begin()
-    if peek and peek.queued and peek.cover == self.item then
-        peek.queued = nil
-        ISTimedActionQueue.getTimedActionQueue(self.character):onCompleted(self)
-    else
-        begin(self)
-    end
+-- 窺視時按互動鍵、點布，意思是不看了。原版排的是「切換」，輪到它時窺視已經自己蓋回去，再切一次就變成真的掀開：
+-- 所以不讓它排，直接結束窺視。選單的「蓋回去」在 Menu.lua，多人的門在上面的 update
+local function over(o)
+    if not peek or peek.closing or peek.cover ~= o then return false end
+    peek.over = true
+    return true
+end
+local toggle, later = ISWorldObjectContextMenu.onOpenCloseCurtain, ISTimedActionQueue.addGetUpAndThen
+function ISWorldObjectContextMenu.onOpenCloseCurtain(worldobjects, o, player)
+    if not over(o) then toggle(worldobjects, o, player) end
+end
+function ISTimedActionQueue.addGetUpAndThen(character, action)
+    if action.Type ~= "ISOpenCloseCurtain" or not over(action.item) then later(character, action) end
 end
 
 Events.OnPlayerUpdate.Add(hide)

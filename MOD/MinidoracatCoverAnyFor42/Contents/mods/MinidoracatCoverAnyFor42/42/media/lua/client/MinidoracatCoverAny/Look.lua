@@ -13,7 +13,8 @@ for i, shape in ipairs(M.SHAPES) do ORDER[shape] = i - 1 end
 local FULL = #M.SHAPES * 16
 local SETS = { fit = 16 }
 for _, info in pairs(M.INFO) do SETS[info.art] = info.base end
--- 窺視時掀到一半的三格不做成圖塊：圖塊的圖一進世界就全部載入。窗輪流借這 4 張空的（西東北南），圖要用才從圖包讀
+-- 窺視時掀到一半的三格不做成圖塊：圖塊的圖一進世界就全部載入。窗借這幾張空的，每套圖 8 張，圖要用才從圖包讀。
+-- 分成蓋著 4 張、掀開 4 張：單機隨時會把附近存一次（IsoChunkMap.java:248），撞上正在播的那三分之一秒，寫進去的編號也要和開合一致
 local LIFT = TILE .. "lift_"
 
 -- 兩款花樣照位置輪流，隔壁一定不同
@@ -35,8 +36,8 @@ Events.OnLoadedTileDefinitions.Add(function(manager)
         local last = map:get(TILE .. art .. "_" .. (FULL - 1))
         ok = ok and last ~= nil and not last:hasNoTextures()
         for n = 0, FULL - 1 do report(TILE .. art .. "_" .. n, base + n % 8) end
+        for n = 0, art == "fit" and -1 or 7 do report(LIFT .. art .. "_" .. n, base + n) end
     end
-    for side = 0, 3 do report(LIFT .. side, 44 + side) end
     ready = ok
     if not ok then print("[MinidoracatCoverAnyFor42] tiles are missing; covers will look like vanilla curtains") end
 end)
@@ -124,7 +125,7 @@ local function sweep()
         M.look(left < windows:size() and windows:get(left):HasCurtains() or nil)
     end
 end
-Events.LoadChunk.Add(function() if not isClient() then left = -1 end end)
+Events.LoadChunk.Add(function() if not isClient() and M.fitsSheet(nil) then left = -1 end end)
 Events.OnContainerUpdate.Add(function() stale = true end)
 
 -- 門 ------------------------------------------------------------------------------------------------
@@ -291,16 +292,10 @@ function M.lift(o, k)
         s.lift = k
         skin(s)
     elseif d and luautils.stringStarts(group, "MinidoracatCoverAny") then
-        local at, name = place(d, o, n % 4), TILE .. M.INFO[d.m].art .. "_"
-        if k == 0 then
-            o:setSprite(getSprite(name .. (o:isCurtainOpen() and at + 4 or at)))
-        else
-            local lift = getSprite(LIFT .. n % 4)
-            lift:LoadSingleTexture(name .. at .. "_" .. k)
-            lift:getProperties():Clear() -- 透進來的光每種材料不同，跟著蓋著的那張（LightingJNI.java:645-672）
-            lift:getProperties():AddProperties(getSprite(name .. at):getProperties())
-            o:setSprite(lift)
-        end
+        local look, at, up = M.INFO[d.m].art .. "_", place(d, o, n % 4), o:isCurtainOpen() and 4 or 0
+        local sprite = getSprite(k == 0 and TILE .. look .. at + up or LIFT .. look .. n % 4 + up)
+        if k > 0 then sprite:LoadSingleTexture(TILE .. look .. at .. "_" .. k) end
+        o:setSprite(sprite)
         o:invalidateRenderChunkLevel(DIRTY)
     end
 end

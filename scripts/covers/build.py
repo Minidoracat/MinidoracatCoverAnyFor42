@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy", "pillow", "scipy"]
 # ///
-"""產生 MOD 裡全部的圖、圖塊定義、模型腳本與開口尺寸表。這些檔都不手改，改這裡再重跑（約 1.5 分鐘）：
+"""產生 MOD 裡全部的圖、圖塊定義、模型腳本與開口尺寸表。這些檔都不手改，改這裡再重跑（約 3 分鐘）：
 
     uv run scripts/covers/build.py [--preview]        --preview 另存預覽圖到 temp/
 
@@ -14,7 +14,7 @@
   MinidoracatCoverAny_fit          窗上的原版床單，編號同上：蓋著和床單同一張圖，打開是收到旁邊
   MinidoracatCoverAny_door_<材料>  推拉門與車庫門的圖，只在圖包裡：(哪一種*2+花樣)*8，種類見 FLAT
   MinidoracatCoverAny_swing／_north／_west  門的「槽位」：3D 旋轉門、北向平面、西向平面；內容在遊戲裡才換
-  MinidoracatCoverAny_lift         窺視時窗上的布掀到一半，西東北南各一張空的，內容在遊戲裡才換
+  MinidoracatCoverAny_lift_<材料>  窺視時窗上的布掀到一半，8 張空的，內容在遊戲裡才換；屬性都照蓋著的，透光才不會跳
 掀到一半的三格只在圖包裡：窗 <材料>_<蓋著那張的編號>_<第幾格>、推拉門與車庫門 door_<材料>_<編號>_<第幾格>。
 圖塊用的圖一進世界就全部載入；只在圖包裡的，用到哪一頁才載入哪一頁，所以照材料分頁
   MinidoracatCoverAny_depth        深度圖，上面每一張都借它的；遊戲裡沒有這種圖塊
@@ -169,11 +169,11 @@ def build():
     mark = (f"{NAME}_depth_0", Image.new("RGBA", (1, 1), "black"), 0, 0)       # 圖包裡沒有這一組的圖，引擎就不讀它的深度圖（tileDepth/TileDepthTextures.java:83-85、105-121）
     sheets = pages([t for m in sets for t in windows[m][0]] + [mark], 0)
     for m in MATS: sheets += pages(doors[m] + windows[m][2], len(sheets))
-    count = len(RECT) * 2 * 8; shown = [*((m, count) for m in sets), ("lift", 4)]
+    count = len(RECT) * 2 * 8; shown = [*((m, count) for m in sets), *((f"lift_{m}", 8) for m in MATS)]
     os.makedirs(MEDIA + "/texturepacks", exist_ok=True)
     with open(f"{MEDIA}/texturepacks/{NAME}.pack", "wb") as f: f.write(pzfmt.write_pack(sheets))
     n = SLOTS * 8; tilesets = [(f"{NAME}_{m}", windows[m][1]) for m in MATS] + [(f"{NAME}_{k}", [{}] * n) for k in ("swing", "north", "west")]
-    tilesets += [(f"{NAME}_fit", windows["fit"][1]), (f"{NAME}_lift", windows["sheet"][1][4:8] + [{}] * 4)]
+    tilesets += [(f"{NAME}_fit", windows["fit"][1]), *((f"{NAME}_lift_{m}", windows[m][1][:4] * 2) for m in MATS)]
     with open(f"{MEDIA}/{NAME}_tiles.tiles", "wb") as f:
         f.write(pzfmt.write_tiles([dict(name=k, image=k + ".png", w=8, h=len(p) // 8, number=i + 1, tiles=p) for i, (k, p) in enumerate(tilesets)]))
     # 從牆外看的東、南才照原版窗簾標 Translucent。標了就不寫深度，同一格裡後加的蓋在最上面；西、北標了會蓋住擺在窗前的家具。
@@ -189,14 +189,14 @@ def build():
         f"        tile\n        {{\n            xy = {i % 8} {i // 8},\n            modelScript = Base.{'SheetDoorClosed' if i % 8 < 4 else 'SheetDoorOpen'},\n            translate = 0.0000 1.9137 -0.4531,\n"
         f"            rotate = 180.0000 0.0000 180.0000,\n            scale = 1.7000,\n        }}\n" for i in range(n))) + "}\n")
     models = ""; skins, meshes = f"{MEDIA}/textures/{NAME}", MEDIA + "/models_X/IsoObject"; os.makedirs(skins, exist_ok=True)
-    for f in glob.glob(skins + "/*.png") + glob.glob(f"{meshes}/{NAME}*_*.fbx"): os.remove(f)
+    old = {os.path.normpath(f) for f in glob.glob(skins + "/*.png") + glob.glob(f"{meshes}/{NAME}*_*.fbx")}      # 全部換好才刪用不到的：中途缺檔停下來，原本的還在
     for m in sets:
         src = "sheet" if m == "fit" else m
         for v in (0, 1):
             if src not in CLOTH:
                 t = Image.new("RGB", (512, 512))   # 左半正面、右半背面。州徽放高一點：半玻璃門只用得到上面 55%
                 for back in (0, 1): t.paste(panel(m, v, .88, 2.18, bool(back), seal=.27).convert("RGB").resize((256, 512), Image.LANCZOS), (256 * back, 0))
-                t.save(f"{skins}/{m}{v}.png", optimize=True)
+                t.save(f"{skins}/{m}{v}.png", optimize=True); old.discard(os.path.normpath(f"{skins}/{m}{v}.png"))
             for shape in ("Long", "Half"):
                 for state in ("", "Folded") if m == "fit" else ("", 1, 2, 3, "Folded"):
                     mesh, skin = f"{NAME}{shape}{state}", f"{m}{v}"
@@ -204,8 +204,10 @@ def build():
                         pose = {"": "shut", "Folded": "aside" if m == "fit" else "open"}.get(state, state)
                         mesh = f"{NAME}{shape}_{src}_{pose}"; skin = f"{shape}_{src}_{'shut' if state in (1, 2, 3) else pose}{v if src == 'sheet' else 0}"
                         shutil.copy(f"{ART}/{mesh}.fbx", meshes); Image.open(f"{ART}/{NAME}{skin}.png").convert("RGB").resize((256, 512), Image.BOX).save(f"{skins}/{skin}.png", optimize=True)
+                        old -= {os.path.normpath(f"{meshes}/{mesh}.fbx"), os.path.normpath(f"{skins}/{skin}.png")}
                     models += f"    model {NAME}{shape}{state}_{m}{v}\n    {{\n        mesh = IsoObject/{mesh}|{mesh},\n        texture = {NAME}/{skin},\n        static = true,\n        scale = 0.6667,\n        undoCoreScale = true,\n    }}\n"
     text(f"{MEDIA}/scripts/{NAME}_models.txt", "module Base\n{\n" + models + "}\n")
+    for f in old: os.remove(f)
     order = list(RECT); by = {}
     for name, s in json.load(open(HERE + "/openings.json", encoding="utf-8")).items():
         ts, i = name.rsplit("_", 1); by.setdefault(ts, {})[int(i)] = order.index(s)

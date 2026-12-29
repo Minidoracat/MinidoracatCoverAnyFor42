@@ -8116,7 +8116,7 @@ tileGeometry
 
     tileset
     {
-        name = MinidoracatCoverAny_lift,
+        name = MinidoracatCoverAny_lift_news,
 
         tile
         {
@@ -8148,6 +8148,510 @@ tileGeometry
         tile
         {
             xy = 3x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+    }
+
+    tileset
+    {
+        name = MinidoracatCoverAny_lift_card,
+
+        tile
+        {
+            xy = 0x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+    }
+
+    tileset
+    {
+        name = MinidoracatCoverAny_lift_bag,
+
+        tile
+        {
+            xy = 0x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+    }
+
+    tileset
+    {
+        name = MinidoracatCoverAny_lift_sheet,
+
+        tile
+        {
+            xy = 0x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+    }
+
+    tileset
+    {
+        name = MinidoracatCoverAny_lift_tarp,
+
+        tile
+        {
+            xy = 0x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+    }
+
+    tileset
+    {
+        name = MinidoracatCoverAny_lift_flagus,
+
+        tile
+        {
+            xy = 0x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+    }
+
+    tileset
+    {
+        name = MinidoracatCoverAny_lift_flagky,
+
+        tile
+        {
+            xy = 0x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x0,
 
             properties
             {

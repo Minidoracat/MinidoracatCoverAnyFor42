@@ -101,6 +101,7 @@ Both are in the right-click menu under "Window" or "Door". For empty window fram
 [h3]Before you peek[/h3]
 [list]
 [*] [b]Too close[/b]: zombies within 2 tiles of the opening may still notice you.
+[*] [b]A zombie is already after you[/b]: others on the same tile as it may spot you too, just as the cover drops back.
 [*] [b]Noise[/b]: it still attracts zombies.
 [*] [b]Split screen with two players[/b]: "Peek Outside" isn't available.
 [/list]

@@ -260,21 +260,25 @@ end
 -- 所以結束時問一次：真的掀開著就把狀態再送一遍。這裡不改布
 local asked = {} -- 玩家 → 上次問的時間
 Events.OnClientCommand.Add(function(module, command, player, args)
-    if module ~= M.KEY or command ~= "peeked" or type(args) ~= "table" then return end
-    for _, name in ipairs({ "x", "y", "z", "index" }) do
+    if module ~= M.KEY or command ~= "peeked" or type(args) ~= "table" or not M.allowPeek() then return end
+    for _, name in ipairs({ "x", "y", "z", "t" }) do
         local n = args[name]
         if type(n) ~= "number" or n * 0 ~= 0 or math.floor(n) ~= n then return end -- n * 0：擋掉無限大和 NaN
     end
-    -- 重送是送給每個人的：只理就在旁邊的，也不讓人一直問（正常的兩次窺視至少隔 500 毫秒）
+    -- 重送是送給每個人的：只理就在旁邊的，也不讓人一直問（正常的兩次窺視至少隔 500 毫秒，網路會讓它們靠近一點）
     local name, now = player:getUsername(), getTimestampMs()
     if math.abs(player:getX() - args.x) > 5 or math.abs(player:getY() - args.y) > 5 or math.floor(player:getZ()) ~= args.z
         or now - (asked[name] or 0) < 100 then return end
     asked[name] = now
     local sq = getCell():getGridSquare(args.x, args.y, args.z)
-    local list = sq and sq:getObjects()
-    local o = list and args.index >= 0 and args.index < list:size() and list:get(args.index) or nil
-    if not M.coverOf(o) or not o:isCurtainOpen() then return end
-    if instanceof(o, "IsoDoor") then o:transmitSetCurtainOpen(true) else o:syncIsoObject(false, 1, nil) end
+    local list = sq and sq:getSpecialObjects()
+    for i = 0, list and list:size() - 1 or -1 do
+        local o = list:get(i)
+        local d = M.coverOf(o)
+        if d and d.t == args.t and o:isCurtainOpen() then -- 認是不是同一片，不認排第幾個：途中釘了木板，順序就變了
+            if instanceof(o, "IsoDoor") then o:transmitSetCurtainOpen(true) else o:syncIsoObject(false, 1, nil) end
+        end
+    end
 end)
 
 Events.OnTick.Add(inspect)

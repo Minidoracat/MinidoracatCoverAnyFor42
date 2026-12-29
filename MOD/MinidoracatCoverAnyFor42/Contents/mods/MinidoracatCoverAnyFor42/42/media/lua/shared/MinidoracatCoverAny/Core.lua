@@ -163,16 +163,17 @@ function M.canHang(chr, o, mat)
     return mat == nil or M.sticks(o, mat)
 end
 
--- 原版床單要不要畫成這個開口的大小（只有客戶端問）。裝了 Fitted Sheets，窗上的由它換成自己的物件，我們只管門
+-- 原版床單要不要畫成這個開口的大小（只有客戶端問；o 給 nil＝問窗）。裝了 Fitted Sheets，窗上的由它換成自己的物件，我們只管門
 function M.fitsSheet(o)
     return option("FitSheets") and (instanceof(o, "IsoDoor") or not FittedSheets)
 end
 
--- 這片遮布能不能拿來窺視（只有客戶端問）。分割畫面不給：引擎把殭屍的「不理人」記在殭屍身上，會連另一個玩家也不理。
--- 設定直接問引擎：單人玩到一半改沙盒，SandboxVars 停在舊值（ISServerSandboxOptionsUI.lua:738-740）
+-- 能不能窺視的設定。直接問引擎：單人玩到一半改沙盒，SandboxVars 停在舊值（ISServerSandboxOptionsUI.lua:738-740）
+function M.allowPeek() return getSandboxOptions():getOptionByName("MinidoracatCoverAny.AllowPeek"):getValue() end
+
+-- 這片遮布能不能拿來窺視（只有客戶端問）。分割畫面不給：引擎把殭屍的「不理人」記在殭屍身上，會連另一個玩家也不理
 function M.canPeek(o)
-    return getSandboxOptions():getOptionByName("MinidoracatCoverAny.AllowPeek"):getValue() and getNumActivePlayers() == 1
-        and not (instanceof(o, "IsoDoor") and o:IsOpen())
+    return M.allowPeek() and getNumActivePlayers() == 1 and not (instanceof(o, "IsoDoor") and o:IsOpen())
 end
 
 local function slidePiece(x, y, z, north)
