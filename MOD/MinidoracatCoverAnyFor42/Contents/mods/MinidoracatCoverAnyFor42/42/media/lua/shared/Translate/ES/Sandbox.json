@@ -11,5 +11,7 @@
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "El periódico necesita cristal",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Si está activado, el periódico solo se pega a un cristal sin romper y se cae cuando el cristal se rompe. Si está desactivado, también se puede poner en marcos de ventana vacíos, ventanas rotas y puertas con barrotes.",
     "Sandbox_MinidoracatCoverAny_AllowPeek": "Permitir espiar",
-    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Si está activado, las puertas y ventanas tapadas tienen la opción «Espiar fuera»: ves el exterior sin que los zombis te descubran. Si está desactivado, hay que levantar la cubierta para mirar, y los zombis también te ven."
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Si está activado, las puertas y ventanas tapadas tienen la opción «Espiar fuera»: ves el exterior sin que los zombis te descubran. Si está desactivado, hay que levantar la cubierta para mirar, y los zombis también te ven.",
+    "Sandbox_MinidoracatCoverAny_FitSheets": "Sábanas a medida",
+    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "Si está activado, las sábanas de las ventanas y puertas de cristal se ven del tamaño justo para tapar todo el cristal, tanto las que cuelgan los jugadores como las que ya había en las casas. Solo cambia el aspecto: tapan lo mismo y al quitarlas recuperas lo mismo. Si está desactivado, se ven como siempre. El cambio se nota al volver a entrar en la partida."
 }

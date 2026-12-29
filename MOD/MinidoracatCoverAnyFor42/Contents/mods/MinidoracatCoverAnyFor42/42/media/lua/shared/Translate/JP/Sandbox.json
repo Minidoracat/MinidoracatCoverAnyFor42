@@ -11,5 +11,7 @@
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "新聞紙にはガラスが必要",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "有効にすると、新聞紙は割れていないガラスにだけ貼れ、ガラスが割れるとはがれ落ちます。\n無効にすると、ガラスのない窓枠、割れた窓、鉄格子のドアにも貼れます。",
     "Sandbox_MinidoracatCoverAny_AllowPeek": "のぞき見を許可",
-    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "有効にすると、目隠しをしたドアや窓に「外をのぞく」が加わり、ゾンビに見つからずに外を見られます。\n無効にすると、外を見るには目隠しをめくるしかなく、ゾンビからも見えます。"
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "有効にすると、目隠しをしたドアや窓に「外をのぞく」が加わり、ゾンビに見つからずに外を見られます。\n無効にすると、外を見るには目隠しをめくるしかなく、ゾンビからも見えます。",
+    "Sandbox_MinidoracatCoverAny_FitSheets": "布シートを窓やドアの大きさに合わせる",
+    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "有効にすると、窓やガラスのドアに掛けた布シートが、ガラス全体を覆う大きさで表示されます。\nプレイヤーが掛けたものも、最初から家にあるものも対象です。\n変わるのは見た目だけで、視線を遮る効果や外したときに戻るものは同じです。\n無効にすると元の見た目のままです。変更は次にゲームに入ったときから反映されます。"
 }

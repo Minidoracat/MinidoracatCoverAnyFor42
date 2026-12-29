@@ -1,6 +1,7 @@
 {
     "Tooltip_MinidoracatCoverAny_NoGlass": "El diario solo se pega a un vidrio sin romper.",
     "Tooltip_MinidoracatCoverAny_ShutFirst": "Primero cierra la puerta.",
+    "Tooltip_MinidoracatCoverAny_CurtainFirst": "Primero quita las cortinas.",
     "Tooltip_MinidoracatCoverAny_Back": "Al quitarlo recuperas: %1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "El diario no se puede reutilizar después de quitarlo.",
     "Tooltip_MinidoracatCoverAny_Tape": "Cinta adhesiva",

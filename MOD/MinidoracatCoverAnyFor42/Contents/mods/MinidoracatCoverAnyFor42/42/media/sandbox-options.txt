@@ -55,3 +55,11 @@ option MinidoracatCoverAny.AllowPeek
     page = MinidoracatCoverAny,
     translation = MinidoracatCoverAny_AllowPeek,
 }
+
+option MinidoracatCoverAny.FitSheets
+{
+    type = boolean,
+    default = true,
+    page = MinidoracatCoverAny,
+    translation = MinidoracatCoverAny_FitSheets,
+}

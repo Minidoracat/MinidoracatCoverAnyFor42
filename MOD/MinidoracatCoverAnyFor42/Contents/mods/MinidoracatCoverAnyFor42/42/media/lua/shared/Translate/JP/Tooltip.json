@@ -1,6 +1,7 @@
 {
     "Tooltip_MinidoracatCoverAny_NoGlass": "新聞紙は割れていないガラスにしか貼れません。",
     "Tooltip_MinidoracatCoverAny_ShutFirst": "先にドアを閉めてください。",
+    "Tooltip_MinidoracatCoverAny_CurtainFirst": "先に今あるカーテンを外してください。",
     "Tooltip_MinidoracatCoverAny_Back": "はがすと戻るもの：%1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "新聞紙は一度はがすと再利用できません。",
     "Tooltip_MinidoracatCoverAny_Tape": "テープ",

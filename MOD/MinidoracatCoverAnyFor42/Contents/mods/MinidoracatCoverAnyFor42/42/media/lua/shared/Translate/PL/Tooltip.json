@@ -1,6 +1,7 @@
 {
     "Tooltip_MinidoracatCoverAny_NoGlass": "Gazeta trzyma się tylko na całej szybie.",
     "Tooltip_MinidoracatCoverAny_ShutFirst": "Najpierw zamknij drzwi.",
+    "Tooltip_MinidoracatCoverAny_CurtainFirst": "Najpierw zdejmij zasłony.",
     "Tooltip_MinidoracatCoverAny_Back": "Po zdjęciu odzyskasz: %1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "Zdjętej gazety nie da się użyć ponownie.",
     "Tooltip_MinidoracatCoverAny_Tape": "Taśma",

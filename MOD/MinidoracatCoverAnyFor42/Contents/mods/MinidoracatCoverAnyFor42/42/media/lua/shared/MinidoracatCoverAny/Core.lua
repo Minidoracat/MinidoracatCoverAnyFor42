@@ -139,25 +139,33 @@ function M.sticks(o, mat)
     return mat ~= "news" or not option("NewspaperNeedsGlass") or M.hasGlass(o)
 end
 
--- mat 給 nil：只問這裡能不能遮。第二個值 "open"＝只差沒把門關上
+-- mat 給 nil：只問這裡能不能遮。第二個值＝只差什麼："open" 沒把門關上、"curtain" 原本的窗簾沒拆
 function M.canHang(chr, o, mat)
-    local door, window = instanceof(o, "IsoDoor"), instanceof(o, "IsoWindow")
-    if not (door or window or isFrame(o)) or o:getObjectIndex() < 0 then return false end
-    local stand = o:getAddSheetSquare(chr)
-    if o:HasCurtains() ~= nil or not stand then return false end
+    local door, kind = instanceof(o, "IsoDoor"), nil
+    if not (door or instanceof(o, "IsoWindow") or isFrame(o)) or o:getObjectIndex() < 0 then return false end
     if door then
-        local kind = M.doorKind(o)
+        kind = M.doorKind(o)
         if not kind then return false end
-        -- 推拉門、車庫門開著時，引擎把布的內外側算反（IsoDoor.java:586-605、2337-2349、2426-2454）：要先關上
-        if (kind == "slide" or kind == "garage") and o:IsOpen() then return false, "open" end
-        -- 門布只能站在它那一格掀或撕，那格被家具佔住就不讓貼，不然貼了拿不下來（ISWorldObjectContextMenu.lua:2117-2125）
-        if not stand:isFree(false) then return false end
-    elseif window then
+    elseif instanceof(o, "IsoWindow") then
         if o:isInvincible() then return false end -- 原版不給打不破的窗任何窗簾選項，掛了就拆不下來
     elseif M.openingAt(o:getSquare(), o:isNorth()) ~= o then
         return false -- 窗框上已經有窗：由那扇窗來遮
     end
+    local stand, curtain = o:getAddSheetSquare(chr), o:HasCurtains()
+    if curtain ~= nil then return false, not M.coverOf(curtain) and "curtain" or nil end
+    if not stand then return false end
+    if door then
+        -- 推拉門、車庫門開著時，引擎把布的內外側算反（IsoDoor.java:586-605、2337-2349、2426-2454）：要先關上
+        if (kind == "slide" or kind == "garage") and o:IsOpen() then return false, "open" end
+        -- 門布只能站在它那一格掀或撕，那格被家具佔住就不讓貼，不然貼了拿不下來（ISWorldObjectContextMenu.lua:2117-2125）
+        if not stand:isFree(false) then return false end
+    end
     return mat == nil or M.sticks(o, mat)
+end
+
+-- 原版床單要不要畫成這個開口的大小（只有客戶端問）。裝了 Fitted Sheets，窗上的由它換成自己的物件，我們只管門
+function M.fitsSheet(o)
+    return option("FitSheets") and (instanceof(o, "IsoDoor") or not FittedSheets)
 end
 
 -- 這片遮布能不能拿來窺視（只有客戶端問）。分割畫面不給：引擎把殭屍的「不理人」記在殭屍身上，會連另一個玩家也不理

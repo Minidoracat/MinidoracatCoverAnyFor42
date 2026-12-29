@@ -1,6 +1,7 @@
 {
     "Tooltip_MinidoracatCoverAny_NoGlass": "报纸要贴在没破的玻璃上。",
     "Tooltip_MinidoracatCoverAny_ShutFirst": "先把门关上。",
+    "Tooltip_MinidoracatCoverAny_CurtainFirst": "先把原来的窗帘拆下来。",
     "Tooltip_MinidoracatCoverAny_Back": "撕下来会拿回：%1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "报纸撕下来就不能再用了。",
     "Tooltip_MinidoracatCoverAny_Tape": "胶带",

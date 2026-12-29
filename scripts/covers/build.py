@@ -6,35 +6,39 @@
 
     uv run scripts/covers/build.py [--preview]        --preview 另存預覽圖到 temp/
 
-開口尺寸先跑 openings.py；門布的模型另跑 panel_mesh.py（Blender）。
+開口尺寸先跑 openings.py；報紙、紙板、旗子的門布模型另跑 panel_mesh.py（Blender）；
+床單、防水布、垃圾袋的圖和模型先跑 cloth.py（Blender），這裡只縮小、搬進 MOD。
 
 圖塊（每 8 張一組，順序同原版窗簾：西、東、北、南蓋住，再西、東、北、南掀開）：
   MinidoracatCoverAny_<材料>       窗：(尺寸*2+花樣)*8
+  MinidoracatCoverAny_fit          窗上的原版床單，編號同上：蓋著和床單同一張圖，打開是收到旁邊
   MinidoracatCoverAny_door_<材料>  推拉門與車庫門的圖，只在圖包裡：(哪一種*2+花樣)*8，種類見 FLAT
   MinidoracatCoverAny_swing／_north／_west  門的「槽位」：3D 旋轉門、北向平面、西向平面；內容在遊戲裡才換
+  MinidoracatCoverAny_depth        深度圖，上面每一張都借它的；遊戲裡沒有這種圖塊
 """
-import argparse, json, os
+import argparse, glob, json, os, shutil
 import numpy as np
 from PIL import Image
 import pzfmt
 from art import MATS, panel
-from openings import LARGE, MEDIA as GAME, RECT
+from openings import MEDIA as GAME
+from sizes import FLAT, FLAT_RECT, JOBS, LARGE, RECT, SHRINK, cloth_stamp, door_moves
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = HERE + "/../.."
 MOD = ROOT + "/MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42"
 MEDIA, COMMON = MOD + "/42/media", MOD + "/common/media"
 NAME = "MinidoracatCoverAny"
+CLOTH, ART = ("bag", "sheet", "tarp"), ROOT + "/temp/cloth"    # cloth.py 做的材料、成品放在哪
+WEST_LIGHT = .85                                 # 西向的牆比北向暗，同原版窗簾（原版約 .80）
 SLOTS = 64                                       # 每種門同時能換圖的扇數；64*8＝512，一個圖塊組的上限
 STOREY = 2.45                                    # 一層樓幾公尺（畫材料用）
-CURTAIN = "fixtures_windows_curtains_01_"        # 深度圖借用原版窗簾同方向的那幾張；沒指定的，前後順序會錯，布畫在人前面
-WINDOW_DEPTH = dict(W=0, E=1, N=2, S=3)
-SHEET_DEPTH = (16, 17, 18, 3, 0, 1, 2, 3)        # 原版門上的床單（16～23）各用哪一張：前三張有自己的，其他寫在原版 tileDepthTextureAssignments.txt
-NORTH_DEPTH, WEST_DEPTH = {2: 18, 3: 3}, {0: 16, 1: 1}         # 推拉門與車庫門的布只畫得到這兩張（關著、布在內側與外側），各借哪一張
-FLAT = (("N", .925), ("W", .925), ("N", .80), ("W", .80))     # 推拉門北、推拉門西、車庫門北、車庫門西：(朝向, 上緣)
-SHRINK = .8                                      # 引擎畫門布時縮成幾倍（IsoDoor.java:2222-2239）
+# 深度圖：每個像素離鏡頭多遠（1～255），引擎靠它排前後，沒有值的地方不畫（media/shaders/tileWithDepth.frag）。不借原版窗簾的：
+# 它只有原版窗簾那麼大，布多出來的邊會被切掉。我們的做滿整格，當成一面平的布：往下一格差 170，往右一格差 170（方向見第二個數）。
+# 起點量自原版：前四張窗簾 0～3，後四張門上的床單 16、17、18、3。順序都是西、東、北、南
+PLANES = ((25.7, 1), (-126.7, 1), (198.8, -1), (40.7, -1), (26.2, 1), (-126.9, 1), (191.5, -1), (40.7, -1))
 # 報紙透一點暖光；床單和旗子不寫，用引擎給窗簾的預設；其他全黑（LightingJNI.java:672-701）
 LIGHT = dict(news=dict(LightFilterIntensity="55", LightFilterR="210", LightFilterG="190", LightFilterB="150"),
-             card=dict(LightFilterIntensity="0"), bag=dict(LightFilterIntensity="0"), tarp=dict(LightFilterIntensity="0"), sheet={}, flagus={}, flagky={})
+             card=dict(LightFilterIntensity="0"), bag=dict(LightFilterIntensity="0"), tarp=dict(LightFilterIntensity="0"), sheet={}, flagus={}, flagky={}, fit={})
 
 
 def warp(art, axis, back, a0, a1, h0, h1, out=(128, 256), scale=1, ss=3):
@@ -67,23 +71,26 @@ def faces(mat, v, r):
     return out
 
 
+def cloth(name, i, size=(128, 256)):
+    """cloth.py 算的圖縮到圖塊的大小；i＝每 8 張裡的第幾張"""
+    a = np.asarray(Image.open(f"{ART}/{NAME}_{name}.png").resize(size, Image.BOX)).copy()
+    if i % 4 < 2: a[..., :3] = (a[..., :3] * WEST_LIGHT).round()
+    return Image.fromarray(a, "RGBA")
+
+
 def window_tiles(mat):
     """一種材料的 112 張窗圖與屬性"""
     tiles, props = [], []
     for s, r in enumerate(RECT.values()):
         for v in (0, 1):
-            f = faces(mat, v, r)
+            f = None if mat in (*CLOTH, "fit") else faces(mat, v, r)
             for i in range(8):
-                e, folded = "WENS"[i % 4], i >= 4; back = e in "ES"
-                tiles.append((f"{NAME}_{mat}_{(s * 2 + v) * 8 + i}", warp(f[back, folded], "N" if e in "NS" else "W", back, *r), 0, 0))
+                e, folded = "WENS"[i % 4], i >= 4; back = e in "ES"; n = (s * 2 + v) * 8 + i
+                im = warp(f[back, folded], "N" if e in "NS" else "W", back, *r) if f else cloth(f"{'sheet' if mat == 'fit' and not folded else mat}_{n}", i)
+                tiles.append((f"{NAME}_{mat}_{n}", im, 0, 0))
                 props.append({"curtain" + e: "", "attached" + e: "", "CurtainSound": "Sheet", **LIGHT[mat], **({} if folded else {"IsClosedState": ""})})
+                if mat == "fit": props[-1].update(CustomName="Curtain", Facing="EWSN"[i % 4], **({} if folded else {"MaterialType": "Fabric"}))      # 其餘屬性照原版床單
     return tiles, props
-
-
-def door_moves(axis, folded):
-    """引擎畫平面門布時挪多遠（IsoDoor.java:334-477）：每組第幾張 → (右, 下, 畫在鄰格, 沿牆挪一點避開深度圖沒畫到的邊)"""
-    if axis == "N": return {2: (20, 20, False, -.04), 3: (3, 30, True, .012)}
-    return {0: (5, 20, False, 0), 1: (*((22, 28) if folded else (26, 31)), True, 0)}
 
 
 def door_tiles(mat):
@@ -91,13 +98,14 @@ def door_tiles(mat):
     開著的不做圖：車庫門開著引擎不畫布；推拉門開著，原版圖裡門片滑走看不見，布跟著不見才對"""
     tiles = []
     for g, (axis, top) in enumerate(FLAT):
-        r = (.02, .98, .035, top)
+        r = (*FLAT_RECT, top)
         for v in (0, 1):
-            f = faces(mat, v, r)
+            f = None if mat in CLOTH else faces(mat, v, r)
             for folded in (False, True):
                 for i, (dx, dy, back, along) in door_moves(axis, folded).items():
-                    im = warp(f[back, folded], axis, back, r[0] + along, r[1] + along, *r[2:], out=(160, 320), scale=SHRINK)
-                    tiles.append((f"{NAME}_door_{mat}_{(g * 2 + v) * 8 + folded * 4 + i}", im, round(-dx / SHRINK), round(-dy / SHRINK)))
+                    name = f"door_{mat}_{(g * 2 + v) * 8 + folded * 4 + i}"
+                    im = warp(f[back, folded], axis, back, r[0] + along, r[1] + along, *r[2:], out=(160, 320), scale=SHRINK) if f else cloth(name, i, (160, 320))
+                    tiles.append((f"{NAME}_{name}", im, round(-dx / SHRINK), round(-dy / SHRINK)))
     return tiles
 
 
@@ -107,25 +115,22 @@ def trim(name, im, ox, oy):
     return name, im.crop(box), ox + box[0], oy + box[1], im.size
 
 
-def check_doors(tiles):
-    """深度圖是空的地方引擎不畫（media/shaders/tileWithDepth.frag）；照它的算法數每張門布少幾個像素，會缺一塊就停下來。tiles＝(圖塊, 借哪一張深度圖)"""
-    seen = np.asarray(Image.open(GAME + "/depthmaps/DEPTH_" + CURTAIN[:-1] + ".png").convert("RGBA"))[..., 0] > 0
-    at = lambda p, o, n, full: (max(o, 0) + (p + .5) / n * (min(o + n, full) - max(o, 0))).astype(int)
-    for tile, d in tiles:
-        name, im, ox, oy, _ = trim(*tile); y, x = np.nonzero(np.asarray(im)[..., 3] >= 128); w, h = im.size
-        lost = 1 - seen[at(y, oy, h, 256) + d // 8 * 256, at(x, ox, w, 128) + d % 8 * 128].mean()
-        assert lost < .005, f"{name} 會少畫 {lost:.1%}"
+def depth_sheet():
+    y, x = np.mgrid[0:256, 0:128] + .5
+    d = np.hstack([start + way * x * 170 / 128 + y * 170 / 256 for start, way in PLANES]).clip(1, 255).astype("uint8")
+    return Image.fromarray(np.dstack([d, d, d, np.full_like(d, 255)]), "RGBA")
 
 
 def pages(tiles, side=2046):
-    """由高到低一排一排放進圖包"""
+    """由高到低一排一排放進圖包；一模一樣的圖只放一份"""
     items = [trim(*t) for t in tiles]
-    items.sort(key=lambda t: (-t[1].height, t[0])); out = []; row = None
+    items.sort(key=lambda t: (-t[1].height, t[0])); out = []; row = None; placed = {}
     for name, im, ox, oy, full in items:
-        w, h = im.size
+        w, h = im.size; key = (w, im.tobytes())
+        if key in placed: entries, x, y = placed[key]; entries.append((name, im, x, y, w, h, ox, oy, *full)); continue
         if row and row[0] + w > side: row = (0, row[1] + row[2] + 2, h) if row[1] + row[2] + 2 + h <= side else None
         if not row: out.append([[], 0]); row = (0, 0, h)
-        x, y, tall = row; out[-1][0].append((name, im, x, y, w, h, ox, oy, *full)); out[-1][1] = y + tall; row = (x + w + 2, y, tall)
+        x, y, tall = row; out[-1][0].append((name, im, x, y, w, h, ox, oy, *full)); out[-1][1] = y + tall; row = (x + w + 2, y, tall); placed[key] = (out[-1][0], x, y)
     result = []
     for k, (entries, height) in enumerate(out):
         sheet = Image.new("RGBA", (side, height))
@@ -144,35 +149,44 @@ def tileset_block(name, tiles):
 
 
 def build():
-    windows = {m: window_tiles(m) for m in MATS}; doors = {m: door_tiles(m) for m in MATS}
-    flat = {**WEST_DEPTH, **NORTH_DEPTH}          # 沒有 3D 模型的旋轉門畫的是小窗那 16 張
-    check_doors([(t, flat[int(t[0].rsplit("_", 1)[1]) % 4]) for m in MATS for t in doors[m]] + [(t, SHEET_DEPTH[i % 8]) for m in MATS for i, t in enumerate(windows[m][0][:16])])
-    sheets = pages([t for m in MATS for t in windows[m][0] + doors[m]])
+    stale = [f"{m} {j}" for m in CLOTH for j in JOBS if not os.path.exists(p := f"{ART}/{m}_{j}.txt") or open(p).read() != cloth_stamp()]
+    if stale: raise SystemExit("先跑 cloth.py，這幾項還沒用現在這版算過：" + "、".join(stale))
+    sets = (*MATS, "fit"); windows = {m: window_tiles(m) for m in sets}; doors = {m: door_tiles(m) for m in MATS}
+    mark = (f"{NAME}_depth_0", Image.new("RGBA", (1, 1), "black"), 0, 0)       # 圖包裡沒有這一組的圖，引擎就不讀它的深度圖（tileDepth/TileDepthTextures.java:83-85、105-121）
+    sheets = pages([t for m in sets for t in windows[m][0]] + [t for m in MATS for t in doors[m]] + [mark])
     os.makedirs(MEDIA + "/texturepacks", exist_ok=True)
     with open(f"{MEDIA}/texturepacks/{NAME}.pack", "wb") as f: f.write(pzfmt.write_pack(sheets))
-    n = SLOTS * 8; sets = [(f"{NAME}_{m}", windows[m][1]) for m in MATS] + [(f"{NAME}_{k}", [{}] * n) for k in ("swing", "north", "west")]
+    n = SLOTS * 8; tilesets = [(f"{NAME}_{m}", windows[m][1]) for m in MATS] + [(f"{NAME}_{k}", [{}] * n) for k in ("swing", "north", "west")] + [(f"{NAME}_fit", windows["fit"][1])]
     with open(f"{MEDIA}/{NAME}_tiles.tiles", "wb") as f:
-        f.write(pzfmt.write_tiles([dict(name=k, image=k + ".png", w=8, h=len(p) // 8, number=i + 1, tiles=p) for i, (k, p) in enumerate(sets)]))
+        f.write(pzfmt.write_tiles([dict(name=k, image=k + ".png", w=8, h=len(p) // 8, number=i + 1, tiles=p) for i, (k, p) in enumerate(tilesets)]))
     count = len(RECT) * 2 * 8
     text(COMMON + "/tileGeometry.txt", "tileGeometry\n{\n    VERSION = 2,\n\n" + "\n".join(tileset_block(f"{NAME}_{m}", (
-        f"        tile\n        {{\n            xy = {i % 8}x{i // 8},\n\n            properties\n            {{\n                Translucent = true,\n            }}\n        }}\n" for i in range(count))) for m in MATS) + "}\n")
-    depth = [f"    {NAME}_{m}_{i} = {CURTAIN}{WINDOW_DEPTH['WENS'[i % 4]]},\n" for m in MATS for i in range(count)]
-    # 槽位也畫真的床單，所以 8 張都要：別的 MOD 的推拉門打開時，原版會改畫另一個方向的床單（IsoDoor.java:303-477）
-    depth += [f"    {NAME}_{k}_{i} = {CURTAIN}{d.get(i % 4, SHEET_DEPTH[i % 8])},\n" for k, d in (("swing", {}), ("north", NORTH_DEPTH), ("west", WEST_DEPTH)) for i in range(n)]
+        f"        tile\n        {{\n            xy = {i % 8}x{i // 8},\n\n            properties\n            {{\n                Translucent = true,\n            }}\n        }}\n" for i in range(count))) for m in sets) + "}\n")
+    os.makedirs(COMMON + "/depthmaps", exist_ok=True); depth_sheet().save(f"{COMMON}/depthmaps/DEPTH_{NAME}_depth.png", optimize=True)
+    depth = [f"    {NAME}_{m}_{i} = {NAME}_depth_{i % 4},\n" for m in sets for i in range(count)]
+    # 槽位 8 張都要：別的 MOD 的推拉門打開時，原版會改畫另一個方向的床單（IsoDoor.java:303-477）
+    depth += [f"    {NAME}_{k}_{i} = {NAME}_depth_{4 + i % 4},\n" for k in ("swing", "north", "west") for i in range(n)]
     text(COMMON + "/tileDepthTextureAssignments.txt", "tileDepthTextureAssignments\n{\n    VERSION = 1,\n\n" + "".join(depth) + "}\n")
     # 槽位平常是原版床單的模型；位置、角度、大小照原版 fixtures_windows_curtains_01_16～23
     text(COMMON + "/spriteModels.txt", "spriteModel\n{\n    VERSION = 1,\n\n" + tileset_block(f"{NAME}_swing", (
         f"        tile\n        {{\n            xy = {i % 8} {i // 8},\n            modelScript = Base.{'SheetDoorClosed' if i % 8 < 4 else 'SheetDoorOpen'},\n            translate = 0.0000 1.9137 -0.4531,\n"
         f"            rotate = 180.0000 0.0000 180.0000,\n            scale = 1.7000,\n        }}\n" for i in range(n))) + "}\n")
-    models = ""; os.makedirs(f"{MEDIA}/textures/{NAME}", exist_ok=True)
-    for m in MATS:
+    models = ""; skins, meshes = f"{MEDIA}/textures/{NAME}", MEDIA + "/models_X/IsoObject"; os.makedirs(skins, exist_ok=True)
+    for f in glob.glob(skins + "/*.png") + glob.glob(f"{meshes}/{NAME}*_*.fbx"): os.remove(f)
+    for m in sets:
+        src = "sheet" if m == "fit" else m
         for v in (0, 1):
-            t = Image.new("RGB", (512, 512))       # 左半正面、右半背面。州徽放高一點：半玻璃門只用得到上面 55%
-            for back in (0, 1): t.paste(Image.fromarray(panel(m, v, .88, 2.18, bool(back), seal=.27).astype("uint8"), "RGBA").convert("RGB").resize((256, 512), Image.LANCZOS), (256 * back, 0))
-            t.save(f"{MEDIA}/textures/{NAME}/{m}{v}.png", optimize=True)
+            if src not in CLOTH:
+                t = Image.new("RGB", (512, 512))   # 左半正面、右半背面。州徽放高一點：半玻璃門只用得到上面 55%
+                for back in (0, 1): t.paste(Image.fromarray(panel(m, v, .88, 2.18, bool(back), seal=.27).astype("uint8"), "RGBA").convert("RGB").resize((256, 512), Image.LANCZOS), (256 * back, 0))
+                t.save(f"{skins}/{m}{v}.png", optimize=True)
             for shape in ("Long", "Half"):
                 for state in ("", "Folded"):
-                    models += f"    model {NAME}{shape}{state}_{m}{v}\n    {{\n        mesh = IsoObject/{NAME}{shape}{state}|{NAME}{shape}{state},\n        texture = {NAME}/{m}{v},\n        static = true,\n        scale = 0.6667,\n        undoCoreScale = true,\n    }}\n"
+                    mesh, skin = f"{NAME}{shape}{state}", f"{m}{v}"
+                    if src in CLOTH:               # 每個狀態各有模型和貼圖；兩款花樣只有床單顏色不同
+                        mesh = f"{NAME}{shape}_{src}_{('aside' if m == 'fit' else 'open') if state else 'shut'}"; skin = mesh[len(NAME):] + str(v if src == "sheet" else 0)
+                        shutil.copy(f"{ART}/{mesh}.fbx", meshes); Image.open(f"{ART}/{NAME}{skin}.png").convert("RGB").resize((256, 512), Image.BOX).save(f"{skins}/{skin}.png", optimize=True)
+                    models += f"    model {NAME}{shape}{state}_{m}{v}\n    {{\n        mesh = IsoObject/{mesh}|{mesh},\n        texture = {NAME}/{skin},\n        static = true,\n        scale = 0.6667,\n        undoCoreScale = true,\n    }}\n"
     text(f"{MEDIA}/scripts/{NAME}_models.txt", "module Base\n{\n" + models + "}\n")
     order = list(RECT); by = {}
     for name, s in json.load(open(HERE + "/openings.json", encoding="utf-8")).items():
@@ -183,8 +197,8 @@ def build():
     key = lambda ts: ts if ts.isidentifier() else f'["{ts}"]'
     lua += "".join(f'    {key(ts)} = "' + "".join(str(by[ts].get(i, 0)) for i in range(max(by[ts]) + 1)) + '",\n' for ts in sorted(by)) + "}\n"
     text(f"{MEDIA}/lua/shared/{NAME}/Openings.lua", lua)
-    print("窗圖", sum(len(windows[m][0]) for m in MATS), "門圖", sum(len(doors[m]) for m in MATS), "圖包頁", [s.size for _, s, _ in sheets], "MB", round(os.path.getsize(f"{MEDIA}/texturepacks/{NAME}.pack") / 1e6, 1))
-    return {name: im for m in MATS for name, im, _, _ in windows[m][0]}
+    print("窗圖", sum(len(windows[m][0]) for m in sets), "門圖", sum(len(doors[m]) for m in MATS), "圖包頁", [s.size for _, s, _ in sheets], "MB", round(os.path.getsize(f"{MEDIA}/texturepacks/{NAME}.pack") / 1e6, 1))
+    return {name: im for m in sets for name, im, _, _ in windows[m][0]}
 
 
 def preview(tiles):

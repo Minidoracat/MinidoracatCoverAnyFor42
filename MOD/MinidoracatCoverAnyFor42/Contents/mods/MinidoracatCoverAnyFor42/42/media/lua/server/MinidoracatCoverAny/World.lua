@@ -117,7 +117,9 @@ function ISAddSheetAction:complete()
         o:getModData()[M.KEY] = nil
         if isServer() then o:transmitModData() end
     end
-    return vanillaAdd(self)
+    local result = vanillaAdd(self)
+    if M.look and o then M.look(o:HasCurtains()) end -- 單機：床單換成這個開口的大小
+    return result
 end
 
 -- 撕下 ----------------------------------------------------------------------------------------------

@@ -11,5 +11,7 @@
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Zeitung braucht Glas",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Wenn aktiviert, hält Zeitung nur auf unbeschädigtem Glas und fällt ab, wenn das Glas zerbricht. Wenn deaktiviert, lässt sie sich auch an leeren Fensterrahmen, zerbrochenen Fenstern und Gittertüren anbringen.",
     "Sandbox_MinidoracatCoverAny_AllowPeek": "Hinausspähen erlauben",
-    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Wenn aktiviert, haben abgedeckte Türen und Fenster die Option „Hinausspähen“: Du siehst nach draußen, ohne dass Zombies dich entdecken. Wenn deaktiviert, musst du zum Hinaussehen die Abdeckung anheben, und Zombies sehen dich auch."
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Wenn aktiviert, haben abgedeckte Türen und Fenster die Option „Hinausspähen“: Du siehst nach draußen, ohne dass Zombies dich entdecken. Wenn deaktiviert, musst du zum Hinaussehen die Abdeckung anheben, und Zombies sehen dich auch.",
+    "Sandbox_MinidoracatCoverAny_FitSheets": "Laken an die Öffnung anpassen",
+    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "Wenn aktiviert, werden Laken an Fenstern und Glastüren so groß dargestellt, dass sie die ganze Scheibe bedecken – ob von Spielern aufgehängt oder schon vorher im Haus. Nur das Aussehen ändert sich: Sie verdecken genauso viel, und beim Abnehmen bekommst du dasselbe zurück. Wenn deaktiviert, sehen Laken aus wie immer. Die Änderung ist erst zu sehen, wenn du das Spiel neu betrittst."
 }

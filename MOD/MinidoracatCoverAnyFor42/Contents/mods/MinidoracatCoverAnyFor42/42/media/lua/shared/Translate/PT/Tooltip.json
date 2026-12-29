@@ -1,6 +1,7 @@
 {
     "Tooltip_MinidoracatCoverAny_NoGlass": "O jornal só cola em vidro inteiro.",
     "Tooltip_MinidoracatCoverAny_ShutFirst": "Feche a porta primeiro.",
+    "Tooltip_MinidoracatCoverAny_CurtainFirst": "Tire primeiro as cortinas.",
     "Tooltip_MinidoracatCoverAny_Back": "Ao remover, recupera: %1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "O jornal não pode ser reutilizado depois de removido.",
     "Tooltip_MinidoracatCoverAny_Tape": "Fita adesiva",

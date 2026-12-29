@@ -11,5 +11,7 @@
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Gazeta wymaga szyby",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Gdy włączone, gazeta trzyma się tylko na całej szybie i spada, gdy szyba się zbije. Gdy wyłączone, można ją też powiesić na pustej ramie okiennej, wybitym oknie i drzwiach z kratą.",
     "Sandbox_MinidoracatCoverAny_AllowPeek": "Zezwól na podglądanie",
-    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Gdy włączone, zasłonięte drzwi i okna mają opcję „Wyjrzyj ukradkiem”: widzisz, co jest na zewnątrz, a zombie cię nie zauważą. Gdy wyłączone, trzeba unieść osłonę, a wtedy zombie też cię widzą."
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Gdy włączone, zasłonięte drzwi i okna mają opcję „Wyjrzyj ukradkiem”: widzisz, co jest na zewnątrz, a zombie cię nie zauważą. Gdy wyłączone, trzeba unieść osłonę, a wtedy zombie też cię widzą.",
+    "Sandbox_MinidoracatCoverAny_FitSheets": "Prześcieradła na wymiar",
+    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "Gdy włączone, prześcieradła na oknach i szklanych drzwiach są rysowane tak, by zakrywały całą szybę – zarówno zawieszone przez graczy, jak i te, które już były w domach. Zmienia się tylko wygląd: zasłaniają tak samo i po zdjęciu odzyskujesz to samo. Gdy wyłączone, wyglądają jak zwykle. Zmianę widać po ponownym wejściu do gry."
 }

@@ -1,14 +1,16 @@
-"""產生旋轉門用的門布模型：長（整片門）／半（只遮門上的玻璃）× 蓋住／掀開，共 4 個 FBX。
+"""產生報紙、紙板、旗子在旋轉門上用的模型：長（整片門）／半（只遮門上的玻璃）× 蓋住／掀開，共 4 個 FBX。床單、防水布、垃圾袋的由 cloth.py 做。
 
     "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -t 1 --factory-startup --python scripts/covers/panel_mesh.py
 
 1 單位＝1 門單位；掛點在原點、往 -Z 垂、正面朝 -Y（朝房間）。貼圖左半＝正面、右半＝背面，見 build.py；半款只用上面那一段。
 """
-import os
+import os, sys
 import bpy
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sizes import HALF, HALF_WIDTH, LONG, TOP
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42/42/media/models_X/IsoObject")
-TOP, LONG, HALF, HALF_WIDTH, THICK = .035, 1.82, .99, .375, .008
+THICK = .008
 LEFT, RIGHT, SILL = .14, .86, .74                      # 掀開的洞：左右緣、下緣離門布上緣幾單位（約離地 0.42 層樓；門玻璃頂只到 0.71）
 
 

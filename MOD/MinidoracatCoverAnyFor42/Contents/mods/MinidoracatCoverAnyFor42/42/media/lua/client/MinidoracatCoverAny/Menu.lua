@@ -6,6 +6,8 @@ require "MinidoracatCoverAny/Peek"
 
 local M = MinidoracatCoverAny
 local RED = "<RGB:1,0,0> "
+-- 遮不了、但只差一步的提示（M.canHang 的第二個值）
+local ALMOST = { open = "Tooltip_MinidoracatCoverAny_ShutFirst", curtain = "Tooltip_MinidoracatCoverAny_CurtainFirst" }
 
 -- 材料直接用遊戲裡的名字，和背包裡看到的一樣
 local function nameOf(mat)
@@ -78,12 +80,12 @@ local function addMaterials(context, title, chr, list, stock)
 end
 
 -- 點中門窗本身優先；點在它那一格的牆上或地上，就用原版選單自己找到的，和「加床單」一樣點得到。
--- 沒有能遮的就看第二個值：有沒有推拉門、車庫門只差沒關上
+-- 沒有能遮的就看第二個值：點到的是不是只差一步
 local function openingUnder(chr, worldobjects)
-    local open = false
+    local why = nil
     local function fits(o)
-        local ok, why = M.canHang(chr, o, nil)
-        open = open or why == "open"
+        local ok, reason = M.canHang(chr, o, nil)
+        why = why or reason
         return ok
     end
     for _, o in ipairs(worldobjects) do
@@ -93,7 +95,7 @@ local function openingUnder(chr, worldobjects)
         local o = ISWorldObjectContextMenu.fetchVars[key]
         if o and fits(o) then return o end
     end
-    return nil, open
+    return nil, why
 end
 
 -- 原版的「打開／關上／移除窗簾」：掛的是我們的遮布就改寫
@@ -127,17 +129,17 @@ end
 Events.OnFillWorldObjectContextMenu.Add(function(player, context, worldobjects, test)
     local chr = getSpecificPlayer(player)
     if chr:getVehicle() then return end
-    local target, open = openingUnder(chr, worldobjects)
+    local target, why = openingUnder(chr, worldobjects)
     if test then
         if target then ISWorldObjectContextMenu.setTest() end
         return
     end
     rename(context)
-    if open then -- 房子生成時會隨機打開一些門（RBBasic.java:180-189），不講會以為不支援
+    if why then -- 房子生成時會隨機打開一些門、掛一些窗簾（RBBasic.java:180-189），不講會以為不支援
         local option = context:addOption(getText("ContextMenu_MinidoracatCoverAny_Cover"))
         option.notAvailable = true
         option.toolTip = ISWorldObjectContextMenu.addToolTip()
-        option.toolTip.description = RED .. getText("Tooltip_MinidoracatCoverAny_ShutFirst")
+        option.toolTip.description = RED .. getText(ALMOST[why])
     end
     if not target then return end
     local stock = { tape = M.haveTape(chr) } -- 膠帶和每種材料各數一次，單片和整排共用

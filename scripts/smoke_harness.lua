@@ -20,6 +20,7 @@ local MEDIA = MOD .. "/lua"
 local DEPTH = "MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42/common/media/tileDepthTextureAssignments.txt"
 local CURTAIN = "fixtures_windows_curtains_01_"
 local PICTURES = { "news", "card", "bag", "sheet", "tarp", "flagus", "flagky" } -- 每套圖的名字；兩種美國旗共用一套
+local WINDOWS = { "fit", table.unpack(PICTURES) } -- 窗的圖多一套：原版床單用的
 
 local failures = 0
 local function check(ok, label)
@@ -56,7 +57,7 @@ local function world(mode, sandbox, firstPerson)
     getItemName = function(t) return "name:" .. t end
     Translator = { getMoveableDisplayName = function(n) return "moveable:" .. n end }
     ZombRandFloat = function(a) return a end
-    SandboxVars = { MinidoracatCoverAny = { SmallCost = 1, LargeCost = 2, TapeUses = 1, TimeMultiplier = 1, NewspaperNeedsGlass = true, AllowPeek = true } }
+    SandboxVars = { MinidoracatCoverAny = { SmallCost = 1, LargeCost = 2, TapeUses = 1, TimeMultiplier = 1, NewspaperNeedsGlass = true, AllowPeek = true, FitSheets = true } }
     for k, v in pairs(sandbox or {}) do SandboxVars.MinidoracatCoverAny[k] = v end
     ItemTag = { TAPE = "Tape", GARBAGE_BAG = "GarbageBag" }
     IsoFlagType = { burntOut = "burntOut", smoke = "smoke" }
@@ -117,7 +118,7 @@ local function world(mode, sandbox, firstPerson)
             return { setModelScriptName = function(_, n) if id == "\\MinidoracatCoverAnyFor42" then W.models[row * 8 + col] = n end end }
         end,
     } end }
-    Viewpoint = firstPerson and {} or nil
+    Viewpoint, FittedSheets = firstPerson and {} or nil, nil
     W.depth = {} -- 遊戲本體那份「圖塊用哪張深度圖」；專用伺服器沒有這份，名字不對也找不到，都丟 NPE（TileDepthTextureAssignmentManager.java:61-90）
     TileDepthTextureAssignmentManager = { getInstance = function() return {
         assignTileName = function(_, id, tile, other)
@@ -190,7 +191,11 @@ local function world(mode, sandbox, firstPerson)
         squares[k] = squares[k] or Square.make({ x = x, y = y, z = z, objs = {}, specials = {}, items = {} })
         return squares[k]
     end
-    getCell = function() return { getGridSquare = function(_, x, y, z) return squareAt(x, y, z) end, getZombieList = function() return jlist(W.zombies) end } end
+    W.windows = {}
+    getCell = function() return {
+        getGridSquare = function(_, x, y, z) return squareAt(x, y, z) end,
+        getZombieList = function() return jlist(W.zombies) end, getWindowList = function() return jlist(W.windows) end,
+    } end
     local function touching(sq) if removing == sq then fault("動到正在移除物件的那一格") end end
     function Square:getX() return self.x end
     function Square:getY() return self.y end
@@ -245,6 +250,7 @@ local function world(mode, sandbox, firstPerson)
         function c:getZ() return self.sq.z end
         function c:isNorth() return self.north end
         function c:getSprite() return self.spr end
+        function c:setSprite(spr) assert(type(spr) == "table", "給名字的那支會另造一張圖塊（IsoObject.java:2049）"); self.spr = spr; sent("redraw") end
         function c:getProperties() return { has = function(_, k) return self.props ~= nil and self.props[k] == true end } end
         function c:getObjectIndex() for i, o in ipairs(self.sq.objs) do if o == self then return i - 1 end end return -1 end
         function c:hasModData() return self.md ~= nil end
@@ -267,7 +273,11 @@ local function world(mode, sandbox, firstPerson)
         local open = getSprite(gid)
         return Curtain.make({ sq = sq, north = north, open = true, up = open, down = getSprite(sheet .. (n - 4)), spr = open })
     end }
-    function Curtain:put(open) self.open = open; self.spr = open and self.up or self.down end
+    -- 每次開關都換回自己記的那兩張，再發事件（IsoCurtain.java:250-273、350-414）
+    function Curtain:put(open)
+        self.open, self.spr = open, open and self.up or self.down
+        if self:getObjectIndex() >= 0 then W.fire("OnContainerUpdate") end
+    end
     function Curtain:IsOpen() return self.open end
     function Curtain:isCurtainOpen() return self.open end
     function Curtain:ToggleDoorSilent() self:put(not self.open) end
@@ -317,6 +327,7 @@ local function world(mode, sandbox, firstPerson)
     function Door:IsOpen() return self.open == true end
     function Door:isDestroyed() return self.dead == true end
     function Door:canAddCurtain() return self.glass == true end
+    function Door:getSpriteModel() return not self.flat and {} or nil end -- flat：沒有 3D 模型的門
     function Door:HasCurtains() return self.sheet and self or nil end
     function Door:isCurtainOpen() return self.sheet == true and self.up == true end
     function Door:toggleCurtain() self.up = not self.up end
@@ -357,6 +368,7 @@ local function world(mode, sandbox, firstPerson)
         o = c.make(o)
         o.sq.objs[#o.sq.objs + 1] = o
         if c ~= Frame then o.sq.specials[#o.sq.specials + 1] = o end -- 地圖上的空窗框不在 special 清單（CellLoader.java:332-334）
+        if c == Window then W.windows[#W.windows + 1] = o end
         return o
     end
     function W.window(x, y, side, sprite, f) return place(Window, x, y, 0, side, sprite or "fixtures_windows_01_0", f) end
@@ -554,7 +566,7 @@ local function world(mode, sandbox, firstPerson)
     end
 
     -- 載入 MOD ---------------------------------------------------------------------------------------
-    for _, picture in ipairs(PICTURES) do
+    for _, picture in ipairs(WINDOWS) do
         for n = 0, 111 do getSprite("MinidoracatCoverAny_" .. picture .. "_" .. n) end
     end
     for n = 0, 79 do getSprite(CURTAIN .. n) end
@@ -1535,7 +1547,7 @@ scenario("長相：門的槽位", function()
     tear(chr, d)
     d:addSheet(chr)
     W.tick()
-    same(W.models[n], "Base.SheetDoorClosed", "改掛原版床單就是原版的樣子")
+    check(W.models[n]:find("^Base%.MinidoracatCoverAnyLong_fit%d$") and W.models[n + 4]:find("^Base%.MinidoracatCoverAnyLongFolded_fit%d$"), "改掛原版床單：畫成整片門的大小")
     M.hang(W.player(12, 10, FULL), half, "news")
     n = tonumber(half:getCurtainSprite().name:match("(%d+)$"))
     check(W.models[n]:find("^Base%.MinidoracatCoverAnyHalf_news%d$"), "半玻璃門用短的模型")
@@ -1652,6 +1664,7 @@ scenario("圖包裡每一張都在", function()
         if found then n = n + 1 end
         if found ~= there then wrong[#wrong + 1] = name end
     end
+    for i = 0, #W.M.SHAPES * 16 - 1 do want("MinidoracatCoverAny_fit_" .. i, true) end
     for _, mat in ipairs(PICTURES) do
         for i = 0, #W.M.SHAPES * 16 - 1 do want("MinidoracatCoverAny_" .. mat .. "_" .. i, true) end
         -- 推拉門、車庫門只能有關著的內外兩側（北向 2、3，西向 0、1）：門開著時沒有圖，引擎就不畫（IsoSprite.java:1331）
@@ -1660,7 +1673,173 @@ scenario("圖包裡每一張都在", function()
         end end end
     end
     same(table.concat(wrong, " "), "", "該有的都有，開著的門沒有圖")
-    same(n, 784 + 224, "窗 784 張、門 224 張")
+    same(n, 896 + 224, "窗 896 張、門 224 張")
+    return W
+end)
+
+scenario("門布的模型：腳本寫的模型和貼圖檔都在，遊戲會問的每一個都有", function()
+    local W = world("sp")
+    local function there(path) local file = io.open(MOD .. "/" .. path, "rb"); if file then file:close() end return file ~= nil end
+    local file = assert(io.open(MOD .. "/scripts/MinidoracatCoverAny_models.txt", "rb"))
+    local have, wrong, n = {}, {}, 0
+    for name, body in file:read("*a"):gmatch("model (%w+_%w+)%s*(%b{})") do
+        have[name], n = true, n + 1
+        if not there("models_X/" .. body:match("mesh = ([^|]+)|") .. ".fbx") or not there("textures/" .. body:match("texture = ([^,]+),") .. ".png") then wrong[#wrong + 1] = name end
+    end
+    file:close()
+    for _, look in ipairs(WINDOWS) do
+        for _, kind in ipairs({ "Long", "LongFolded", "Half", "HalfFolded" }) do
+            for v = 0, 1 do
+                local name = "MinidoracatCoverAny" .. kind .. "_" .. look .. v
+                if not have[name] then wrong[#wrong + 1] = name end
+            end
+        end
+    end
+    same(table.concat(wrong, " "), "", "一個不缺")
+    same(n, 8 * 8, "8 套各 8 個")
+    return W
+end)
+
+-- 原版床單 -------------------------------------------------------------------------------------------
+local function sheetOn(W, o, mode) -- 照原版選單掛
+    local chr = W.player(o.sq.x, o.sq.y, FULL)
+    ISAddSheetAction:new(chr, o):complete()
+    return o:HasCurtains(), chr
+end
+
+scenario("原版床單：掛上去畫成門窗的大小，其他都和原版一樣", function()
+    local W = world("sp")
+    local M = W.M
+    local w = W.window(10, 10, "W", TALL)
+    local c, chr = sheetOn(W, w)
+    W.tick()
+    check(w:HasCurtains() == c, "物件沒有換掉")
+    local n = tonumber(c.spr.name:match("^MinidoracatCoverAny_fit_(%d+)$"))
+    check(n and M.SHAPES[math.floor(n / 16) + 1] == M.shapeOf(w), "圖的尺寸對")
+    same(n % 8, 4, "方向對；剛掛上去是拉開的，和原版一樣")
+    same(c.spr.id, W.sprite(CURTAIN .. "20").id, "存檔時寫的是原版床單的編號")
+    same(W.byId[c.spr.id].name, CURTAIN .. "20", "用編號查回來是原版床單")
+    check(c.up.name == CURTAIN .. "20" and c.down.name == CURTAIN .. "16", "引擎自己記的兩張不動")
+    check(M.coverOf(c) == nil and c.md == nil, "不留記錄：不算我們的遮布")
+    c:put(false)
+    same(c.spr.name, CURTAIN .. "16", "拉上的當下，引擎換回原版那張")
+    W.tick()
+    same(c.spr.name, "MinidoracatCoverAny_fit_" .. n - 4, "同一個 tick 換成蓋滿的圖")
+    local redraws = W.sent.redraw
+    W.fire("OnContainerUpdate")
+    W.tick(5)
+    same(W.sent.redraw, redraws, "沒有變就不重畫")
+    check(tear(chr, c) and not has(w), "拆得下來")
+    same(count(chr, "Base.Sheet"), 9, "拿回一張床單")
+    c = sheetOn(W, w)
+    W.tick()
+    check(c.spr.name:find("^MinidoracatCoverAny_fit_"), "再掛一張也一樣")
+    local small = W.window(12, 10, "N", SMALL)
+    c = sheetOn(W, small)
+    W.tick()
+    same(math.floor(tonumber(c.spr.name:match("_fit_(%d+)$")) / 16), 0, "小窗用小的")
+    for i, o in ipairs({ W.frame(14, 10, "N"), W.built(16, 10, "N") }) do
+        c = sheetOn(W, o)
+        W.tick()
+        check(c.spr.name:find("^MinidoracatCoverAny_fit_"), i == 1 and "空窗框也一樣" or "自己蓋的窗也一樣")
+    end
+    -- 真的窗簾不是床單
+    local real = W.window(18, 10, "N")
+    local curtain = IsoCurtain.new(nil, real.sq, CURTAIN .. "14", true)
+    real.sq:AddSpecialObject(curtain, -1)
+    W.fire("LoadGridsquare", real.sq)
+    W.fire("OnContainerUpdate")
+    W.tick()
+    same(curtain.spr.name, CURTAIN .. "14", "原本的窗簾不動")
+    return W
+end)
+
+scenario("原版床單：讀檔、開口在還沒載入的隔壁格、房子生成時掛的", function()
+    local W = world("sp")
+    local function put(x, y, tile, north) -- 不經過選單
+        local c = IsoCurtain.new(nil, W.square(x, y), CURTAIN .. tile, north)
+        W.square(x, y):AddSpecialObject(c, -1)
+        return c
+    end
+    local fitted = function(c) return c.spr.name:find("^MinidoracatCoverAny_fit_") ~= nil end
+    W.window(10, 10, "N")
+    local c = put(10, 10, 22, true)
+    W.fire("LoadGridsquare", c.sq)
+    W.tick()
+    check(fitted(c), "讀檔就換")
+    W.window(21, 10, "W", TALL)
+    c = put(20, 10, 21, false) -- 掛在窗西邊那格的東側
+    W.unloaded = { ["21,10,0"] = true }
+    W.fire("LoadGridsquare", c.sq)
+    W.tick(3)
+    check(not fitted(c), "窗那格還沒載入：先不動")
+    W.unloaded = nil
+    W.fire("LoadGridsquare", W.square(21, 10))
+    W.tick()
+    check(fitted(c) and tonumber(c.spr.name:match("(%d+)$")) % 8 == 5, "載入之後換，方向對")
+    -- 避難屋：事件都發完才掛
+    local late = {}
+    for i = 1, 120 do W.window(100 + i, 10, "N") end
+    for i = 1, 120 do late[i] = put(100 + i, 10, 22, true) end
+    W.tick(3)
+    check(not fitted(late[1]) and not fitted(late[120]), "沒有事件就不知道")
+    W.fire("LoadChunk", {})
+    W.tick(5)
+    local n = 0
+    for _, o in ipairs(late) do if fitted(o) then n = n + 1 end end
+    same(n, 120, "地圖塊載入後分批看過，全部換到")
+    local looked, real = 0, W.M.look
+    W.M.look = function(o) looked = looked + 1; return real(o) end
+    W.tick(5)
+    same(looked, 0, "看完就停")
+    return W
+end)
+
+scenario("原版床單：沙盒關掉、裝了 Fitted Sheets、門", function()
+    local W = world("sp", { FitSheets = false })
+    local c = sheetOn(W, W.window(10, 10, "N", TALL))
+    local d = W.door(12, 10, "N", GLASS)
+    sheetOn(W, d)
+    W.tick()
+    same(c.spr.name, CURTAIN .. "22", "關掉：窗維持原版")
+    same(W.models[tonumber(d:getCurtainSprite().name:match("(%d+)$"))], "Base.SheetDoorOpen", "關掉：門維持原版")
+    W = world("sp")
+    FittedSheets = {}
+    c = sheetOn(W, W.window(10, 10, "N", TALL))
+    d = W.door(12, 10, "N", GLASS)
+    sheetOn(W, d)
+    W.tick()
+    same(c.spr.name, CURTAIN .. "22", "裝了 Fitted Sheets：窗讓它管")
+    check(W.models[tonumber(d:getCurtainSprite().name:match("(%d+)$"))]:find("^Base%.MinidoracatCoverAnyLongFolded_fit%d$"), "裝了 Fitted Sheets：門還是我們換")
+    FittedSheets = nil
+    local half, flat = W.door(14, 10, "N", "fixtures_doors_01_1"), W.door(16, 10, "N", GLASS, { flat = true })
+    sheetOn(W, half)
+    sheetOn(W, flat)
+    W.tick()
+    check(W.models[tonumber(half:getCurtainSprite().name:match("(%d+)$"))]:find("^Base%.MinidoracatCoverAnyHalfFolded_fit%d$"), "半玻璃門用短的")
+    same(flat:getCurtainSprite().art, CURTAIN .. "22", "沒有 3D 模型的門維持原版的圖")
+    return W
+end)
+
+scenario("原版床單：多人", function()
+    local W = world("client")
+    local w = W.window(10, 10, "N", TALL)
+    local c = IsoCurtain.new(nil, w.sq, CURTAIN .. "22", true)
+    w.sq:AddSpecialObject(c, -1)
+    W.fire("OnObjectAdded", c)
+    W.tick()
+    check(c.spr.name:find("^MinidoracatCoverAny_fit_") and w:HasCurtains() == c, "收到別人掛的：換圖，物件不動")
+    c:syncIsoObject(true, 0)
+    W.tick()
+    same(tonumber(c.spr.name:match("_fit_(%d+)$")) % 8, 2, "別人拉上：跟著換")
+    W.fire("LoadChunk", {})
+    W.tick()
+    same(W.sent.curtainState, nil, "不送封包")
+    W = world("server")
+    w = W.window(10, 10, "N", TALL)
+    c = sheetOn(W, w)
+    W.tick()
+    same(c.spr.name, CURTAIN .. "22", "伺服器上一直是原版")
     return W
 end)
 
@@ -1680,7 +1859,7 @@ scenario("多人客戶端：只管長相", function()
     d.sheet = true -- 門布到了，材料還沒到
     W.tick()
     local n = tonumber(d:getCurtainSprite().name:match("(%d+)$"))
-    same(W.models[n], "Base.SheetDoorClosed", "材料還沒到：先當床單")
+    check(W.models[n]:find("_fit%d$"), "材料還沒到：先當床單")
     d.md = { MinidoracatCoverAny = { m = "bag", n = 2 } }
     W.tick()
     check(W.models[n]:find("_bag"), "材料到了：換成垃圾袋")
@@ -1739,49 +1918,48 @@ scenario("圖包沒載入：照原版窗簾顯示，功能不受影響", functio
     return W
 end)
 
-scenario("第一人稱 MOD：裝了它，窗的圖塊在遊戲本體也登記，和我們自己的檔一致；沒裝就不動遊戲本體那份", function()
+scenario("第一人稱 MOD：裝了它，窗的圖塊在遊戲本體也登記成同方向的原版窗簾；沒裝就不動遊戲本體那份", function()
     same(next(world("client").depth), nil, "沒裝就不登記")
     local W = world("client", nil, true)
-    local want, n, wrong, pictures = {}, 0, 0, {}
-    for _, art in ipairs(PICTURES) do pictures[art] = true end
-    for line in io.lines(DEPTH) do
-        local tile, art, other = line:match("^%s*(MinidoracatCoverAny_(%l+)_%d+)%s*=%s*([%w_]+)")
-        if pictures[art] then -- 其他是門的槽位，它不照這份畫
-            if want[tile] then wrong = wrong + 1 end -- 重複的，遊戲只認最後一行
-            want[tile] = other
+    local n, wrong = 0, 0
+    for _, art in ipairs(WINDOWS) do
+        for i = 0, #W.M.SHAPES * 16 - 1 do
+            local tile = "MinidoracatCoverAny_" .. art .. "_" .. i
+            if W.depth[tile] ~= CURTAIN .. i % 4 then wrong = wrong + 1 end
+            W.depth[tile] = nil
+            n = n + 1
         end
     end
-    for tile, other in pairs(want) do
-        n = n + 1
-        if W.depth[tile] ~= other then wrong = wrong + 1 end
-    end
-    for tile in pairs(W.depth) do if not want[tile] then wrong = wrong + 1 end end
-    same(n, 784, "檔裡有 784 張不同的窗圖塊")
-    same(wrong, 0, "兩份一張不差")
+    same(n, 896, "896 張窗圖塊")
+    same(wrong, 0, "一張不差")
+    same(next(W.depth), nil, "沒有多登記別的")
     return W
 end)
 
 -- 沒指定深度圖的，引擎算錯前後順序，布會蓋住站在門口的人。引擎拿整個圖塊名去查，所以名字整個比
-scenario("每一張圖塊都指定了深度圖，借的那張也對", function()
+scenario("每一張圖塊都指定了深度圖，方向也對；深度圖自己讀得進來", function()
     local W = world("client")
+    local file = io.open((DEPTH:gsub("tileDepthTextureAssignments.txt", "depthmaps/DEPTH_MinidoracatCoverAny_depth.png")), "rb")
+    check(file, "有這張深度圖")
+    if file then file:close() end
+    check(inPack("MinidoracatCoverAny_depth_0"), "圖包裡有同一組的圖，引擎才會讀它")
     local want, wrong, n = {}, {}, 0
-    for _, mat in ipairs(PICTURES) do
+    for _, mat in ipairs(WINDOWS) do
         for i = 0, #W.M.SHAPES * 16 - 1 do want["MinidoracatCoverAny_" .. mat .. "_" .. i] = i % 4 end
     end
-    -- 門的槽位也畫真的床單，旋轉門照原版門上的床單借。原版的 19～23 自己沒有深度圖，引擎不會再往下找它們借的那張，所以不能借（TileDepthTextureAssignmentManager.java:102-112）
-    for group, from in pairs({ swing = { 16, 17, 18, 3, 0, 1, 2, 3 }, north = { 16, 17, 18, 3, 0, 1, 18, 3 }, west = { 16, 1, 18, 3, 16, 1, 2, 3 } }) do
-        for i = 0, 511 do want["MinidoracatCoverAny_" .. group .. "_" .. i] = from[i % 8 + 1] end
+    for _, group in ipairs({ "swing", "north", "west" }) do -- 門的槽位也畫真的床單，8 張都要；後四張是門上的布
+        for i = 0, 511 do want["MinidoracatCoverAny_" .. group .. "_" .. i] = 4 + i % 4 end
     end
     for line in io.lines(DEPTH) do
         local tile, other = line:match("^%s*(%S+)%s*=%s*(%S-),?%s*$")
         if tile and tile ~= "VERSION" then
             n = n + 1
-            if other ~= CURTAIN .. tostring(want[tile]) then wrong[#wrong + 1] = tile end -- 借錯、重複、或根本沒有這張圖塊
+            if other ~= "MinidoracatCoverAny_depth_" .. tostring(want[tile]) then wrong[#wrong + 1] = tile end -- 借錯、重複、或根本沒有這張圖塊
             want[tile] = nil
         end
     end
     for tile in pairs(want) do wrong[#wrong + 1] = tile .. " 沒指定" end
-    same(n, 784 + 3 * 512, "窗 784 張、三組門的槽位各 512 張")
+    same(n, 896 + 3 * 512, "窗 896 張、三組門的槽位各 512 張")
     same(table.concat(wrong, " "), "", "一張不差")
     return W
 end)
@@ -1883,6 +2061,20 @@ scenario("選單", function()
     slide.open = true
     same(#W.menu({ slide }).options, 0, "遮好再打開：沒有「遮起來」")
     same(#W.menu({ W.door(22, 10, "N", "fixtures_doors_01_4", { glass = false, open = true }) }).options, 0, "不透明的門開著：沒有選項")
+    -- 原本就有窗簾：變灰並寫先拆下來。同一格還有能遮的，就不講
+    local corner = W.window(24, 10, "N")
+    sheetOn(W, corner)
+    menu = W.menu({ corner })
+    check(#menu.options == 1 and menu.options[1].name:find("_Cover", 1, true) and menu.options[1].notAvailable
+        and menu.options[1].toolTip.description:find("_CurtainFirst", 1, true), "已經有窗簾：「遮起來」變灰，寫先拆下來")
+    local beside = W.door(24, 10, "W", GLASS)
+    menu = W.menu({ corner })
+    check(#menu.options == 1 and not menu.options[1].notAvailable, "同一格另一面的門還能遮：照常給選項，不寫提示")
+    sheetOn(W, beside)
+    check(W.menu({ beside }).options[1].notAvailable, "門上有床單：也是變灰")
+    local tough = W.window(26, 10, "N", nil, { tough = true })
+    sheetOn(W, tough)
+    same(#W.menu({ tough }).options, 0, "本來就不能遮的窗：不寫提示")
     return W
 end)
 

@@ -13,16 +13,13 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 import pzfmt
+from sizes import RECT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MEDIA = "D:/SteamLibrary/steamapps/common/ProjectZomboid/media"
 WORKSHOP = "D:/SteamLibrary/steamapps/workshop/content/108600"
 # Unofficial Mappers Community Tile Pack、Pert's Party Tiles、EN_Newburbs
 PACKS = ("3628736763/mods/CommunityTilePack", "2837923608/mods/Perts Party Tiles", "3520263838/mods/EN_Newburbs")
-# 尺寸：(左, 右, 下, 上)，沿牆一格＝1、一層樓高＝1，北向座標。順序就是圖塊裡的順序，只能往後加
-RECT = dict(small=(.17, .76, .32, .77), mid=(.00, .94, .30, .87), tall=(.00, .94, .02, .93), full=(-.06, .94, -.02, .985),
-            high=(-.06, .94, .33, .985), wideL=(.20, .94, .33, .775), wideR=(-.06, .73, .33, .775))
-LARGE = ("mid", "tall", "full", "high")          # 算「大開口」的尺寸，其他是小開口
 WEST = -.031                                     # 原版西向圖整張偏 2 px，換算成和北向同一把尺
 
 

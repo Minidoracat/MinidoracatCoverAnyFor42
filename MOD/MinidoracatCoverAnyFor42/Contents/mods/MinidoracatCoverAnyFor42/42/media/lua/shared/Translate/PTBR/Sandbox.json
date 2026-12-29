@@ -11,5 +11,7 @@
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Jornal precisa de vidro",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Quando ativado, o jornal só gruda em vidro inteiro e cai quando o vidro quebra. Quando desativado, também pode ser colocado em molduras de janela vazias, janelas quebradas e portas com grades.",
     "Sandbox_MinidoracatCoverAny_AllowPeek": "Permitir espiar",
-    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Quando ativado, portas e janelas cobertas têm a opção \"Espiar Lá Fora\": você vê o lado de fora sem que os zumbis descubram você. Quando desativado, é preciso levantar a cobertura para olhar, e os zumbis também veem você."
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Quando ativado, portas e janelas cobertas têm a opção \"Espiar Lá Fora\": você vê o lado de fora sem que os zumbis descubram você. Quando desativado, é preciso levantar a cobertura para olhar, e os zumbis também veem você.",
+    "Sandbox_MinidoracatCoverAny_FitSheets": "Lençóis sob medida",
+    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "Quando ativado, os lençóis das janelas e portas de vidro aparecem no tamanho certo para cobrir o vidro inteiro, tanto os pendurados pelos jogadores quanto os que já estavam nas casas. Só muda a aparência: eles tapam a mesma coisa e, ao remover, você recebe a mesma coisa de volta. Quando desativado, ficam com a aparência de sempre. A mudança só aparece ao entrar no jogo de novo."
 }

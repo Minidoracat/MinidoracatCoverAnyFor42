@@ -1,4 +1,4 @@
--- 長相：單機與多人客戶端把遮布畫成對應的材料。規則在 shared/MinidoracatCoverAny/Core.lua
+-- 長相：單機與多人客戶端把遮布畫成對應的材料，把原版床單畫成門窗的大小。規則在 shared/MinidoracatCoverAny/Core.lua
 require "MinidoracatCoverAny/Core"
 
 local M = MinidoracatCoverAny
@@ -9,18 +9,24 @@ local ready = false -- 圖塊都載入了才換圖；沒有就照原版窗簾顯
 local ORDER = {}
 for i, shape in ipairs(M.SHAPES) do ORDER[shape] = i - 1 end
 
+-- 每一套窗圖 → 存檔裡寫成哪 8 張原版窗簾（第一張的編號）。fit 是原版床單用的，寫的就是它自己
+local FULL = #M.SHAPES * 16
+local SETS = { fit = 16 }
+for _, info in pairs(M.INFO) do SETS[info.art] = info.base end
+
 -- 兩款花樣照位置輪流，隔壁一定不同
 local function variant(o) return (math.floor(o:getX()) + math.floor(o:getY())) % 2 end
 
 -- 存檔只寫圖塊編號（IsoObject.java:1105-1114、IsoCurtain.java:146-151）。讓我們的圖塊「對外報」原版窗簾的編號，
 -- 單機存進去的就是原版窗簾，拿掉 MOD 也讀得回來；查編號時仍然對到原版那張
 Events.OnLoadedTileDefinitions.Add(function(manager)
-    local last = IsoSpriteManager.instance:getNamedMap():get(TILE .. M.INFO[M.MATS[#M.MATS]].art .. "_" .. (#M.SHAPES * 16 - 1))
-    local ok = last ~= nil and not last:hasNoTextures()
-    for _, mat in ipairs(M.MATS) do
-        for n = 0, #M.SHAPES * 16 - 1 do
+    local map, ok = IsoSpriteManager.instance:getNamedMap(), true
+    for art, base in pairs(SETS) do
+        local last = map:get(TILE .. art .. "_" .. (FULL - 1))
+        ok = ok and last ~= nil and not last:hasNoTextures()
+        for n = 0, FULL - 1 do
             if ok then
-                local ours, vanilla = getSprite(TILE .. M.INFO[mat].art .. "_" .. n), getSprite(M.CURTAIN .. (M.INFO[mat].base + n % 8))
+                local ours, vanilla = getSprite(TILE .. art .. "_" .. n), getSprite(M.CURTAIN .. (base + n % 8))
                 local id = vanilla:getID()
                 IsoSprite.setSpriteID(manager, id, ours)
                 IsoSprite.setSpriteID(manager, id, vanilla)
@@ -38,8 +44,8 @@ end)
 Events.OnGameBoot.Add(function()
     if not Viewpoint then return end -- 它的 Java 部分載入後才有這個全域
     local depth = TileDepthTextureAssignmentManager.getInstance()
-    for _, mat in ipairs(M.MATS) do
-        for n = 0, #M.SHAPES * 16 - 1 do depth:assignTileName("game", TILE .. M.INFO[mat].art .. "_" .. n, M.CURTAIN .. (n % 4)) end
+    for art in pairs(SETS) do
+        for n = 0, FULL - 1 do depth:assignTileName("game", TILE .. art .. "_" .. n, M.CURTAIN .. (n % 4)) end
     end
 end)
 
@@ -65,6 +71,56 @@ local function dress(curtain)
     if M.watch then M.watch(new) end -- 單機：換過的物件要重新登記
 end
 
+local function remove(list, i)
+    list[i] = list[#list]
+    list[#list] = nil
+end
+
+-- 窗上的原版床單 --------------------------------------------------------------------------------------
+-- 只換它現在畫的那張圖，物件、規則、存檔都還是原版的。每次開關引擎都會換回自己記的原版圖，同時發 OnContainerUpdate
+-- （IsoCurtain.java:350-414），同一格畫面還沒畫之前的 OnTick 再換過來
+
+local known = {} -- 登記過的門 → true；登記過的床單 → 現在該畫的那張（還沒決定是 true）
+local sheets, stale, waiting = {}, false, false
+
+local function isSheet(o)
+    local group, n = M.tileOf(o)
+    return group .. "_" == M.CURTAIN and n >= 16 and n < 24
+end
+
+local function fitSheets()
+    stale, waiting = false, false
+    for i = #sheets, 1, -1 do
+        local o = sheets[i]
+        if not M.alive(o) then
+            known[o] = nil
+            remove(sheets, i)
+        elseif o:getSprite() ~= known[o] and isSheet(o) then
+            local opening, there = M.openingOf(o)
+            local _, n = M.tileOf(o)
+            if opening then
+                known[o] = getSprite(TILE .. "fit_" .. ((ORDER[M.shapeOf(opening)] * 2 + variant(o)) * 8 + n - 16))
+                o:setSprite(known[o])
+            end
+            waiting = waiting or not there -- 開口在隔壁那塊還沒載入的地圖上
+        end
+    end
+end
+
+-- 單機：避難屋的床單是在那一格的事件都發完之後才掛的（IsoChunk.java:3875-4007），沒有事件可接。
+-- 所以有新的地圖塊載入，就把附近的窗分批看一遍。多人由伺服器掛好再送來，走 OnObjectAdded
+local left = 0 -- 還有幾扇沒看；-1＝重新數
+local function sweep()
+    local windows = getCell():getWindowList()
+    if left < 0 then left = windows:size() end
+    for _ = 1, math.min(left, 50) do
+        left = left - 1
+        M.look(left < windows:size() and windows:get(left):HasCurtains() or nil)
+    end
+end
+Events.LoadChunk.Add(function() if not isClient() then left = -1 end end)
+Events.OnContainerUpdate.Add(function() stale = true end)
+
 -- 門 ------------------------------------------------------------------------------------------------
 -- 門第一次畫布時會把 8 張圖塊鎖死在門物件上（IsoDoor.java:2222-2240），之後拿掉再掛也不換。
 -- 所以每扇掛了布的門先鎖到自己專用的 8 張「槽位」圖塊，換材料只改槽位的內容；原版床單也要先鎖，之後才換得了
@@ -73,7 +129,7 @@ end
 -- 布拆掉也不讓位，走遠再回來才重排；不夠就加圖塊
 local SLOTS = 64
 local used = { swing = {}, north = {}, west = {} } -- 槽位 → 鎖在上面的門
-local covered, known = {}, {}                      -- 有布（或有過布）的門：清單、門 → true
+local covered = {}                                 -- 有布（或有過布）的門
 local bare, cursor = {}, 0                         -- 還沒掛過布的門
 
 local modId
@@ -89,11 +145,12 @@ local function model(n)
     return manager:getTileProperties(modId, TILE .. "swing", n % 8, math.floor(n / 8))
 end
 
--- 把槽位的 8 張換成這扇門現在的材料
+-- 把槽位的 8 張換成這扇門現在的材料。沒有 3D 模型的旋轉門，床單維持原版的圖
 local function skin(s)
     if not s.at then return end
-    local d = M.coverOf(s.door)
-    local look = d and M.INFO[d.m].art or "vanilla"
+    local d, look = M.coverOf(s.door), "vanilla"
+    if d then look = M.INFO[d.m].art
+    elseif s.group == "swing" and M.fitsSheet(s.door) and s.door:getSpriteModel() ~= nil then look = "fit" end
     if look == s.look then return end
     s.look = look
     local v, kind = variant(s.door), M.doorKind(s.door)
@@ -101,7 +158,7 @@ local function skin(s)
         local n, picture = s.at * 8 + i, M.CURTAIN .. (16 + i)
         if s.group == "swing" then
             local name = i < 4 and "Base.SheetDoorClosed" or "Base.SheetDoorOpen"
-            if d then
+            if look ~= "vanilla" then
                 name = "Base.MinidoracatCoverAny" .. kind .. (i < 4 and "" or "Folded") .. "_" .. look .. v
                 picture = TILE .. look .. "_" .. (v * 8 + i)
             end
@@ -156,11 +213,6 @@ local function refreshRemoved(door)
     door:invalidateRenderChunkLevel(DIRTY)
 end
 
-local function remove(list, i)
-    list[i] = list[#list]
-    list[#list] = nil
-end
-
 -- 門布到達客戶端沒有 Lua 事件，而且要趕在第一次畫出來之前鎖好，所以每個 tick 都問
 local function tick()
     if #pending > 0 then
@@ -168,6 +220,8 @@ local function tick()
         pending = {}
         for _, curtain in ipairs(list) do dress(curtain) end
     end
+    if left ~= 0 then sweep() end
+    if stale then fitSheets() end
     for i = #covered, 1, -1 do
         local s = covered[i]
         if not M.alive(s.door) then
@@ -200,10 +254,18 @@ end
 function M.look(o)
     if not ready then return end
     if instanceof(o, "IsoDoor") then track(o)
-    elseif instanceof(o, "IsoCurtain") and M.coverOf(o) then pending[#pending + 1] = o end
+    elseif instanceof(o, "IsoCurtain") then
+        if M.coverOf(o) then
+            pending[#pending + 1] = o
+        elseif not known[o] and isSheet(o) and M.fitsSheet(o) then
+            known[o], stale = true, true
+            sheets[#sheets + 1] = o
+        end
+    end
 end
 
 Events.LoadGridsquare.Add(function(sq)
+    stale = stale or waiting
     local list = sq:getSpecialObjects()
     for i = 0, list:size() - 1 do M.look(list:get(i)) end
 end)
