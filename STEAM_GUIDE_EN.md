@@ -44,7 +44,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [/list]
 === 🧰 Materials and Amounts
 {{img:materials-en.jpg}}
-[i]Newspaper, cardboard, garbage bags, a sheet and a tarp with the peephole open. Flags have a peephole too, and everything blocks sight equally well.[/i]
+[i]Newspaper, cardboard, garbage bags, a sheet, a tarp and flags with the peephole open. They all block sight equally well.[/i]
 [table]
 [tr][th]Material[/th][th]Per piece[/th][th]When you take it down[/th][th]Notes[/th][/tr]
 [tr][td]Newspaper[/td][td]1 or 2, plus 1 use of tape[/td][td]Lost[/td][td]Any kind of newspaper; the menu calls it "Old Newspaper". Doesn't go on empty window frames, broken windows or barred doors[/td][/tr]

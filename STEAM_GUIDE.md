@@ -44,7 +44,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [/list]
 === 🧰 材料與份數
 {{img:materials-zh.jpg}}
-[i]報紙、紙板箱、垃圾袋、床單、篷布掀開一角的樣子。旗子也能掀開，擋視線的效果都一樣。[/i]
+[i]報紙、紙板箱、垃圾袋、床單、篷布、旗子掀開一角的樣子，擋視線的效果都一樣。[/i]
 [table]
 [tr][th]材料[/th][th]每片用量[/th][th]撕下來[/th][th]注意[/th][/tr]
 [tr][td]報紙[/td][td]1 或 2 份，加 1 格膠帶[/td][td]沒了[/td][td]哪一種報紙都行。空窗框、破掉的窗和鐵柵門不能貼[/td][/tr]
