@@ -82,7 +82,7 @@ local function world(mode, sandbox, firstPerson)
     function W.wait(ms) clock = clock + ms end
     getNumActivePlayers = function() return W.players or 1 end
     -- 按鍵：W.key＝手指按著互動鍵，W.shift＝Shift 按著，W.bind＝互動鍵綁在哪（沒寫＝主鍵，"alt"＝副鍵，"mouse"＝滑鼠側鍵）。
-    -- W.typing＝正在打字，兩個鍵引擎都當作沒按；W.masked＝滑鼠移到物品欄上、或組合鍵的 Ctrl 先放，只有互動鍵當作沒按
+    -- W.typing＝正在打字，鍵盤的鍵引擎都當作沒按（滑鼠側鍵照算）；W.masked＝滑鼠移到物品欄上、或組合鍵的 Ctrl 先放，只有互動鍵當作沒按
     -- （GameKeyboard.java:96-130、CharacterInputKeyBinding.java:55-68、Core.java:2393-2429）
     isShiftKeyDown = function() return not W.typing and W.shift == true end
     GameKeyboard = { isKeyDownRaw = function(code)
@@ -462,7 +462,9 @@ local function world(mode, sandbox, firstPerson)
     function Player:shouldBeTurning() return false end
     function Player:isDead() return self.dead == true end
     -- W.pad＝按著手把的互動鍵。按著的時候死掉，之後沒有人再更新他的按鍵，會一直停在按著
-    function Player:isInteractButtonDown() return self.dead == true or W.pad == true or not W.typing and not W.masked and W.key == "Interact" end
+    function Player:isInteractButtonDown()
+        return self.dead == true or W.pad == true or not W.masked and (not W.typing or W.bind == "mouse") and W.key == "Interact"
+    end
     function Player:isIgnoreContextKey() return self.muted == true end
     function Player:setIgnoreContextKey(v) self.muted = v end
     function W.player(x, y, items)
@@ -2531,6 +2533,22 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
         W.typing, W.key = nil, nil
         W.step(chr)
         check(not action.finished, mode .. "：打字時按到這兩個鍵：繼續看")
+        for _, watching in ipairs({ true, false }) do -- 打字時側鍵照算、Shift 不算：離開文字框的那一格放開側鍵、按下 Shift
+            action = start()
+            if not watching then
+                chr.moving = true
+                for _ = 1, 12 do W.wait(50); W.step(chr) end
+                chr.moving = nil
+            end
+            W.bind, W.typing, W.key = "mouse", true, "Interact"
+            W.step(chr)
+            W.typing, W.key, W.shift = nil, nil, true
+            W.step(chr)
+            W.bind, W.shift = nil, nil
+            same(W.used, not watching and 1 or nil, mode .. "：打字時按著側鍵，離開才按 Shift：" .. (watching and "也是不看了" or "沒在窺視，交給引擎"))
+            check(action.finished and (not watching or not d.up), mode .. "：窺視的布蓋回去")
+            d.up = false
+        end
         action = start()
         W.key = "Interact"
         W.step(chr)
@@ -2592,6 +2610,19 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
     W.key, W.shift = nil, nil
     W.step(chr)
     check(d.up and W.commands == nil, "隊友真的掀開的：留著，什麼都不送")
+    -- 半秒在窺視開始前就到：那一下是玩家自己真的掀開。伺服器的回音還沒到，窺視照樣會開始，可是同一次按壓不再切第二次
+    d.up = false
+    for _ = 1, 12 do W.wait(50); W.step(chr) end
+    W.key, W.shift, W.used, W.commands = "Interact", true, nil, nil
+    while not W.used do W.wait(50); W.step(chr) end
+    check(W.commands[1][3].open and not d.up, "窺視開始前就按滿半秒：請伺服器掀開，回音還沒到")
+    check(W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, d)), "窺視照樣開始")
+    W.step(chr)
+    d.up = true
+    for _ = 1, 14 do W.wait(50); W.step(chr) end
+    W.key, W.shift = nil, nil
+    W.step(chr)
+    check(d.up and W.used == 1, "同一次按壓不再切第二次，布照伺服器說的開著")
     -- 按著的時候死掉、換了新角色：旗標不留在舊的身上，新的照常
     action = ISMinidoracatCoverAnyPeekAction:new(chr, d)
     d.up = false
@@ -2601,8 +2632,11 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
     W.step(chr)
     action:stop()
     local other = W.player(10, 10)
+    W.fire("OnPlayerUpdate", chr)
     W.fire("OnPlayerUpdate", other)
-    check(not other.muted, "按著的時候有人用手把加入同一台：旗標不設在他身上")
+    check(chr.muted and not other.muted, "按著的時候有人用手把加入同一台：旗標不設在他身上")
+    W.tick()
+    check(not chr.muted, "同一格更新過別人，旗標照樣還給原來那個人")
     chr.dead = true
     local new = W.player(10, 10)
     W.step(new)
