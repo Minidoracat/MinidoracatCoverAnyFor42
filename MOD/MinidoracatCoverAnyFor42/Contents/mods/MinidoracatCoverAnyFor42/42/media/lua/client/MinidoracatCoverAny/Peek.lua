@@ -17,8 +17,8 @@ local LIFT = 110 -- 毫秒：布掀到一半的三格，每格停多久。姿勢
 
 local peek = nil -- 正在窺視的動作；布蓋回去之後還留著 TAIL 毫秒
 local hidden = {} -- 這次更新裡動過手腳、還沒還原的殭屍或格子
-local press = nil -- 窺視收走的那次互動鍵是誰按的，到他真的放開為止
-local ours = false -- 「不理互動鍵」的旗標是不是我們這一格設的
+local press = nil -- 窺視途中按著的那次互動鍵：誰按的、有沒有配過 Shift。留到他真的放開，窺視先結束也算同一次
+local muted = nil -- 這一格替誰設了「不理互動鍵」的旗標
 
 ISMinidoracatCoverAnyPeekAction = ISBaseTimedAction:derive("ISMinidoracatCoverAnyPeekAction")
 local Action = ISMinidoracatCoverAnyPeekAction
@@ -127,16 +127,19 @@ end
 -- 窺視時按 Shift＋互動鍵，意思是不看了，整次按壓只有這個意思。引擎按滿半秒就切一次布，之後每半秒、放開時都再切（IsoPlayer.java:3672-3701），
 -- 切到第二次就是真的掀開，多人還直接叫伺服器做。所以到放開為止都不給它：這裡比它早（2286、2351），它看到這個旗標就不動手（4702）。
 -- 旗標每格借、OnTick 就還：點門點窗也看它（ISObjectClickHandler.lua:193），教學和別的 MOD 也會設
+local function claim(p)
+    if not press and p:isInteractButtonDown() then press = { who = p, shift = isShiftKeyDown() } end
+end
+
 local function mute(p)
-    if peek and p == peek.character then
-        local down = p:isInteractButtonDown()
-        if (down or peek.down) and isShiftKeyDown() and not peek.closing then press, peek.over = p, true end
-        peek.down = down
-    end
-    if p == press and not p:isIgnoreContextKey() then
-        p:setIgnoreContextKey(true)
-        ours = true
-    end
+    if peek and p == peek.character and not peek.closing then claim(p) end
+    if not press or p ~= press.who then return end
+    press.shift = press.shift or isShiftKeyDown() -- 引擎看動手那一刻的 Shift：先按互動鍵、放開時才按 Shift 也是切布
+    if not press.shift then return end
+    if peek then peek.over = true end
+    if p:isIgnoreContextKey() then return end
+    p:setIgnoreContextKey(true)
+    muted = p
 end
 
 -- 手指還按著嗎。打字時、滑鼠移到視窗上時，引擎會說沒有，回來又算一次新的按壓（GameKeyboard.java:122-130）
@@ -146,10 +149,11 @@ local function held(key)
 end
 
 local function unmute()
+    if muted then muted:setIgnoreContextKey(false) end
+    muted = nil
     if not press then return end
-    if ours then press:setIgnoreContextKey(false) end
-    ours = false
-    if not (press:isInteractButtonDown() or held(getCore():getKey("Interact")) or held(getCore():getAltKey("Interact"))) then press = nil end
+    local p = press.who -- 死掉之後沒有人再更新他的按鍵，會一直停在按著
+    if p:isDead() or not (p:isInteractButtonDown() or held(getCore():getKey("Interact")) or held(getCore():getAltKey("Interact"))) then press = nil end
 end
 
 -- 布掀開、蓋回去各播三格（Look.lua）。只是畫面：開合在 start、close 當下就改好了，引擎也當下就換成開好（蓋好）的圖，
@@ -202,9 +206,9 @@ function Action:start()
     self.hole = { x = sq:getX(), y = sq:getY(), north = self.cover:isNorth() }
     self.known = seen(self.character)
     self.closing = nil
-    self.down = self.character:isInteractButtonDown() -- 開始之前就按著的，放開那一下也要收走
     self.at, self.pos, self.drawn = getTimestampMs(), 0, nil
     peek = self
+    claim(self.character) -- 開始之前就按著的，引擎已經記下這次按壓：下一格不管是放開還是先被取消，都要收走
     -- 單機開窗簾會讓這一區在一秒內先存一次（IsoCurtain.java:418、IsoChunkMap.java:248）。留個記號，當掉後讀檔時蓋回去（World.lua）
     if not isClient() then M.coverOf(self.cover).peek = true end
     show(self.cover, true)

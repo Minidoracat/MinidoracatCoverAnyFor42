@@ -81,16 +81,18 @@ local function world(mode, sandbox, firstPerson)
     getTimestampMs = function() if not W.sameMs then clock = clock + 1 end return clock end
     function W.wait(ms) clock = clock + ms end
     getNumActivePlayers = function() return W.players or 1 end
-    -- 鍵盤：W.key＝手指按著的，W.shift＝Shift 按著。W.typing＝正在打字：引擎當作沒按，只有 Raw 看得到（GameKeyboard.java:96-130）
+    -- 按鍵：W.key＝手指按著互動鍵，W.shift＝Shift 按著，W.bind＝互動鍵綁在哪（沒寫＝主鍵，"alt"＝副鍵，"mouse"＝滑鼠側鍵）。
+    -- W.typing＝正在打字，兩個鍵引擎都當作沒按；W.masked＝滑鼠移到物品欄上、或組合鍵的 Ctrl 先放，只有互動鍵當作沒按
+    -- （GameKeyboard.java:96-130、CharacterInputKeyBinding.java:55-68、Core.java:2393-2429）
     isShiftKeyDown = function() return not W.typing and W.shift == true end
     GameKeyboard = { isKeyDownRaw = function(code)
         assert(code < 256, "滑鼠鍵不在鍵盤的表裡")
-        return code == 18 and not W.mouse and W.key == "Interact"
+        return code == (W.bind == "alt" and 33 or 18) and W.bind ~= "mouse" and W.key == "Interact"
     end }
-    isMouseButtonDown = function(n) return n == 3 and W.mouse == true and W.key == "Interact" end -- W.mouse＝互動鍵改綁滑鼠側鍵
+    isMouseButtonDown = function(n) return n == 3 and W.bind == "mouse" and W.key == "Interact" end
     getCore = function() return {
-        getKey = function(_, name) return name == "Interact" and (W.mouse and 10003 or 18) or 0 end,
-        getAltKey = function() return 0 end,
+        getKey = function(_, name) return name == "Interact" and (W.bind == "mouse" and 10003 or 18) or 0 end,
+        getAltKey = function(_, name) return name == "Interact" and W.bind == "alt" and 33 or 0 end,
     } end
     sendClientCommand = function(_, module, command, args) W.commands = W.commands or {}; table.insert(W.commands, { module, command, args }) end
     W.zombies = {}
@@ -458,7 +460,9 @@ local function world(mode, sandbox, firstPerson)
     function Player:getUsername() return "p" end
     function Player:faceThisObjectAlt() end
     function Player:shouldBeTurning() return false end
-    function Player:isInteractButtonDown() return W.pad == true or not W.typing and W.key == "Interact" end -- W.pad＝按著手把的互動鍵
+    function Player:isDead() return self.dead == true end
+    -- W.pad＝按著手把的互動鍵。按著的時候死掉，之後沒有人再更新他的按鍵，會一直停在按著
+    function Player:isInteractButtonDown() return self.dead == true or W.pad == true or not W.typing and not W.masked and W.key == "Interact" end
     function Player:isIgnoreContextKey() return self.muted == true end
     function Player:setIgnoreContextKey(v) self.muted = v end
     function W.player(x, y, items)
@@ -2484,17 +2488,40 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
             W.step(chr)
             return action
         end
-        W.key, W.shift = "Interact", true
-        check(W.begin(first) and d.up, mode .. "：按著鍵的時候開始窺視")
-        W.key = nil
-        W.step(chr)
-        check(first.finished and not d.up, mode .. "：下一格就放開：也算")
+        -- 開始之前就按著，引擎先記下這次按壓：下一格怎麼放、有沒有先被取消（按 Esc，比 OnPlayerUpdate 早），都不能漏給引擎
+        for _, how in ipairs({ "先放互動鍵", "先放 Shift", "一起放", "取消再放" }) do
+            W.key, W.shift = "Interact", true
+            W.step(chr)
+            local action = ISMinidoracatCoverAnyPeekAction:new(chr, d)
+            check(W.begin(action) and d.up, mode .. "：按著鍵的時候開始窺視")
+            if how == "取消再放" then action:stop() end
+            if how ~= "先放 Shift" then W.key = nil end
+            if how == "先放 Shift" or how == "一起放" then W.shift = nil end
+            W.step(chr)
+            W.key, W.shift = nil, nil
+            W.step(chr)
+            check(not d.up and not W.used, mode .. "：開始之前就按著，" .. how .. "：也算")
+            for _ = 1, 12 do W.wait(50); W.step(chr) end
+        end
         local action = start()
         W.key = "Interact"
         W.step(chr)
         W.key, W.shift = nil, true
         W.step(chr)
-        check(action.finished and not d.up, mode .. "：放開的那一刻才按下 Shift：也算")
+        check(action.finished and not d.up and not W.used, mode .. "：放開的那一刻才按下 Shift：也算")
+        for _, late in ipairs({ true, false }) do
+            action = start()
+            W.key = "Interact"
+            W.step(chr)
+            chr.aiming = true
+            W.step(chr)
+            chr.aiming = nil
+            check(action.finished and not d.up, mode .. "：按著互動鍵時瞄準：蓋回去")
+            W.key, W.shift = nil, late
+            W.step(chr)
+            same(W.used, not late and 1 or nil, mode .. (late and "：放開時才按 Shift：還是同一次，不切布" or "：一直沒按 Shift：交給引擎"))
+            check(not d.up, mode .. "：布都還蓋著")
+        end
         action = start()
         W.shift = true
         for _ = 1, 3 do W.step(chr) end
@@ -2533,21 +2560,22 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
         W.step(chr)
         check(chr.muted, mode .. "：旗標是別人設的：留給他")
         chr.muted = nil
-        for _, by in ipairs({ "mouse", "pad" }) do -- 互動鍵綁滑鼠側鍵，按著移到視窗上：引擎說沒按；手把的互動鍵配鍵盤的 Shift
+        for _, by in ipairs({ "main", "alt", "mouse", "pad" }) do -- 途中引擎有一格說沒按（W.masked）；手把的互動鍵配鍵盤的 Shift
             action = start()
+            W.bind = by
             local function down(on)
-                if by == "pad" then W.pad = on else W.mouse, W.key = true, on and "Interact" or nil end
+                if by == "pad" then W.pad = on else W.key = on and "Interact" or nil end
             end
             down(true)
             W.shift = true
             for _ = 1, 4 do W.wait(50); W.step(chr) end
-            W.typing = true
+            W.masked = true
             W.step(chr)
-            W.typing = nil
+            W.masked = nil
             for _ = 1, 14 do W.wait(50); W.step(chr) end
             down(nil)
             W.step(chr)
-            W.shift, W.mouse = nil, nil
+            W.shift, W.bind = nil, nil
             check(action.finished and not d.up and not W.used, mode .. "：" .. by .. "：按很久也只是不看了")
         end
     end
@@ -2572,9 +2600,28 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
     W.key, W.shift = "Interact", true
     W.step(chr)
     action:stop()
+    local other = W.player(10, 10)
+    W.fire("OnPlayerUpdate", other)
+    check(not other.muted, "按著的時候有人用手把加入同一台：旗標不設在他身上")
+    chr.dead = true
     local new = W.player(10, 10)
     W.step(new)
     check(not chr.muted and not new.muted, "換了角色：旗標兩邊都沒留")
+    W.key, W.shift = nil, nil
+    W.step(new)
+    local function press()
+        W.key, W.shift, W.used = "Interact", true, nil
+        W.step(new)
+        W.key, W.shift = nil, nil
+        W.step(new)
+        return W.used
+    end
+    for _ = 1, 12 do W.wait(50); W.step(new) end
+    same(press(), 1, "新角色按一次：照常交給引擎")
+    d.up = false
+    action = ISMinidoracatCoverAnyPeekAction:new(new, d)
+    check(W.begin(action), "新角色也能窺視")
+    check(not press() and action.finished and not d.up, "新角色窺視時按：不看了")
     return W
 end)
 
