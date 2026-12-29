@@ -14,15 +14,19 @@
   MinidoracatCoverAny_fit          窗上的原版床單，編號同上：蓋著和床單同一張圖，打開是收到旁邊
   MinidoracatCoverAny_door_<材料>  推拉門與車庫門的圖，只在圖包裡：(哪一種*2+花樣)*8，種類見 FLAT
   MinidoracatCoverAny_swing／_north／_west  門的「槽位」：3D 旋轉門、北向平面、西向平面；內容在遊戲裡才換
+  MinidoracatCoverAny_lift         窺視時窗上的布掀到一半，西東北南各一張空的，內容在遊戲裡才換
+掀到一半的三格只在圖包裡：窗 <材料>_<蓋著那張的編號>_<第幾格>、推拉門與車庫門 door_<材料>_<編號>_<第幾格>。
+圖塊用的圖一進世界就全部載入；只在圖包裡的，用到哪一頁才載入哪一頁，所以照材料分頁
   MinidoracatCoverAny_depth        深度圖，上面每一張都借它的；遊戲裡沒有這種圖塊
 """
 import argparse, glob, json, os, shutil
 import numpy as np
 from PIL import Image
 import pzfmt
-from art import MATS, panel
+from art import MATS, lift, panel
 from openings import MEDIA as GAME
 from sizes import FLAT, FLAT_RECT, JOBS, LARGE, RECT, SHRINK, cloth_stamp, door_moves
+from tear import GROW
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = HERE + "/../.."
 MOD = ROOT + "/MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42"
@@ -56,18 +60,14 @@ def warp(art, axis, back, a0, a1, h0, h1, out=(128, 256), scale=1, ss=3):
     return Image.fromarray(np.dstack([rgb, al * 255]).round().clip(0, 255).astype("uint8"), "RGBA")
 
 
-def hole(h0, h1):
-    """掀開的洞在眼睛高度（一層樓的 0.50 到 0.82）；上緣不到 0.86 的，連上緣一起折下來"""
-    return (0 if h1 < .86 else (h1 - .82) / (h1 - h0)), (h1 - .50) / (h1 - h0)
-
-
 def faces(mat, v, r):
-    """四張平面圖 (背面, 掀開)，先縮到貼圖附近的解析度，免得取樣跳點"""
+    """平面圖 (背面, 洞長到幾成)：0 蓋著、1 掀開，中間是窺視時的三格。先縮到貼圖附近的解析度，免得取樣跳點"""
     a0, a1, h0, h1 = r; out = {}
     for back in (False, True):
-        for folded in (False, True):
-            im = Image.fromarray(panel(mat, v, a1 - a0, (h1 - h0) * STOREY, back, folded and hole(h0, h1)).astype("uint8"), "RGBA")
-            out[back, folded] = np.asarray(im.resize((max(8, int((a1 - a0) * 192)), max(8, int((h1 - h0) * 576))), Image.LANCZOS), float)
+        whole = panel(mat, v, a1 - a0, (h1 - h0) * STOREY, back)
+        for grow in (0, *GROW, 1):
+            im = lift(whole, mat, back, h0, h1, grow) if grow else whole
+            out[back, grow] = np.asarray(im.resize((max(8, int((a1 - a0) * 192)), max(8, int((h1 - h0) * 576))), Image.LANCZOS), float)
     return out
 
 
@@ -79,23 +79,26 @@ def cloth(name, i, size=(128, 256)):
 
 
 def window_tiles(mat):
-    """一種材料的 112 張窗圖與屬性"""
-    tiles, props = [], []
+    """一種材料的 112 張窗圖與屬性，加上掀到一半的 168 張"""
+    tiles, props, half = [], [], []
     for s, r in enumerate(RECT.values()):
         for v in (0, 1):
             f = None if mat in (*CLOTH, "fit") else faces(mat, v, r)
             for i in range(8):
                 e, folded = "WENS"[i % 4], i >= 4; back = e in "ES"; n = (s * 2 + v) * 8 + i
-                im = warp(f[back, folded], "N" if e in "NS" else "W", back, *r) if f else cloth(f"{'sheet' if mat == 'fit' and not folded else mat}_{n}", i)
+                draw = lambda grow, name: warp(f[back, grow], "N" if e in "NS" else "W", back, *r) if f else cloth(name, i)
+                im = draw(int(folded), f"{'sheet' if mat == 'fit' and not folded else mat}_{n}")
                 tiles.append((f"{NAME}_{mat}_{n}", im, 0, 0))
                 props.append({"curtain" + e: "", "attached" + e: "", "CurtainSound": "Sheet", **LIGHT[mat], **({} if folded else {"IsClosedState": ""})})
                 if mat == "fit": props[-1].update(CustomName="Curtain", Facing="EWSN"[i % 4], **({} if folded else {"MaterialType": "Fabric"}))      # 其餘屬性照原版床單
-    return tiles, props
+                elif not folded: half += [(f"{NAME}_{mat}_{n}_{k + 1}", draw(g, f"{mat}_{n}_{k + 1}"), 0, 0) for k, g in enumerate(GROW)]
+    return tiles, props, half
 
 
 def door_tiles(mat):
-    """推拉門與車庫門關著的圖。引擎畫門布時會縮小、再移一段寫死的距離，這裡先抵銷。
-    開著的不做圖：車庫門開著引擎不畫布；推拉門開著，原版圖裡門片滑走看不見，布跟著不見才對"""
+    """推拉門與車庫門關著的圖，與掀到一半的三格。引擎畫門布時會縮小、再移一段寫死的距離，這裡先抵銷；
+    布蓋著和掀開移的距離不同，窺視時掀開和蓋回去各用到一種，所以三格也各要兩份（同一張圖，只差位置）。
+    開著的門不做圖：車庫門開著引擎不畫布；推拉門開著，原版圖裡門片滑走看不見，布跟著不見才對"""
     tiles = []
     for g, (axis, top) in enumerate(FLAT):
         r = (*FLAT_RECT, top)
@@ -103,9 +106,10 @@ def door_tiles(mat):
             f = None if mat in CLOTH else faces(mat, v, r)
             for folded in (False, True):
                 for i, (dx, dy, back, along) in door_moves(axis, folded).items():
-                    name = f"door_{mat}_{(g * 2 + v) * 8 + folded * 4 + i}"
-                    im = warp(f[back, folded], axis, back, r[0] + along, r[1] + along, *r[2:], out=(160, 320), scale=SHRINK) if f else cloth(name, i, (160, 320))
-                    tiles.append((f"{NAME}_{name}", im, round(-dx / SHRINK), round(-dy / SHRINK)))
+                    n = (g * 2 + v) * 8 + i
+                    for grow, src, name in ((int(folded), n + 4 * folded, n + 4 * folded), *((t, f"{n}_{k + 1}", f"{n + 4 * folded}_{k + 1}") for k, t in enumerate(GROW))):
+                        im = warp(f[back, grow], axis, back, r[0] + along, r[1] + along, *r[2:], out=(160, 320), scale=SHRINK) if f else cloth(f"door_{mat}_{src}", i, (160, 320))
+                        tiles.append((f"{NAME}_door_{mat}_{name}", im, round(-dx / SHRINK), round(-dy / SHRINK)))
     return tiles
 
 
@@ -121,8 +125,8 @@ def depth_sheet():
     return Image.fromarray(np.dstack([d, d, d, np.full_like(d, 255)]), "RGBA")
 
 
-def pages(tiles, side=2046):
-    """由高到低一排一排放進圖包；一模一樣的圖只放一份"""
+def pages(tiles, first, side=2046):
+    """由高到低一排一排放進圖包，頁碼從 first 起；一模一樣的圖只放一份"""
     items = [trim(*t) for t in tiles]
     items.sort(key=lambda t: (-t[1].height, t[0])); out = []; row = None; placed = {}
     for name, im, ox, oy, full in items:
@@ -135,7 +139,7 @@ def pages(tiles, side=2046):
     for k, (entries, height) in enumerate(out):
         sheet = Image.new("RGBA", (side, height))
         for e in entries: sheet.paste(e[1], e[2:4])
-        result.append((f"{NAME}{k}", sheet, [(e[0], *e[2:]) for e in entries]))
+        result.append((f"{NAME}{first + k}", sheet, [(e[0], *e[2:]) for e in entries]))
     return result
 
 
@@ -153,17 +157,19 @@ def build():
     if stale: raise SystemExit("先跑 cloth.py，這幾項還沒用現在這版算過：" + "、".join(stale))
     sets = (*MATS, "fit"); windows = {m: window_tiles(m) for m in sets}; doors = {m: door_tiles(m) for m in MATS}
     mark = (f"{NAME}_depth_0", Image.new("RGBA", (1, 1), "black"), 0, 0)       # 圖包裡沒有這一組的圖，引擎就不讀它的深度圖（tileDepth/TileDepthTextures.java:83-85、105-121）
-    sheets = pages([t for m in sets for t in windows[m][0]] + [t for m in MATS for t in doors[m]] + [mark])
+    sheets = pages([t for m in sets for t in windows[m][0]] + [mark], 0)
+    for m in MATS: sheets += pages(doors[m] + windows[m][2], len(sheets))
+    count = len(RECT) * 2 * 8; shown = [*((m, count) for m in sets), ("lift", 4)]
     os.makedirs(MEDIA + "/texturepacks", exist_ok=True)
     with open(f"{MEDIA}/texturepacks/{NAME}.pack", "wb") as f: f.write(pzfmt.write_pack(sheets))
-    n = SLOTS * 8; tilesets = [(f"{NAME}_{m}", windows[m][1]) for m in MATS] + [(f"{NAME}_{k}", [{}] * n) for k in ("swing", "north", "west")] + [(f"{NAME}_fit", windows["fit"][1])]
+    n = SLOTS * 8; tilesets = [(f"{NAME}_{m}", windows[m][1]) for m in MATS] + [(f"{NAME}_{k}", [{}] * n) for k in ("swing", "north", "west")]
+    tilesets += [(f"{NAME}_fit", windows["fit"][1]), (f"{NAME}_lift", windows["sheet"][1][4:8] + [{}] * 4)]
     with open(f"{MEDIA}/{NAME}_tiles.tiles", "wb") as f:
         f.write(pzfmt.write_tiles([dict(name=k, image=k + ".png", w=8, h=len(p) // 8, number=i + 1, tiles=p) for i, (k, p) in enumerate(tilesets)]))
-    count = len(RECT) * 2 * 8
     text(COMMON + "/tileGeometry.txt", "tileGeometry\n{\n    VERSION = 2,\n\n" + "\n".join(tileset_block(f"{NAME}_{m}", (
-        f"        tile\n        {{\n            xy = {i % 8}x{i // 8},\n\n            properties\n            {{\n                Translucent = true,\n            }}\n        }}\n" for i in range(count))) for m in sets) + "}\n")
+        f"        tile\n        {{\n            xy = {i % 8}x{i // 8},\n\n            properties\n            {{\n                Translucent = true,\n            }}\n        }}\n" for i in range(c))) for m, c in shown) + "}\n")
     os.makedirs(COMMON + "/depthmaps", exist_ok=True); depth_sheet().save(f"{COMMON}/depthmaps/DEPTH_{NAME}_depth.png", optimize=True)
-    depth = [f"    {NAME}_{m}_{i} = {NAME}_depth_{i % 4},\n" for m in sets for i in range(count)]
+    depth = [f"    {NAME}_{m}_{i} = {NAME}_depth_{i % 4},\n" for m, c in shown for i in range(c)]
     # 槽位 8 張都要：別的 MOD 的推拉門打開時，原版會改畫另一個方向的床單（IsoDoor.java:303-477）
     depth += [f"    {NAME}_{k}_{i} = {NAME}_depth_{4 + i % 4},\n" for k in ("swing", "north", "west") for i in range(n)]
     text(COMMON + "/tileDepthTextureAssignments.txt", "tileDepthTextureAssignments\n{\n    VERSION = 1,\n\n" + "".join(depth) + "}\n")
@@ -178,13 +184,14 @@ def build():
         for v in (0, 1):
             if src not in CLOTH:
                 t = Image.new("RGB", (512, 512))   # 左半正面、右半背面。州徽放高一點：半玻璃門只用得到上面 55%
-                for back in (0, 1): t.paste(Image.fromarray(panel(m, v, .88, 2.18, bool(back), seal=.27).astype("uint8"), "RGBA").convert("RGB").resize((256, 512), Image.LANCZOS), (256 * back, 0))
+                for back in (0, 1): t.paste(panel(m, v, .88, 2.18, bool(back), seal=.27).convert("RGB").resize((256, 512), Image.LANCZOS), (256 * back, 0))
                 t.save(f"{skins}/{m}{v}.png", optimize=True)
             for shape in ("Long", "Half"):
-                for state in ("", "Folded"):
+                for state in ("", "Folded") if m == "fit" else ("", 1, 2, 3, "Folded"):
                     mesh, skin = f"{NAME}{shape}{state}", f"{m}{v}"
-                    if src in CLOTH:               # 每個狀態各有模型和貼圖；兩款花樣只有床單顏色不同
-                        mesh = f"{NAME}{shape}_{src}_{('aside' if m == 'fit' else 'open') if state else 'shut'}"; skin = mesh[len(NAME):] + str(v if src == "sheet" else 0)
+                    if src in CLOTH:               # 每個狀態各有模型，貼圖三格共用蓋著的那張；兩款花樣只有床單顏色不同
+                        pose = {"": "shut", "Folded": "aside" if m == "fit" else "open"}.get(state, state)
+                        mesh = f"{NAME}{shape}_{src}_{pose}"; skin = f"{shape}_{src}_{'shut' if state in (1, 2, 3) else pose}{v if src == 'sheet' else 0}"
                         shutil.copy(f"{ART}/{mesh}.fbx", meshes); Image.open(f"{ART}/{NAME}{skin}.png").convert("RGB").resize((256, 512), Image.BOX).save(f"{skins}/{skin}.png", optimize=True)
                     models += f"    model {NAME}{shape}{state}_{m}{v}\n    {{\n        mesh = IsoObject/{mesh}|{mesh},\n        texture = {NAME}/{skin},\n        static = true,\n        scale = 0.6667,\n        undoCoreScale = true,\n    }}\n"
     text(f"{MEDIA}/scripts/{NAME}_models.txt", "module Base\n{\n" + models + "}\n")

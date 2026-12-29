@@ -31,6 +31,17 @@ local function same(got, want, label)
     check(got == want, got == want and label or string.format("%s（要 %s，得到 %s）", label, tostring(want), tostring(got)))
 end
 
+-- 模型腳本裡寫了哪些：名稱 → 內容
+local scripts
+function modelScripts()
+    if scripts then return scripts end
+    scripts = {}
+    local file = assert(io.open(MOD .. "/scripts/MinidoracatCoverAny_models.txt", "rb"))
+    for name, body in file:read("*a"):gmatch("model (%w+_%w+)%s*(%b{})") do scripts["Base." .. name] = body end
+    file:close()
+    return scripts
+end
+
 -- ===== 假引擎 =======================================================================================
 -- mode：sp（單機）、server、client；firstPerson：裝了第一人稱 MOD。每次呼叫都是全新的世界，回傳操作它的把手
 local function world(mode, sandbox, firstPerson)
@@ -101,6 +112,12 @@ local function world(mode, sandbox, firstPerson)
     function Sprite:getID() return self.id end
     function Sprite:LoadSingleTexture(n) self.art = n end
     function Sprite:hasNoTextures() return W.noArt == true end
+    function Sprite:getProperties()
+        self.props = self.props or {}
+        local mine = self.props
+        return { props = mine, Clear = function() for _, k in ipairs((function() local all = {} for k in pairs(mine) do all[#all + 1] = k end return all end)()) do mine[k] = nil end end,
+            AddProperties = function(_, other) for k, v in pairs(other.props) do mine[k] = v end end }
+    end
     getSprite = function(n)
         if not named[n] then nextId = nextId + 1; named[n] = Sprite.make({ name = n, id = nextId, art = n }); byId[nextId] = named[n] end
         return named[n]
@@ -127,7 +144,19 @@ local function world(mode, sandbox, firstPerson)
             else W.depth[tile] = other end
         end,
     } end }
-    getTexture = function(n) return not W.noArt and { splitIcon = function() return "icon:" .. n end } or nil end
+    -- 圖包裡的圖第一次問才開始讀；W.slow：還沒讀好
+    getTexture = function(n)
+        if W.noArt then return nil end
+        return { splitIcon = function() return "icon:" .. n end, isReady = function() return not W.slow end, isFailure = function() return false end }
+    end
+    W.preloaded = {}
+    getScriptManager = function() return { getModelScript = function(_, name) -- 沒有這支模型就回 nil，照著用會出錯
+        return modelScripts()[name] and { getMeshName = function() return "mesh:" .. name end, getTextureName = function() return "texture:" .. name end } or nil
+    end } end
+    loadStaticZomboidModel = function(name, mesh, texture)
+        assert(mesh == "mesh:" .. name and texture == "texture:" .. name)
+        W.preloaded[name] = true
+    end
     W.byId, W.sprite = byId, function(n) return named[n] end
 
     -- 物品 -------------------------------------------------------------------------------------------
@@ -570,6 +599,7 @@ local function world(mode, sandbox, firstPerson)
         for n = 0, 111 do getSprite("MinidoracatCoverAny_" .. picture .. "_" .. n) end
     end
     for n = 0, 79 do getSprite(CURTAIN .. n) end
+    for n = 0, 7 do getSprite("MinidoracatCoverAny_lift_" .. n) end
     for _, g in ipairs({ "swing", "north", "west" }) do for n = 0, 511 do getSprite("MinidoracatCoverAny_" .. g .. "_" .. n) end end
     MinidoracatCoverAny, ISMinidoracatCoverAnyAction = nil, nil
     local loaded = {}
@@ -1557,6 +1587,16 @@ scenario("長相：門的槽位", function()
     M.hang(W.player(16, 10, FULL), gate, "sheet")
     g, v = 2, (16 + 10) % 2
     same(gate:getCurtainSprite().art, "MinidoracatCoverAny_door_sheet_" .. ((g * 2 + v) * 8 + 2), "北向車庫門的圖")
+    -- 圖包那一頁還在讀就畫，引擎會畫成紅白格子
+    local late = W.door(22, 10, "N", "walls_garage_02_51")
+    W.fire("LoadGridsquare", late.sq)
+    W.slow = true
+    M.hang(W.player(22, 10, FULL), late, "bag")
+    W.tick(3)
+    same(late:getCurtainSprite().art, CURTAIN .. "18", "圖還在讀：先放原版床單")
+    W.slow = false
+    W.tick()
+    check(late:getCurtainSprite().art:find("^MinidoracatCoverAny_door_bag_"), "讀好就換")
     -- 原版的門先掛原版床單，走進來時也要先鎖好
     local old = W.door(18, 10, "N", GLASS, { sheet = true })
     W.fire("LoadGridsquare", old.sq)
@@ -1666,37 +1706,40 @@ scenario("圖包裡每一張都在", function()
     end
     for i = 0, #W.M.SHAPES * 16 - 1 do want("MinidoracatCoverAny_fit_" .. i, true) end
     for _, mat in ipairs(PICTURES) do
-        for i = 0, #W.M.SHAPES * 16 - 1 do want("MinidoracatCoverAny_" .. mat .. "_" .. i, true) end
+        for i = 0, #W.M.SHAPES * 16 - 1 do
+            want("MinidoracatCoverAny_" .. mat .. "_" .. i, true)
+            for k = 1, 3 do want("MinidoracatCoverAny_" .. mat .. "_" .. i .. "_" .. k, i % 8 < 4) end -- 掀到一半的三格，跟著蓋著的那張編號
+        end
         -- 推拉門、車庫門只能有關著的內外兩側（北向 2、3，西向 0、1）：門開著時沒有圖，引擎就不畫（IsoSprite.java:1331）
-        for g = 0, 3 do for v = 0, 1 do for i = 0, 7 do
-            want("MinidoracatCoverAny_door_" .. mat .. "_" .. ((g * 2 + v) * 8 + i), (i % 4 >= 2) == (g % 2 == 0))
-        end end end
+        for g = 0, 3 do for v = 0, 1 do for i = 0, 7 do for _, half in ipairs({ "", "_1", "_2", "_3" }) do
+            want("MinidoracatCoverAny_door_" .. mat .. "_" .. ((g * 2 + v) * 8 + i) .. half, (i % 4 >= 2) == (g % 2 == 0))
+        end end end end
     end
     same(table.concat(wrong, " "), "", "該有的都有，開著的門沒有圖")
-    same(n, 896 + 224, "窗 896 張、門 224 張")
+    same(n, 896 + 7 * 168 + 224 * 4, "窗 896 張加掀到一半的 1176 張，門 224 張加掀到一半的 672 張")
     return W
 end)
 
 scenario("門布的模型：腳本寫的模型和貼圖檔都在，遊戲會問的每一個都有", function()
     local W = world("sp")
     local function there(path) local file = io.open(MOD .. "/" .. path, "rb"); if file then file:close() end return file ~= nil end
-    local file = assert(io.open(MOD .. "/scripts/MinidoracatCoverAny_models.txt", "rb"))
-    local have, wrong, n = {}, {}, 0
-    for name, body in file:read("*a"):gmatch("model (%w+_%w+)%s*(%b{})") do
-        have[name], n = true, n + 1
+    local wrong, n = {}, 0
+    for name, body in pairs(modelScripts()) do
+        n = n + 1
         if not there("models_X/" .. body:match("mesh = ([^|]+)|") .. ".fbx") or not there("textures/" .. body:match("texture = ([^,]+),") .. ".png") then wrong[#wrong + 1] = name end
     end
-    file:close()
     for _, look in ipairs(WINDOWS) do
-        for _, kind in ipairs({ "Long", "LongFolded", "Half", "HalfFolded" }) do
-            for v = 0, 1 do
-                local name = "MinidoracatCoverAny" .. kind .. "_" .. look .. v
-                if not have[name] then wrong[#wrong + 1] = name end
+        for _, state in ipairs(look == "fit" and { "", "Folded" } or { "", "Folded", 1, 2, 3 }) do
+            for _, kind in ipairs({ "Long", "Half" }) do
+                for v = 0, 1 do
+                    local name = "Base.MinidoracatCoverAny" .. kind .. state .. "_" .. look .. v
+                    if not modelScripts()[name] then wrong[#wrong + 1] = name end
+                end
             end
         end
     end
     same(table.concat(wrong, " "), "", "一個不缺")
-    same(n, 8 * 8, "8 套各 8 個")
+    same(n, 7 * 20 + 8, "遮布 7 套各 20 個，原版床單 8 個")
     return W
 end)
 
@@ -1947,6 +1990,7 @@ scenario("每一張圖塊都指定了深度圖，方向也對；深度圖自己�
     for _, mat in ipairs(WINDOWS) do
         for i = 0, #W.M.SHAPES * 16 - 1 do want["MinidoracatCoverAny_" .. mat .. "_" .. i] = i % 4 end
     end
+    for i = 0, 3 do want["MinidoracatCoverAny_lift_" .. i] = i end
     for _, group in ipairs({ "swing", "north", "west" }) do -- 門的槽位也畫真的床單，8 張都要；後四張是門上的布
         for i = 0, 511 do want["MinidoracatCoverAny_" .. group .. "_" .. i] = 4 + i % 4 end
     end
@@ -1959,7 +2003,7 @@ scenario("每一張圖塊都指定了深度圖，方向也對；深度圖自己�
         end
     end
     for tile in pairs(want) do wrong[#wrong + 1] = tile .. " 沒指定" end
-    same(n, 896 + 3 * 512, "窗 896 張、三組門的槽位各 512 張")
+    same(n, 896 + 4 + 3 * 512, "窗 896 張、掀到一半借用的 4 張、三組門的槽位各 512 張")
     same(table.concat(wrong, " "), "", "一張不差")
     return W
 end)
@@ -2198,6 +2242,132 @@ scenario("窺視：走到之前布被換掉或掀開就不做；存檔前先蓋�
     W.step(chr)
     check(not d.up, "門被打開：蓋回去")
     check(not ISMinidoracatCoverAnyPeekAction:new(chr, d):isValid(), "開著的門不能窺視")
+    return W
+end)
+
+-- 窗、旋轉門、推拉門各一扇，都貼紙板；look()＝現在畫的是第幾格（0＝蓋著、1～3、"open"＝掀開）
+local function lifting(kind)
+    local W, w = world("sp")
+    if kind == "window" then w = W.window(10, 10, "N", TALL)
+    else w = W.door(10, 10, "N", kind == "swing" and GLASS or "fixtures_doors_01_117") end
+    local chr = W.player(10, 10, FULL)
+    W.M.hang(chr, w, "card")
+    W.tick(3)
+    local cover = kind == "window" and w:HasCurtains() or w
+    local function look()
+        local sprite = kind == "window" and cover.spr or w:getCurtainSprite()
+        local slot = tonumber(sprite.name:match("(%d+)$"))
+        if kind == "swing" then
+            local state = W.models[slot]:match("^Base%.MinidoracatCoverAnyLong(%w*)_card%d$")
+            return state == "" and 0 or state == "Folded" and "open" or tonumber(state)
+        end
+        local n, k = (kind == "window" and not sprite.name:find("_lift_") and sprite.name or sprite.art):match("_card_(%d+)_?(%d*)$")
+        if k ~= "" then return tonumber(k) end
+        return n % 8 < 4 and 0 or "open"
+    end
+    return W, chr, cover, look
+end
+
+scenario("窺視：布一格一格掀開，蓋回去倒著播", function()
+    for _, kind in ipairs({ "window", "swing", "slide" }) do
+        local W, chr, cover, look = lifting(kind)
+        local shut = kind == "window" and cover.spr
+        if shut then shut.props = { LightFilterIntensity = "55" } end
+        same(look(), 0, kind .. "：蓋著")
+        local action = ISMinidoracatCoverAnyPeekAction:new(chr, cover)
+        function chr:faceThisObjectAlt() end
+        function chr:shouldBeTurning() return false end
+        W.slow = true
+        check(action:waitToStart() == (kind ~= "swing"), kind .. "：圖還沒讀好就先等")
+        W.slow = false
+        check(not action:waitToStart(), kind .. "：讀好了就開始")
+        W.begin(action)
+        local seen = {}
+        for _ = 1, 5 do W.step(chr); seen[#seen + 1] = look(); W.wait(115) end
+        same(table.concat(seen, " "), "1 2 3 open open", kind .. "：掀開")
+        if shut then
+            same(W.sprite("MinidoracatCoverAny_lift_2").props.LightFilterIntensity, "55", "透光照這種材料的")
+            same(W.sprite("MinidoracatCoverAny_lift_2").id, W.sprite(CURTAIN .. "46").id, "萬一被存檔，寫的是原版編號")
+        end
+        chr.moving, seen = true, {}
+        for _ = 1, 5 do W.step(chr); seen[#seen + 1] = look(); W.wait(115) end
+        same(table.concat(seen, " "), "3 2 1 0 0", kind .. "：蓋回去")
+        check(not cover:isCurtainOpen(), kind .. "：布早就蓋著了")
+        -- 才掀到第二格就走開：從那一格倒著回去
+        chr.moving = false
+        W.wait(1000)
+        W.step(chr)
+        action = ISMinidoracatCoverAnyPeekAction:new(chr, cover)
+        W.begin(action)
+        W.step(chr); W.wait(120); W.step(chr)
+        same(look(), 2, kind .. "：掀到第二格")
+        chr.moving, seen = true, {}
+        for _ = 1, 4 do W.step(chr); seen[#seen + 1] = look(); W.wait(115) end
+        same(table.concat(seen, " "), "2 1 0 0", kind .. "：中途走開")
+        -- 存檔、又看一次、布被撕掉重貼：都不會停在半路
+        chr.moving = false
+        W.wait(1000)
+        W.step(chr)
+        W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, cover))
+        W.step(chr)
+        W.fire("OnSave")
+        same(look(), 0, kind .. "：存檔時畫的是蓋著的那張")
+        W.wait(50); W.step(chr)
+        same(look(), 0, kind .. "：存完也不再動")
+        W.wait(1000)
+        W.step(chr)
+        W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, cover))
+        W.step(chr); W.wait(120); W.step(chr)
+        if kind ~= "window" then
+            tear(chr, cover)
+            W.wait(50)
+            W.M.hang(chr, cover, "card")
+            W.step(chr)
+            same(look(), cover.up and "open" or 0, kind .. "：撕掉重貼，畫的是新的那片")
+        end
+        same(#W.faults, 0, kind .. "：沒有引擎例外")
+    end
+    return world("sp")
+end)
+
+scenario("窺視：換看另一扇時前一扇馬上蓋好；裝了第一人稱 MOD 就不播", function()
+    local W, chr, cover, look = lifting("window")
+    local second = W.window(12, 10, "N", TALL)
+    chr.x = 12.5
+    W.M.hang(chr, second, "card")
+    W.tick(3)
+    chr.x = 10.5
+    W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, cover))
+    W.step(chr)
+    W.wait(500)
+    W.step(chr)
+    chr.moving = true
+    W.step(chr)
+    same(look(), 3, "第一扇正在蓋回去")
+    chr.moving, chr.x = false, 12.5
+    W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, second:HasCurtains()))
+    same(look(), 0, "開始看第二扇：第一扇已經蓋好")
+    W = world("sp", nil, true)
+    local w = W.window(10, 10, "N", TALL)
+    chr = W.player(10, 10, FULL)
+    W.M.hang(chr, w, "card")
+    W.tick(3)
+    W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, w:HasCurtains()))
+    W.step(chr)
+    check(w:HasCurtains().spr.name:find("_card_%d+$") and w:HasCurtains().open, "第一人稱：直接換成掀開的圖")
+    return W
+end)
+
+scenario("門布的模型：掛上去就先讀好，換材料再讀一次", function()
+    local W = world("sp")
+    local d, chr = W.door(10, 10, "N", GLASS), W.player(10, 10, FULL)
+    W.M.hang(chr, d, "bag")
+    W.tick()
+    for _, state in ipairs({ "", "Folded", 1, 2, 3 }) do check(W.preloaded["Base.MinidoracatCoverAnyLong" .. state .. "_bag0"], "垃圾袋 " .. state) end
+    tear(chr, d)
+    d:addSheet(chr)
+    W.tick()
+    check(W.preloaded["Base.MinidoracatCoverAnyLong_fit0"] and W.preloaded["Base.MinidoracatCoverAnyLongFolded_fit0"], "原版床單：蓋著和拉開的")
     return W
 end)
 

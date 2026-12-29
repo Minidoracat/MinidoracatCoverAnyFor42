@@ -11,6 +11,7 @@ local FRAME = 50 -- 毫秒：遊戲卡住時（例如存檔）引擎也沒有重
 local NEAR = 2 -- 格：離洞口這麼近的殭屍照樣可能發現你
 local RADIUS = 25 -- 格：打開之前，記下多遠以內本來就看得到的地方
 local SLACK = 0.25 -- 格：引擎一格一格算視線，穿過牆的位置會偏到洞外一點
+local LIFT = 110 -- 毫秒：布掀到一半的三格，每格停多久。姿勢花 0.45 秒擺好，布差不多同時掀開
 
 local peek = nil -- 正在窺視的動作；布蓋回去之後還留著 TAIL 毫秒
 local hidden = {} -- 這次更新裡動過手腳、還沒還原的殭屍或格子
@@ -111,6 +112,25 @@ local function restore()
     end
 end
 
+-- 布掀開、蓋回去各播三格（Look.lua）。只是畫面：開合在 start、close 當下就改好了
+local function animate()
+    if not peek or not peek.pos then return end
+    local now = getTimestampMs()
+    local step = (now - peek.at) / LIFT
+    peek.at, peek.pos = now, peek.pos + (peek.closing and -step or step)
+    local k = math.floor(peek.pos) + 1
+    if k < 1 or k > 3 or not peek:there() then k, peek.pos = 0, nil end
+    if k ~= peek.drawn then M.lift(peek.cover, k) end
+    peek.drawn = k
+end
+
+-- 不播了，直接停在該有的樣子
+local function settle()
+    if not peek or not peek.pos then return end
+    peek.pos = nil
+    M.lift(peek.cover, 0)
+end
+
 -- 還是同一片布
 function Action:there()
     local d = M.alive(self.cover) and M.coverOf(self.cover)
@@ -124,7 +144,7 @@ end
 
 function Action:waitToStart()
     self.character:faceThisObjectAlt(self.cover)
-    return self.character:shouldBeTurning()
+    return self.character:shouldBeTurning() or not M.liftReady(self.cover)
 end
 
 function Action:start()
@@ -132,6 +152,8 @@ function Action:start()
     self.hole = { x = sq:getX(), y = sq:getY(), north = self.cover:isNorth() }
     self.known = seen(self.character)
     self.closing = nil
+    settle() -- 前一片可能還在蓋回去
+    self.at, self.pos, self.drawn = getTimestampMs(), 0, nil
     peek = self
     show(self.cover, true)
     self:setOverrideHandModels(nil, nil)
@@ -141,7 +163,8 @@ end
 -- 把布蓋回去。多人時途中可能有人動過同一片布，我們這邊看不出來：請伺服器把真正的狀態再送一次
 function Action:close()
     if self.closing then return end
-    self.closing, self.tail = getTimestampMs(), TAIL
+    self.closing, self.tail, self.pos, self.drawn = getTimestampMs(), TAIL, self.pos or 2.99, nil
+    self.at = self.closing
     if not self:there() then return end
     show(self.cover, false)
     if isClient() then
@@ -179,5 +202,9 @@ end
 
 Events.OnPlayerUpdate.Add(hide)
 Events.OnTick.Add(restore)
--- 存檔時布要是蓋著的。這個事件在存地圖之前（GameWindow.java:1033）
-Events.OnSave.Add(function() if peek then peek:close() end end)
+Events.OnTick.Add(animate)
+-- 存檔時布要是蓋著的，圖也要是。這個事件在存地圖之前（GameWindow.java:1033）
+Events.OnSave.Add(function()
+    if peek then peek:close() end
+    settle()
+end)

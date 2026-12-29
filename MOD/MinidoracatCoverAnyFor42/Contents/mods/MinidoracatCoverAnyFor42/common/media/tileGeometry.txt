@@ -8113,4 +8113,46 @@ tileGeometry
             }
         }
     }
+
+    tileset
+    {
+        name = MinidoracatCoverAny_lift,
+
+        tile
+        {
+            xy = 0x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+    }
 }
