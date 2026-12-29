@@ -327,7 +327,7 @@ local function world(mode, sandbox, firstPerson)
     function Door:toggleCurtain() self.up = not self.up end
     function Door:setCurtainOpen(open) if self.sheet then self.up = open end end
     function Door:transmitSetCurtainOpen(open) assert(mode == "server" and open == self.up); sent("curtainState") end
-    function Door:getSheetSquare() return self.sq end
+    function Door:getSheetSquare() if not self.cut then return self.sq end end -- cut＝那格還沒載入
     function Door:getCurtainSprite()
         if not self.sheet then return nil end
         if not self.lock then
@@ -543,7 +543,7 @@ local function world(mode, sandbox, firstPerson)
     ISTimedActionQueue = { add = function(a) W.queue = W.queue or {}; W.queue[#W.queue + 1] = a end, getTimedActionQueue = function() return queue end }
     function W.begin(action) -- 引擎真的開始做這個動作
         queue.queue = { action }
-        if not action:isValid() then return false end
+        if not action:isValid() or action:waitToStart() then return false end
         action.started = true
         action:start()
         return true
@@ -1891,7 +1891,10 @@ scenario("選單", function()
     glass.sq.full = true
     W.click(doorMenu.options[2])
     same(#W.queue, 0, "門前被家具佔住：不做")
-    glass.sq.full = nil
+    glass.sq.full, glass.cut = nil, true
+    W.click(doorMenu.options[2])
+    same(#W.queue, 0, "門前那格還沒載入：不做，也不出錯")
+    glass.cut = nil
     W.click(doorMenu.options[2])
     same(#W.queue, 2, "搬開就可以")
     local box = W.window(12, 10, "N")
@@ -2049,9 +2052,8 @@ scenario("窺視：途中選蓋回去或按互動鍵，布留在蓋著", functio
         toggle:begin()
         check(not c.open and #line.queue == 0, mode .. "：不會變成真的掀開")
         same(chr.retrigger, nil, mode .. "：窺視不會被接回來")
-        for _ = 1, 11 do W.wait(50); W.step(chr) end
         ISOpenCloseCurtain:new(chr, c):begin()
-        check(c.open, mode .. "：收尾過後照常可以掀開")
+        check(c.open, mode .. "：蓋好之後馬上真的要掀開：照做")
     end
     return world("sp")
 end)
@@ -2067,7 +2069,15 @@ scenario("窺視：剛結束又窺視，等上一次收尾完才開始", functio
     local again = ISMinidoracatCoverAnyPeekAction:new(chr, c)
     local real = W.sees
     W.sees = function(sq) return sq.y < 10 end -- 布蓋了，引擎還當作看得到
-    check(again:isValid() and again:waitToStart(), "收尾中：先等")
+    check(again:isValid() and again:waitToStart() and not again.finished, "收尾中：先等")
+    for _, why in ipairs({ "moved", "aiming", "queued" }) do -- 等的時候改變主意
+        local other = ISMinidoracatCoverAnyPeekAction:new(chr, c)
+        other:waitToStart()
+        local line = ISTimedActionQueue.getTimedActionQueue().queue
+        if why == "moved" then chr.x = 11.5 elseif why == "aiming" then chr.aiming = true else line[1], line[2] = {}, {} end
+        check(other:waitToStart() and other.finished and not c.open, why .. "：不等了，布沒動")
+        chr.x, chr.aiming, line[1], line[2] = 10.5, nil, nil, nil
+    end
     for _ = 1, 5 do W.wait(50); W.step(chr) end
     check(again:waitToStart() and far.target == nil, "等的時候照樣沒被發現")
     W.sees = real
@@ -2123,6 +2133,7 @@ scenario("窺視：走到之前布被換掉或掀開就不做；存檔前先蓋�
     W.fire("OnSave")
     check(not c.open, "存檔時布是蓋著的")
     same(W.commands, nil, "單機不送指令")
+    for _ = 1, 11 do W.wait(50); W.step(chr) end
     local d = W.door(20, 10, "N", GLASS)
     chr.x = 20.5
     W.M.hang(chr, d, "tarp")

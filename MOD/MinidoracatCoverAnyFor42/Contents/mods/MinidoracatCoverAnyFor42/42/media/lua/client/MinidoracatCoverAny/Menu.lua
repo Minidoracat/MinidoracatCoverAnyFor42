@@ -35,7 +35,7 @@ local function onPeek(chr, o)
     if not M.alive(o) or not M.coverOf(o) then return end -- 站起來的時候被人撕掉了
     local door, sq = instanceof(o, "IsoDoor"), nil
     if door then sq = o:getSheetSquare() else sq = o:getSquare() end
-    if door and not sq:isFree(false) then return end -- 門前被家具佔住：原版也不能掀、不能撕
+    if door and not (sq and sq:isFree(false)) then return end -- 門前還沒載入或被家具佔住：原版也不能掀、不能撕
     if walkTo(chr, o, sq) then ISTimedActionQueue.add(ISMinidoracatCoverAnyPeekAction:new(chr, o)) end
 end
 

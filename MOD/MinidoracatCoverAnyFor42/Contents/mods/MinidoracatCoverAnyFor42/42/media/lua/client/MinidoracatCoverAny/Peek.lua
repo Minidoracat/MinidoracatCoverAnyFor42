@@ -124,7 +124,19 @@ function Action:isValid()
         and select(2, M.openingOf(self.cover)) ~= nil
 end
 
+local function queued(chr) return #ISTimedActionQueue.getTimedActionQueue(chr).queue > 1 end
+
+-- 離開了站的那一格、在瞄準、排了別的事：不看了
+function Action:left()
+    return self.character:getCurrentSquare() ~= self.from or self.character:isAiming() or queued(self.character)
+end
+
 function Action:waitToStart()
+    self.from = self.from or self.character:getCurrentSquare()
+    if self:left() then
+        self:forceComplete()
+        return true
+    end
     self.character:faceThisObjectAlt(self.cover)
     -- 上一次的收尾還沒完：那個洞外面還算看得到，現在開始會把那些格子記成「本來就看得到」，整段都不保護
     if peek and peek.closing and peek.character == self.character then return true end
@@ -135,7 +147,6 @@ function Action:start()
     local _, sq = M.openingOf(self.cover)
     self.hole = { x = sq:getX(), y = sq:getY(), north = self.cover:isNorth() }
     self.known = seen(self.character)
-    self.from = self.character:getCurrentSquare()
     self.closing = nil
     peek = self
     -- 單機開窗簾會讓這一區在一秒內先存一次（IsoCurtain.java:418、IsoChunkMap.java:248）。留個記號，當掉後讀檔時蓋回去（World.lua）
@@ -162,9 +173,9 @@ end
 
 function Action:update()
     restore()
-    if self.closing or self.character:isPlayerMoving() or self.character:getCurrentSquare() ~= self.from or self.character:isAiming()
-        or #ISTimedActionQueue.getTimedActionQueue(self.character).queue > 1
+    if self.closing or self.character:isPlayerMoving() or self:left()
         or not self:there() or not self.cover:isCurtainOpen() or not M.canPeek(self.cover) then
+        self.queued = queued(self.character)
         self:close()
         self:forceComplete()
     end
@@ -189,10 +200,11 @@ function Action:new(character, cover)
 end
 
 -- 窺視時選「蓋回去」、點布、按互動鍵：原版排的是「切換」，窺視自己已經先蓋回去，再切一次就變成真的掀開。
--- 不能只說它無效：長度 0 的動作無效也照做（IsoGameCharacter.java:9205-9209）
+-- 不能只說它無效：長度 0 的動作無效也照做（IsoGameCharacter.java:9205-9209）。只略過讓窺視結束的那一次，蓋好之後才按的照做
 local begin = ISOpenCloseCurtain.begin
 function ISOpenCloseCurtain:begin()
-    if peek and peek.cover == self.item then
+    if peek and peek.queued and peek.cover == self.item then
+        peek.queued = nil
         ISTimedActionQueue.getTimedActionQueue(self.character):onCompleted(self)
     else
         begin(self)
