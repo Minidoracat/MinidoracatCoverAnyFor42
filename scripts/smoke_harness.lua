@@ -2318,7 +2318,7 @@ scenario("窺視：被打、開窗，動作當場被清掉", function()
     check(not far.sq.smoke, "煙收走")
     W.step(chr)
     check(far.target == nil and W.leaked == 0 and not far.sq.smoke, "收尾：沒被發現，封包乾淨，煙也收走")
-    check(chaser.target == chr and mate.target == chr, "那一格有正在追人的：不標，追的繼續追")
+    check(chaser.target == chr and mate.target == chr, "那一格有正在追人的：不標，追的繼續追；同格另一隻護不到（README 的限制）")
     for _ = 1, 10 do W.wait(50); W.step(chr) end
     check(far.target == chr, "半秒後不再插手")
     same(#W.commands, 1, "多人：問伺服器一次")
