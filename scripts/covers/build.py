@@ -190,14 +190,14 @@ def build():
         f"        tile\n        {{\n            xy = {i % 8} {i // 8},\n            modelScript = Base.{'SheetDoorClosed' if i % 8 < 4 else 'SheetDoorOpen'},\n            translate = 0.0000 1.9137 -0.4531,\n"
         f"            rotate = 180.0000 0.0000 180.0000,\n            scale = 1.7000,\n        }}\n" for i in range(n))) + "}\n")
     models = ""; skins, meshes = f"{MEDIA}/textures/{NAME}", MEDIA + "/models_X/IsoObject"; os.makedirs(skins, exist_ok=True)
-    old = {os.path.normpath(f) for f in glob.glob(skins + "/*.png") + glob.glob(f"{meshes}/{NAME}*_*.fbx")}      # 全部換好才刪用不到的：中途缺檔停下來，原本的還在
+    old = {os.path.normcase(f) for f in glob.glob(skins + "/*.png") + glob.glob(f"{meshes}/{NAME}*_*.fbx")}      # 全部換好才刪用不到的：中途缺檔停下來，原本的還在
     for m in sets:
         src = "sheet" if m == "fit" else m
         for v in (0, 1):
             if src not in CLOTH:
                 t = Image.new("RGB", (512, 512))   # 左半正面、右半背面。州徽放高一點：半玻璃門只用得到上面 55%
                 for back in (0, 1): t.paste(panel(m, v, .88, 2.18, bool(back), seal=.27).convert("RGB").resize((256, 512), Image.LANCZOS), (256 * back, 0))
-                t.save(f"{skins}/{m}{v}.png", optimize=True); old.discard(os.path.normpath(f"{skins}/{m}{v}.png"))
+                t.save(f"{skins}/{m}{v}.png", optimize=True); old.discard(os.path.normcase(f"{skins}/{m}{v}.png"))
             for shape in ("Long", "Half"):
                 for state in ("", "Folded") if m == "fit" else ("", 1, 2, 3, "Folded"):
                     mesh, skin = f"{NAME}{shape}{state}", f"{m}{v}"
@@ -205,7 +205,7 @@ def build():
                         pose = {"": "shut", "Folded": "aside" if m == "fit" else "open"}.get(state, state)
                         mesh = f"{NAME}{shape}_{src}_{pose}"; skin = f"{shape}_{src}_{'shut' if state in (1, 2, 3) else pose}{v if src == 'sheet' else 0}"
                         shutil.copy(f"{ART}/{mesh}.fbx", meshes); Image.open(f"{ART}/{NAME}{skin}.png").convert("RGB").resize((256, 512), Image.BOX).save(f"{skins}/{skin}.png", optimize=True)
-                        old -= {os.path.normpath(f"{meshes}/{mesh}.fbx"), os.path.normpath(f"{skins}/{skin}.png")}
+                        old -= {os.path.normcase(f"{meshes}/{mesh}.fbx"), os.path.normcase(f"{skins}/{skin}.png")}
                     models += f"    model {NAME}{shape}{state}_{m}{v}\n    {{\n        mesh = IsoObject/{mesh}|{mesh},\n        texture = {NAME}/{skin},\n        static = true,\n        scale = 0.6667,\n        undoCoreScale = true,\n    }}\n"
     text(f"{MEDIA}/scripts/{NAME}_models.txt", "module Base\n{\n" + models + "}\n")
     for f in old: os.remove(f)

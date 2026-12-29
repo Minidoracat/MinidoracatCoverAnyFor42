@@ -17,6 +17,9 @@ local LIFT = 110 -- 毫秒：布掀到一半的三格，每格停多久。姿勢
 
 local peek = nil -- 正在窺視的動作；布蓋回去之後還留著 TAIL 毫秒
 local hidden = {} -- 這次更新裡動過手腳、還沒還原的殭屍或格子
+-- 途中按下互動鍵的那次窺視，留到放開鍵為止：整次按壓都算「不看了」。引擎按滿半秒就切一次、放開再切一次（IsoPlayer.java:3672-3701），
+-- 第一次把布蓋回去，第二次就會變成真的掀開
+local press = nil
 
 ISMinidoracatCoverAnyPeekAction = ISBaseTimedAction:derive("ISMinidoracatCoverAnyPeekAction")
 local Action = ISMinidoracatCoverAnyPeekAction
@@ -77,6 +80,13 @@ local function hunting(sq)
     return false
 end
 
+-- 動畫不播了，直接停在該有的樣子
+local function settle()
+    if not peek or not peek.pos then return end
+    peek.pos = nil
+    M.lift(peek.cover, 0)
+end
+
 local function hide(p)
     if not peek or p ~= peek.character then return end
     if peek.closing then
@@ -84,6 +94,7 @@ local function hide(p)
         peek.tail = peek.tail - math.max(0, math.min(now - peek.closing, FRAME)) -- 系統時鐘可能往回調
         peek.closing = now
         if peek.tail <= 0 then
+            settle() -- 時鐘往回調過，蓋回去可能還沒播完
             peek = nil
             return
         end
@@ -128,13 +139,6 @@ local function animate()
     peek.drawn = k
 end
 
--- 不播了，直接停在該有的樣子
-local function settle()
-    if not peek or not peek.pos then return end
-    peek.pos = nil
-    M.lift(peek.cover, 0)
-end
-
 -- 還是同一片布
 function Action:there()
     local d = M.alive(self.cover) and M.coverOf(self.cover)
@@ -173,6 +177,7 @@ function Action:start()
     self.closing = nil
     self.at, self.pos, self.drawn = getTimestampMs(), 0, nil
     peek = self
+    if isKeyDown(KeybindId.INTERACT) then press = self end
     -- 單機開窗簾會讓這一區在一秒內先存一次（IsoCurtain.java:418、IsoChunkMap.java:248）。留個記號，當掉後讀檔時蓋回去（World.lua）
     if not isClient() then M.coverOf(self.cover).peek = true end
     show(self.cover, true)
@@ -201,10 +206,9 @@ end
 function Action:update()
     restore()
     -- 多人時門上的布按 Shift＋互動鍵，引擎只請伺服器「關上」（IsoPlayer.java:4683-4685），那邊本來就關著，什麼都不會回。
-    -- 它在放開鍵的那一次更新送，比這裡早（IsoPlayer.java:2351、3666-3697）：看到放開才收，太早收它會變成請伺服器「打開」
-    local down = isKeyDown(KeybindId.INTERACT)
-    if self.held and not down then self.over = true end
-    self.held = down and isShiftKeyDown()
+    -- 它在放開鍵的那一次更新送，比這裡早（IsoPlayer.java:2351、3666-3697）：看到放開才收，太早收它會變成請伺服器「打開」。
+    -- 放開那一刻 Shift 按著才算，和引擎一樣（IsoPlayer.java:5411）
+    if isKeyDown(KeybindId.INTERACT) then press = self elseif press == self and isShiftKeyDown() then self.over = true end
     if self.closing or self.over or self.character:isPlayerMoving() or self:left()
         or not self:there() or not self.cover:isCurtainOpen() or not M.canPeek(self.cover) then
         self:close()
@@ -233,9 +237,9 @@ end
 -- 窺視時按互動鍵、點布，意思是不看了。原版排的是「切換」，輪到它時窺視已經自己蓋回去，再切一次就變成真的掀開：
 -- 所以不讓它排，直接結束窺視。選單的「蓋回去」在 Menu.lua，多人的門在上面的 update
 local function over(o)
-    if not peek or peek.closing or peek.cover ~= o then return false end
-    peek.over = true
-    return true
+    local watching = peek and not peek.closing and peek.cover == o
+    if watching then peek.over = true end
+    return watching or press ~= nil and press.cover == o
 end
 local toggle, later = ISWorldObjectContextMenu.onOpenCloseCurtain, ISTimedActionQueue.addGetUpAndThen
 function ISWorldObjectContextMenu.onOpenCloseCurtain(worldobjects, o, player)
@@ -245,7 +249,23 @@ function ISTimedActionQueue.addGetUpAndThen(character, action)
     if action.Type ~= "ISOpenCloseCurtain" or not over(action.item) then later(character, action) end
 end
 
+-- 門上的布由引擎自己切，攔不到：窺視收掉之後又被同一次按鍵切開的，這裡蓋回去。畫面和視線都在這之後才更新，看不出來
+local function guard()
+    if not press then return end
+    local down, o = isKeyDown(KeybindId.INTERACT), press.cover
+    if press.closing and instanceof(o, "IsoDoor") and press:there() then
+        if not isClient() then
+            if o:isCurtainOpen() then o:setCurtainOpen(false) end
+        elseif not down and isShiftKeyDown() then -- 引擎剛請伺服器「打開」：緊接著請它關上（ClientCommands.lua:63-72）
+            sendClientCommand(press.character, "object", "openCloseCurtain",
+                { x = o:getX(), y = o:getY(), z = o:getZ(), index = o:getObjectIndex(), open = false })
+        end
+    end
+    if not down then press = nil end
+end
+
 Events.OnPlayerUpdate.Add(hide)
+Events.OnTick.Add(guard)
 Events.OnTick.Add(restore)
 Events.OnTick.Add(animate)
 -- 存檔時布要是蓋著的，圖也要是。這個事件在存地圖之前（GameWindow.java:1033）
