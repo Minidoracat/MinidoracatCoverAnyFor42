@@ -490,17 +490,18 @@ local function world(mode, sandbox, firstPerson)
         end
     end
     -- 引擎的互動鍵（IsoPlayer.java:3666-3701）：按滿半秒做一次，放開再做一次；有做成才重新計時，不然每格都再試。旗標設著就不動手（4701-4703）。
-    -- 做的那一刻 Shift 按著是切換布，沒按是開關門窗（W.swung 數幾次）。W.facing＝面前那片
+    -- 做的那一刻 Shift 按著是切換布，沒按是開關門窗。W.facing＝面前那片，W.used＝引擎動了幾次手
     local armed, since = false, 0
     local function useKey(p)
         local down, o = p:isInteractButtonDown(), W.facing
         if down and clock - since < 500 then armed = true return end
         if W.typing then armed = false end
         local did = armed and o ~= nil and not p.muted
-        if did and not isShiftKeyDown() then W.swung = (W.swung or 0) + 1
-        elseif did and instanceof(o, "IsoCurtain") then ISWorldObjectContextMenu.onOpenCloseCurtain(nil, o, 0) -- ISContextualActions.lua:32-58
-        elseif did and mode == "client" then sendClientCommand(p, "object", "openCloseCurtain", { open = not o.up }) -- IsoDoor.java:2303-2329
-        elseif did then o:toggleCurtain() end
+        if did then W.used = (W.used or 0) + 1 end
+        if not did or not isShiftKeyDown() then
+        elseif instanceof(o, "IsoCurtain") then ISWorldObjectContextMenu.onOpenCloseCurtain(nil, o, 0) -- ISContextualActions.lua:32-58
+        elseif mode == "client" then sendClientCommand(p, "object", "openCloseCurtain", { open = not o.up }) -- IsoDoor.java:2303-2329
+        else o:toggleCurtain() end
         if did or not down then armed, since = false, clock end
     end
     -- 一次玩家更新。leaked＝封包裡「不理人」的有幾隻
@@ -2416,7 +2417,7 @@ scenario("窺視：Shift＋互動鍵不管按多久、途中做什麼、先放�
                 for _, cut in ipairs({ "", "aiming", "moving", "typing" }) do
                     for _, order in ipairs({ "先放互動鍵", "先放 Shift", "一起放", "放開時在打字" }) do
                         local W, chr, c, action = peeking(mode, door)
-                        local real, asked, why = false, 0, nil -- 多人的門：伺服器那份、引擎叫伺服器切過幾次
+                        local real, why = false, nil -- real＝多人的門在伺服器那份
                         local function must(ok, what) if not ok then why = why or what end end
                         W.facing = c
                         local function frames(ms)
@@ -2425,7 +2426,7 @@ scenario("窺視：Shift＋互動鍵不管按多久、途中做什麼、先放�
                                 W.step(chr)
                                 for _, cmd in ipairs(W.commands or {}) do -- 伺服器照順序做，做完告訴大家（ClientCommands.lua:63-72）
                                     if cmd[1] == "object" and cmd[2] == "openCloseCurtain" then
-                                        real, asked = cmd[3].open, asked + 1
+                                        real = cmd[3].open
                                         c.up = real
                                     end
                                 end
@@ -2453,8 +2454,7 @@ scenario("窺視：Shift＋互動鍵不管按多久、途中做什麼、先放�
                         frames(200)
                         press(held, order)
                         must(action.finished and not c:isCurtainOpen() and not real, "放開後布開著")
-                        must(asked == 0, "引擎叫伺服器動過")
-                        must(not W.swung, "引擎把門窗打開了")
+                        must(not W.used, "引擎動過手")
                         frames(600)
                         must(not c:isCurtainOpen() and not real, "之後自己打開")
                         press(100)
@@ -2476,7 +2476,7 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
         local W, chr, d, first = peeking(mode, true)
         W.facing = d
         local function start()
-            W.key, W.shift, W.typing, W.swung, chr.moving = nil, nil, nil, nil, true -- 上一次還在看的話，走開就收
+            W.key, W.shift, W.typing, W.used, chr.moving = nil, nil, nil, nil, true -- 上一次還在看的話，走開就收
             for _ = 1, 12 do W.wait(50); W.step(chr) end
             chr.moving = nil
             local action = ISMinidoracatCoverAnyPeekAction:new(chr, d)
@@ -2509,7 +2509,7 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
         W.step(chr)
         W.key = nil
         W.step(chr)
-        same(W.swung, 1, mode .. "：只按互動鍵：交給引擎，門打開")
+        same(W.used, 1, mode .. "：只按互動鍵：交給引擎，門打開")
         d.open = true
         W.step(chr)
         check(action.finished and not d.up, mode .. "：門開了：蓋回去")
@@ -2539,7 +2539,7 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
                 if by == "pad" then W.pad = on else W.mouse, W.key = true, on and "Interact" or nil end
             end
             down(true)
-            W.shift, W.commands = true, nil
+            W.shift = true
             for _ = 1, 4 do W.wait(50); W.step(chr) end
             W.typing = true
             W.step(chr)
@@ -2548,9 +2548,7 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
             down(nil)
             W.step(chr)
             W.shift, W.mouse = nil, nil
-            local asked = false
-            for _, cmd in ipairs(W.commands or {}) do asked = asked or cmd[1] == "object" end
-            check(action.finished and not d.up and not asked, mode .. "：" .. by .. "：按很久也只是不看了")
+            check(action.finished and not d.up and not W.used, mode .. "：" .. by .. "：按很久也只是不看了")
         end
     end
     -- 按著的時候，隊友真的掀開同一片：放開鍵不能去關他的
