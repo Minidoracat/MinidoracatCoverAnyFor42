@@ -123,7 +123,7 @@ local function rename(menu)
             option.name = getText(o:isCurtainOpen() and "ContextMenu_MinidoracatCoverAny_Unfold" or "ContextMenu_MinidoracatCoverAny_Fold")
             if o:isCurtainOpen() then
                 option.onSelect = onUnfold
-            else -- 掀開和窺視的布長得一樣，差別只寫在這裡
+            else -- 和窺視差在哪（殭屍也看得到你），只寫在這裡
                 option.toolTip = ISWorldObjectContextMenu.addToolTip()
                 option.toolTip.description = getText("Tooltip_MinidoracatCoverAny_Fold")
             end

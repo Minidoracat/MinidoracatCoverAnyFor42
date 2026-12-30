@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- scripts/peek_anim.py -->
+<animNode>
+	<m_Name>MinidoracatCoverAny_PeekLiftLeft</m_Name>
+	<m_AnimName>MinidoracatCoverAny_PeekLiftLeft</m_AnimName>
+	<m_BlendTime>0.15</m_BlendTime>
+	<m_SpeedScale>1.00</m_SpeedScale>
+	<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>
+	<m_Looped>false</m_Looped>
+	<m_TrackTimeToVariable>MinidoracatCoverAny_PeekAt</m_TrackTimeToVariable>
+	<m_Conditions>
+		<m_Name>PerformingAction</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>MinidoracatCoverAny_Peek</m_Value>
+	</m_Conditions>
+	<m_Conditions>
+		<m_Name>MinidoracatCoverAny_PeekHand</m_Name>
+		<m_Type>STRING</m_Type>
+		<m_Value>left</m_Value>
+	</m_Conditions>
+	<m_Conditions>
+		<m_Name>MinidoracatCoverAny_PeekHere</m_Name>
+		<m_Type>BOOL</m_Type>
+		<m_Value>true</m_Value>
+	</m_Conditions>
+	<m_SubStateBoneWeights>
+		<boneName>Dummy01</boneName>
+	</m_SubStateBoneWeights>
+	<m_SubStateBoneWeights>
+		<boneName>Translation_Data</boneName>
+	</m_SubStateBoneWeights>
+</animNode>

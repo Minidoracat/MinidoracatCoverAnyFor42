@@ -13,10 +13,10 @@ for i, shape in ipairs(M.SHAPES) do ORDER[shape] = i - 1 end
 local FULL = #M.SHAPES * 16
 local SETS = { fit = 16 }
 for _, info in pairs(M.INFO) do SETS[info.art] = info.base end
--- 窺視時掀到一半的六格不做成圖塊：圖塊的圖一進世界就全部載入。窗借這幾張空的，每套圖 8 張，圖要用才從圖包讀。
--- 分成蓋著 4 張、掀開 4 張：單機隨時會把附近存一次（IsoChunkMap.java:248），撞上正在播的那半秒，寫進去的編號也要和開合一致
+-- 窺視時側邊撥開的圖不做成圖塊：圖塊的圖一進世界就全部載入。窗借這幾張空的，每套圖 8 張，圖要用才從圖包讀。
+-- 分成蓋著 4 張、掀開 4 張：單機隨時會把附近存一次（IsoChunkMap.java:248），撞上正在窺視，寫進去的編號也要和開合一致
 local LIFT = TILE .. "lift_"
-local STEPS = 6 -- 掀到一半有幾格（scripts/covers/tear.py）
+local STEPS = 2 -- 撥開有幾格（scripts/covers/gap.py）
 
 -- 兩款花樣照位置輪流，隔壁一定不同
 local function variant(o) return (math.floor(o:getX()) + math.floor(o:getY())) % 2 end
@@ -159,48 +159,54 @@ local function loaded(name)
     return not texture or texture:isReady() or texture:isFailure()
 end
 
--- 門布的模型。state："" 蓋著、"Folded" 掀開、1～STEPS 窺視時掀到一半
+-- 門布的模型。state："" 蓋著、"Folded" 掀開、"R1" "R2" "L1" "L2" 窺視時右手、左手撥開的第幾格
 local function modelName(kind, state, look, v) return "Base.MinidoracatCoverAny" .. kind .. state .. "_" .. look .. v end
 
 -- 第一次畫到才讀模型的話，讀好之前門上沒有布，引擎還要再過 0.25 秒才重畫（FBORenderCell.java:4012-4016）：掛上去就全部先讀
 local function preload(kind, look, v)
-    local states = { "", "Folded" }
-    for k = 1, look == "fit" and 0 or STEPS do states[#states + 1] = k end
-    for _, state in ipairs(states) do
+    for _, state in ipairs(look == "fit" and { "", "Folded" } or { "", "Folded", "R1", "R2", "L1", "L2" }) do
         local name = modelName(kind, state, look, v)
         local script = getScriptManager():getModelScript(name)
         loadStaticZomboidModel(name, script:getMeshName(), script:getTextureName())
     end
 end
 
--- 槽位第 i 張要用哪張圖；lift 見 M.lift。旋轉門畫的是模型，但原版選單會拿這張圖當圖示，沒有圖整個選單會斷掉（ISWorldObjectContextMenuLogic.java:2346-2349）
+-- 旋轉門畫的是模型；別的 MOD 的門可能沒有模型，引擎就拿槽位的圖貼在門上
+local function modeled(s) return s.group == "swing" and s.door:getSpriteModel() ~= nil end
+
+-- 槽位第 i 張要用哪張圖；lift 見 M.lift。有模型的也要給圖：原版選單拿它當圖示，沒有圖整個選單會斷掉（ISWorldObjectContextMenuLogic.java:2346-2349）
 local function picture(s, look, i, lift)
     if look == "vanilla" then return M.CURTAIN .. (16 + i) end
-    local at = variant(s.door) * 8 + i
-    if s.group == "swing" then return TILE .. look .. "_" .. at end
-    at = at + ((M.doorKind(s.door) == "garage" and 2 or 0) + (s.group == "west" and 1 or 0)) * 16
+    local at = variant(s.door) * 8
+    if s.group == "swing" then
+        if not lift or modeled(s) then return TILE .. look .. "_" .. at + i end
+        if i == 5 then return TILE .. look .. "_" .. at + i .. "_" .. lift end -- 從外面看西牆：布打開時引擎畫偏幾個像素（IsoDoor.java:413-425），用墊回來的那份
+        return TILE .. look .. "_" .. at + i % 4 .. (lift > 0 and "_" .. lift or "") -- 窗的圖，開合都借蓋著的
+    end
+    at = at + i + ((M.doorKind(s.door) == "garage" and 2 or 0) + (s.group == "west" and 1 or 0)) * 16
     return TILE .. "door_" .. look .. "_" .. at .. (lift and "_" .. lift or "")
 end
 
--- 把槽位的 8 張換成這扇門現在的材料（s.lift＝窺視時畫成第幾格）。沒有 3D 模型的旋轉門，床單維持原版的圖
+-- 把槽位的 8 張換成這扇門現在的材料（s.lift、s.lefty＝窺視時畫成第幾格、哪隻手）。沒有模型的旋轉門，床單維持原版的圖
 local function skin(s)
     if not s.at then return end
     local d, look = M.coverOf(s.door), "vanilla"
     if d then look = M.INFO[d.m].art
-    elseif s.group == "swing" and M.fitsSheet(s.door) and s.door:getSpriteModel() ~= nil then look = "fit" end
+    elseif M.fitsSheet(s.door) and modeled(s) then look = "fit" end
     local lift, ok = d and s.lift or nil, true
-    if look == s.look and lift == s.drawn then return end
+    if look == s.look and lift == s.drawn and s.lefty == s.hand then return end
     for i = 0, 7 do ok = loaded(picture(s, look, i, lift)) and ok end
     if not ok then return end -- 還在讀，下個 tick 再換
     local v, kind = variant(s.door), M.doorKind(s.door)
     if s.group == "swing" and look ~= "vanilla" and look ~= s.look then preload(kind, look, v) end
-    s.look, s.drawn = look, lift
+    s.look, s.drawn, s.hand = look, lift, s.lefty
     for i = 0, 7 do
         local n = s.at * 8 + i
         if s.group == "swing" then
             local name = i < 4 and "Base.SheetDoorClosed" or "Base.SheetDoorOpen"
-            local state = lift or i < 4 and 0 or STEPS + 1
-            if look ~= "vanilla" then name = modelName(kind, state == 0 and "" or state > STEPS and "Folded" or state, look, v) end
+            local state = i < 4 and "" or "Folded"
+            if lift then state = lift > 0 and (s.lefty and "L" or "R") .. lift or "" end
+            if look ~= "vanilla" then name = modelName(kind, state, look, v) end
             model(n):setModelScriptName(name)
         end
         getSprite(TILE .. s.group .. "_" .. n):LoadSingleTexture(picture(s, look, i, lift))
@@ -286,34 +292,35 @@ local function tick()
     end
 end
 
--- 窺視：把布畫成第幾格：0 蓋著、1～STEPS 掀到一半、STEPS+1 打開；nil＝照它現在的開合。只是畫面，開合早就定了。
--- 引擎每次開關會換回自己記的那張，所以開關之後要再叫一次。裝了第一人稱 MOD 不播：它第一次看到圖塊就記住結果
-function M.lift(o, k)
+-- 窺視：把布畫成第幾格：0 蓋著、1～STEPS 側邊撥開；nil＝照它現在的開合。lefty＝用左手撥。只是畫面，開合早就定了。
+-- 引擎每次開關會換回自己記的那張，所以開關之後要再叫一次；窗借用了哪張圖塊會回傳，給人看有沒有被換掉。
+-- 裝了第一人稱 MOD 不播：它第一次看到圖塊就記住結果
+function M.lift(o, k, lefty)
     local d, s = M.coverOf(o), known[o]
     local group, n = M.tileOf(o)
     if not ready or Viewpoint then return end
     if s then
-        s.lift = k
+        s.lift, s.lefty = k, lefty
         skin(s)
     elseif d and luautils.stringStarts(group, "MinidoracatCoverAny") then
         local look, at, up = M.INFO[d.m].art .. "_", place(d, o, n % 4), o:isCurtainOpen() and 4 or 0
         local sprite = getSprite(k and LIFT .. look .. n % 4 + up or TILE .. look .. at + up)
-        if k == 0 or k == STEPS + 1 then sprite:LoadSingleTexture(TILE .. look .. at + (k > 0 and 4 or 0))
-        elseif k then sprite:LoadSingleTexture(TILE .. look .. at .. "_" .. k) end
+        if k then sprite:LoadSingleTexture(TILE .. look .. at .. (k > 0 and "_" .. k or "")) end
         o:setSprite(sprite)
         o:invalidateRenderChunkLevel(DIRTY)
+        return k and sprite
     end
 end
 
--- 途中會用到的圖都讀好了沒。旋轉門用的是模型，掛上去就讀了
+-- 途中會用到的圖都讀好了沒。模型掛上去就讀了
 function M.liftReady(o)
     local d, s, ok = M.coverOf(o), known[o], true
-    if not ready or Viewpoint or not d or s and s.group == "swing" then return true end
+    if not ready or Viewpoint or not d or s and modeled(s) then return true end
     local look, _, n = M.INFO[d.m].art, M.tileOf(o)
-    for k = 0, STEPS + 1 do
+    for k = 0, STEPS do
         if s then
             for i = 0, 7 do ok = loaded(picture(s, look, i, k)) and ok end
-        elseif k > 0 and k <= STEPS then
+        elseif k > 0 then
             ok = loaded(TILE .. look .. "_" .. place(d, o, n % 4) .. "_" .. k) and ok
         end
     end

@@ -1,4 +1,4 @@
-"""開口與門布的尺寸。build.py、openings.py 用，也給在 Blender 裡跑的 cloth.py、panel_mesh.py 用，所以只靠標準函式庫"""
+"""開口與門布的尺寸。build.py、openings.py 用，也給在 Blender 裡跑的 cloth.py 用，所以只靠標準函式庫"""
 import hashlib, os
 
 STOREY = 2.44949                                 # 一層樓幾格高（引擎的比例）
@@ -28,7 +28,7 @@ PRINTED = (*PAPER, "flagus", "flagky")           # 表面有印刷的材料，�
 JOBS = [f"{k}{v}" for k in (*RECT, "slide", "garage") for v in (0, 1)] + ["Long", "Half"]
 
 
-def cloth_stamp(mat):
-    """這種材料用到的程式的雜湊：認 temp/cloth 裡的成品是不是現在這版算的"""
-    here = os.path.dirname(os.path.abspath(__file__)); files = ("cloth.py", "sizes.py", "tear.py", *(("prints.py",) if mat in PRINTED else ()))
+def cloth_stamp(mat, job):
+    """這一項用到的程式的雜湊：認 temp/cloth 裡的成品是不是現在這版算的"""
+    here = os.path.dirname(os.path.abspath(__file__)); files = ("cloth.py", "sizes.py", *(("gap.py",) if job in ("Long", "Half") else ()), *(("prints.py",) if mat in PRINTED else ()))
     return hashlib.sha256(b"".join(open(f"{here}/{f}", "rb").read().replace(b"\r", b"") for f in files)).hexdigest()

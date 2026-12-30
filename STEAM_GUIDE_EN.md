@@ -90,7 +90,7 @@ Empty window frames on the map go by the size of the hole, just like windows. On
 [/list]
 === 🧰 Peeking and Lifting the Cover
 {{img:peek.gif}}
-[i]Pull a corner aside to see the zombie outside, then close it again.[/i]
+[i]Pull the edge aside to see the zombie outside through a narrow gap, then close it again.[/i]
 [table]
 [tr][th] [/th][th]Peek Outside[/th][th]Lift Cover[/th][/tr]
 [tr][td]Zombies outside[/td][td]Don't notice you because of it[/td][td]Can see you[/td][/tr]
@@ -165,7 +165,7 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [*] [b]Furniture in front of windows[/b]: if you click "Lift Cover" or "Take Down: ..." on several of these windows in a row, only the last one is done. Finish one before you click the next.
 [*] [b]3 or more planks, or a metal sheet, on a window[/b]: you can't see out by peeking or lifting the cover, because they block sight on their own.
 [*] [b]Floppy Fabrics (makes cloth sway in the wind)[/b]: once a window is broken, cardboard sways like cloth too, and covers on open glass doors look like plain sheets. They still block sight.
-[*] [b]Project Viewpoint (first-person mod)[/b]: in its camera views, covers on windows and empty frames show up, covers on glass doors look like plain sheets, and covers on sliding and garage doors can't be seen. They still block sight, and everything looks right in the normal top-down view.
+[*] [b]Project Viewpoint (first-person mod)[/b]: in its camera views, covers on windows and empty frames show up, covers on glass doors look like plain sheets, and covers on sliding and garage doors can't be seen. They still block sight, and everything looks right in the normal top-down view. With it installed, peeking shows the cover with its corner lifted instead of a narrow gap at the side; the rules stay the same.
 [/list]
 === ❓ Common Questions
 [h3]Does it really block zombies' sight?[/h3]

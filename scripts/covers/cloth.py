@@ -4,7 +4,7 @@
 
 -t 8 不能改：執行緒數不同，布料模擬的結果就差一點，算出來的圖和選定的對不上。
 工作不寫就全做（清單是 sizes.py 的 JOBS）。可以每種材料各開幾個行程。中斷了再跑一次會接著做。表面有印刷的材料會叫 prints.py（要有 uv）。
-成品放 temp/cloth（不進版控），圖是圖塊的 SS 倍大；build.py 讀進來縮小、放進 MOD。每做完一項留一個戳記，這支或 sizes.py 改過、還沒重算，build.py 會停下來。
+成品放 temp/cloth（不進版控），圖是圖塊的 SS 倍大；build.py 讀進來縮小、放進 MOD。每做完一項留一個戳記，用到的程式改過、還沒重算，build.py 會停下來。
 座標：u 沿牆往右（站在房間裡看）、d 離牆往房間、z 離地，單位都是一格（約 1 公尺）；陣列 V[列, 欄] = (u, d, z)，第 0 列是上緣。
 """
 import json, math, os, subprocess, sys, time
@@ -12,8 +12,8 @@ import bmesh, bpy
 import numpy as np
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gap import STEPS, field
 from sizes import AT, FLAT, FLAT_RECT, HALF, HALF_WIDTH, JOBS, LONG, PAPER, PRINTED, RECT, STOREY, TOP, UNIT, cloth_stamp, door_moves
-from tear import GROW as LIFT, STEPS, tear
 
 OUT = os.path.dirname(os.path.abspath(__file__)) + "/../../temp/cloth"
 NAME = "MinidoracatCoverAny"
@@ -39,6 +39,12 @@ def reset():
 
 
 def flip(V): V = np.array(V, float); V[..., 1] *= -1; return V          # d 朝房間 ↔ Blender 的 −Y
+
+
+def tear(h0, h1):
+    """掀開一角的摺線：從下緣的哪一點拉到右緣的哪一點，下角沿著它往上翻。u＝0..1 由左到右、h＝離地幾層樓高；布從 h0 到 h1 高"""
+    lo = h0 if h0 > .28 else .30                 # 布太長就橫切一刀，只翻上面那截，洞和一般的窗一樣高
+    return (.18, lo - .02 * (lo == h0)), (1.02, min(lo + .43, h1 - .03))
 
 
 def grid(V, uv=None, cut=None):
@@ -75,8 +81,8 @@ class Cloth:
     def __init__(self, mat, var, w, h, top, right=False):
         self.mat, self.var, self.w, self.h, self.top, self.right = mat, var, w, h, top, right; self.rng = np.random.default_rng([["sheet", "tarp", "bag", "flagus", "flagky"].index(mat), var, int(w * 100), int(h * 100)])
         self.V0, self.pins = self.sheet() if mat in DRAPED else self.taut(); nz, nx = self.nz, self.nx = self.V0.shape[0] - 1, self.V0.shape[1] - 1
-        # 掀開的樣子照 tear.py：摺線從下緣（布太長就是切口）第 ic 欄拉到右緣第 jh 列，右下角在第 jc 列、往上翻過去
-        _, a, b, self.shrink = tear((top - h) / STOREY, top / STOREY); row = lambda y: int(np.clip(round((top - y * STOREY) / h * nz), 0, nz)); self.jc, self.jh, self.ic = row(a[1]), row(b[1]), round(a[0] * nx)
+        # 掀開的樣子照 tear()：摺線從下緣（布太長就是切口）第 ic 欄拉到右緣第 jh 列，右下角在第 jc 列、往上翻過去
+        a, b = tear((top - h) / STOREY, top / STOREY); row = lambda y: int(np.clip(round((top - y * STOREY) / h * nz), 0, nz)); self.jc, self.jh, self.ic = row(a[1]), row(b[1]), round(a[0] * nx)
         if mat == "bag": self.tapes = self.place_tapes()
         if mat in PRINTED: self.print = prints(self) + ".png"
 
@@ -105,8 +111,8 @@ class Cloth:
         """V 的每一列是布的第幾列"""
         r = np.arange(self.nz + 1); return np.insert(r, self.jc, self.jc) if self.slit(V) else r
 
-    def simulate(self, V, pins, frames, move=None, keep=()):
-        """從 V 開始模擬；move＝{(列, 欄): [(影格, 位移), ...]}，被手拿著走的點。回 {影格: 形狀}"""
+    def simulate(self, V, pins, frames, move=None):
+        """從 V 開始模擬到第 frames 格的形狀；move＝{(列, 欄): [(影格, 位移), ...]}，被手拿著走的點"""
         nx = self.nx; at = lambda p: p[0] * (nx + 1) + p[1]; move = move or {}; cut = self.slit(V); me = grid(V, cut=cut); ob = link(bpy.data.objects.new("sim", me)); ph = PHYS[self.mat]
         ob.vertex_groups.new(name="pin").add([at(p) for p in set(pins) | set(move)], 1, "REPLACE")
         if move:                                                             # 每個時間點一個形狀鍵，線性接起來
@@ -121,28 +127,26 @@ class Cloth:
         wall = link(bpy.data.objects.new("wall", bpy.data.meshes.new("wall"))); wall.data.from_pydata([(-3, 0, -2), (4, 0, -2), (4, 0, 5), (-3, 0, 5)], [], [(0, 1, 2, 3)]); wall.modifiers.new("col", "COLLISION"); wall.collision.thickness_outer = .003; wall.collision.cloth_friction = 12
         m = ob.modifiers.new("cloth", "CLOTH"); s, c = m.settings, m.collision_settings; s.quality = 8; s.mass = ph["mass"]; s.air_damping = ph["damp"]; s.tension_stiffness = s.compression_stiffness = ph["tension"]; s.shear_stiffness = ph["shear"]; s.bending_stiffness = ph["bend"]
         s.tension_damping = s.compression_damping = s.shear_damping = 8; s.bending_damping = .8; s.vertex_group_mass = "pin"; c.distance_min = .003; c.use_self_collision = True; c.self_distance_min = .006; c.collision_quality = 3
-        m.point_cache.frame_start, m.point_cache.frame_end = 1, frames; sc.frame_start, sc.frame_end = 1, frames; got = {}
-        for f in range(1, frames + 1):
-            sc.frame_set(f)
-            if f in keep or f == frames: q = np.empty(len(me.vertices) * 3, "f4"); ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices.foreach_get("co", q); got[f] = flip(q.reshape(V.shape))
-        for q in got.values():
-            if cut: q[cut[0] + 1, :cut[1] + 1] = q[cut[0], :cut[1] + 1]
+        m.point_cache.frame_start, m.point_cache.frame_end = 1, frames; sc.frame_start, sc.frame_end = 1, frames
+        for f in range(1, frames + 1): sc.frame_set(f)
+        q = np.empty(len(me.vertices) * 3, "f4"); ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices.foreach_get("co", q); got = flip(q.reshape(V.shape))
+        if cut: got[cut[0] + 1, :cut[1] + 1] = got[cut[0], :cut[1] + 1]
         bpy.data.objects.remove(ob); bpy.data.objects.remove(wall); return got
 
     def states(self, aside):
-        """蓋著、打開的過程、打開、（床單）收到旁邊"""
-        last = dict(tarp=40, bag=30).get(self.mat, 60); shut = self.simulate(self.V0, self.pins, last)[last]; out = {"shut": shut}; nz, nx, w, h, top = self.nz, self.nx, self.w, self.h, self.top
+        """蓋著、打開、（床單）收到旁邊"""
+        shut = self.simulate(self.V0, self.pins, dict(tarp=40, bag=30).get(self.mat, 60)); out = {"shut": shut}; nz, nx, w, h, top = self.nz, self.nx, self.w, self.h, self.top
         jc, jh, ic = self.jc, self.jh, self.ic; keep = {p for p in self.pins if p[1] <= ic or not jh < p[0] <= jc} | {(jh, nx), (jc, ic)}; start = shut
         if jc < nz: start = np.insert(shut, jc, shut[jc], 0); keep = {(q + (q > jc), i) for q, i in keep} | {(jc + 1, nx)}      # 切開，下半截的右端釘在框上
-        z = top - jc / nz * h; A, B, C = np.array([w * ic / nx, z]), np.array([w, top - jh / nz * h]), np.array([w, z]); foot = A + (B - A) * ((C - A) @ (B - A)) / ((B - A) @ (B - A)); go = (foot - C) * min(1 + self.shrink, .98 * w / (C - foot)[0])       # 窄的布翻過去會超出左緣，停在邊上
+        z = top - jc / nz * h; A, B, C = np.array([w * ic / nx, z]), np.array([w, top - jh / nz * h]), np.array([w, z]); foot = A + (B - A) * ((C - A) @ (B - A)) / ((B - A) @ (B - A)); go = (foot - C) * min(1.92, .98 * w / (C - foot)[0])       # 窄的布翻過去會超出左緣，停在邊上
         ease = lambda t: t * t * (3 - 2 * t); N = 20; path = [(1 + f, (go[0] * ease(f / N), .04 * f / N + .26 * math.sin(math.pi * f / N), go[1] * ease(f / N))) for f in range(N + 1)]        # 手捏著那一角，離開牆再翻過去
-        fr = self.simulate(start, keep, 80, {(jc, nx): path}, keep=[1 + f for f in STEPS]); out.update({**{k + 1: fr[1 + f] for k, f in enumerate(STEPS)}, "open": fr[80]})
+        out["open"] = self.simulate(start, keep, 80, {(jc, nx): path})
         if aside:                                                            # 中段收成一束，綁在左邊；兩扇一組的右邊那扇綁在右邊
             row = int(nz * .56); mv = {}
             for i in range(nx + 1):
                 p = shut[row, i]; q = 1 - i / nx if self.right else i / nx; x = .02 + .10 * w * q + .015 * math.sin(i * 1.3)
                 mv[(row, i)] = [(1, (0, 0, 0)), (36, ((w - x if self.right else x) - p[0], .03 + .055 * (.5 + .5 * math.sin(i * .9)) - p[1], .10 * h * q ** 1.5))]
-            out["aside"] = self.simulate(shut, self.pins, 70, mv)[70]
+            out["aside"] = self.simulate(shut, self.pins, 70, mv)
         return {k: self.detail(V) for k, V in out.items()}
 
     def detail(self, V):
@@ -197,7 +201,7 @@ class Cloth:
         return out
 
 
-class Shape(np.ndarray): grow = 0               # 掀到幾成，Stiff 畫一張張的時候要用
+class Shape(np.ndarray): folded = False         # 掀開了沒，Stiff 畫一張張的時候要用
 
 
 class Stiff(Cloth):
@@ -205,7 +209,7 @@ class Stiff(Cloth):
 
     def __init__(self, mat, var, w, h, top, right=False):
         self.mat, self.var, self.w, self.h, self.top = mat, var, w, h, top; self.rng = r = np.random.default_rng([7, PAPER.index(mat), var, int(w * 100), int(h * 100)]); self.nx, self.nz = round(w / STEP[mat]), round(h / STEP[mat])
-        low = top - h; _, a, b, _ = tear(low / STOREY, top / STOREY); z = max(a[1] * STOREY, low); self.cut = z if z > low else None; self.jc, self.ic = round((top - z) / h * self.nz), round(a[0] * self.nx); self.A, self.B, self.C = np.array([a[0] * w, z]), np.array([w, b[1] * STOREY]), np.array([w, z])
+        low = top - h; a, b = tear(low / STOREY, top / STOREY); z = max(a[1] * STOREY, low); self.cut = z if z > low else None; self.jc, self.ic = round((top - z) / h * self.nz), round(a[0] * self.nx); self.A, self.B, self.C = np.array([a[0] * w, z]), np.array([w, b[1] * STOREY]), np.array([w, z])
         self.stem = prints(self); self.layout = json.load(open(self.stem + ".json")); self.lift, bend = dict(news=(.004, .046), card=(.010, .044))[mat]; self.thick = .021 + self.lift * (len(self.layout) - 1); self.bend = max(bend, self.thick + .004)       # 一層疊多高、整疊多厚（起伏算進去）、捲起來的半徑
         self.wave = [(r.uniform(2, 5) * r.choice([-1, 1]), r.uniform(2, 5), r.uniform(0, 6), a) for a in (.004, .003)] + [(r.uniform(14, 26) * r.choice([-1, 1]), r.uniform(10, 22), r.uniform(0, 6), a) for a in (.0016, .0012)]
         self.curls = [[(sx, sy) for sx in (-1, 1) for sy in (-1, 1) if mat == "news" and r.random() < .7 and self.loose(k, sx, sy) and not any(self.inside(q, *self.world(k, sx * p[2] * .49, sy * p[3] * .49)) for q in range(k + 1, len(self.layout)))] for k, p in enumerate(self.layout)]; self.tapes = self.place_tapes()
@@ -232,32 +236,32 @@ class Stiff(Cloth):
 
     def over(self, u, v): return np.max([np.where(self.inside(k, u, v), self.depth(k, u, v), .002) for k in range(len(self.layout))], 0)
 
-    def fold(self, P, grow):
-        """沿摺線捲過去；摺線從右下角長出來。翻過去的那片墊在底下那層上面，原本貼在最外面的變成最靠近底下"""
-        A, B = (self.C + (q - self.C) * grow for q in (self.A, self.B)); t = (B - A) / np.linalg.norm(B - A); n = np.array([t[1], -t[0]]); q = P[..., [0, 2]] - A; s, along, d = q @ n, q @ t, P[..., 1]; far = (self.C - A) @ n
-        r = self.bend * (1.5 - .5 * grow) * (1 + .12 * np.sin(along * 6 + self.var)); end = math.pi + (2 * (self.bend - self.thick) - .004) / (far - 3.2 * self.bend) if grow == 1 else math.radians(100 + 72 * grow); a = np.clip(s / r, 0, end); rest = np.maximum(s - r * end, 0)
+    def fold(self, P):
+        """沿摺線捲過去。翻過去的那片墊在底下那層上面，原本貼在最外面的變成最靠近底下"""
+        A, B = self.A, self.B; t = (B - A) / np.linalg.norm(B - A); n = np.array([t[1], -t[0]]); q = P[..., [0, 2]] - A; s, along, d = q @ n, q @ t, P[..., 1]; far = (self.C - A) @ n
+        r = self.bend * (1 + .12 * np.sin(along * 6 + self.var)); end = math.pi + (2 * (self.bend - self.thick) - .004) / (far - 3.2 * self.bend); a = np.clip(s / r, 0, end); rest = np.maximum(s - r * end, 0)
         S, D = (r - d) * np.sin(a) + rest * np.cos(a), r - (r - d) * np.cos(a) + rest * np.sin(a); out = P.copy(); out[..., [0, 2]] = np.where((s > 0)[..., None], A + along[..., None] * t + S[..., None] * n, out[..., [0, 2]])
         over = lambda Q: self.over(Q[..., 0], self.top - Q[..., 2]); out[..., 1] = np.where(a > 2.6, np.maximum(D, over(out) + over(P) - d + .004), np.where(s > 0, D, d)); return out
 
-    def shape(self, grow):
+    def shape(self, folded):
         u, v = np.meshgrid(np.linspace(0, self.w, self.nx + 1), np.linspace(0, self.h, self.nz + 1)); V = np.stack([u, self.over(u, v), self.top - v], -1)
-        if grow:
-            if self.cut: V = np.insert(V, self.jc, V[self.jc], 0); V[:self.jc + 1] = self.fold(V[:self.jc + 1], grow)
-            else: V = self.fold(V, grow)
-        V = V.view(Shape); V.grow = grow; return V
+        if folded:
+            if self.cut: V = np.insert(V, self.jc, V[self.jc], 0); V[:self.jc + 1] = self.fold(V[:self.jc + 1])
+            else: V = self.fold(V)
+        V = V.view(Shape); V.folded = folded; return V
 
-    def states(self, aside): return {"shut": self.shape(0), **{k + 1: self.shape(g) for k, g in enumerate(LIFT)}, "open": self.shape(1)}
+    def states(self, aside): return {"shut": self.shape(False), "open": self.shape(True)}
 
-    def hang(self, me, grow):
-        """平的一片 → 掀到幾成：切口上面的沿摺線捲過去，下面的留在原地"""
-        if not grow: return [me]
+    def hang(self, me, folded):
+        """平的一片 → 掀開的樣子：切口上面的沿摺線捲過去，下面的留在原地"""
+        if not folded: return [me]
         def half(above):
             bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=(0, 0, self.cut), plane_no=(0, 0, 1), clear_inner=above, clear_outer=not above); out = bpy.data.meshes.new("half"); bm.to_mesh(out); bm.free(); return out
         parts = [half(True), half(False)] if self.cut else [me]
         for i, m in enumerate(parts):
             q = np.empty(len(m.vertices) * 3, "f4"); m.vertices.foreach_get("co", q); P = flip(q.reshape(-1, 3))
-            if self.cut: edge = (abs(P[:, 2] - self.cut) < 1e-4) & (P[:, 0] > self.C[0] + (self.A - self.C)[0] * grow); P[edge, 2] += (.006 * np.sin(P[:, 0] * 61) + .005 * np.sin(P[:, 0] * 143 + 1))[edge]       # 撕的，邊不齊
-            if i == 0: P = self.fold(P, grow)
+            if self.cut: edge = (abs(P[:, 2] - self.cut) < 1e-4) & (P[:, 0] > self.A[0]); P[edge, 2] += (.006 * np.sin(P[:, 0] * 61) + .005 * np.sin(P[:, 0] * 143 + 1))[edge]       # 撕的，邊不齊
+            if i == 0: P = self.fold(P)
             m.vertices.foreach_set("co", flip(P).reshape(-1).astype("f4")); m.update()
         return [m for m in parts if len(m.vertices)]
 
@@ -287,11 +291,11 @@ class Stiff(Cloth):
             for me in meshes:
                 o = link(bpy.data.objects.new("piece", me)); m = o.modifiers.new("t", "SOLIDIFY"); m.thickness = thick; m.material_offset, m.material_offset_rim = 1, 2; out.append(o)
                 for q in mats: me.materials.append(q)
-        for k in range(len(self.layout)): add(self.hang(self.flat(k), V.grow), [shader(self.mat, self, f"{self.stem}_{k}{side}.png") for side in "fb"] + [plain("rim" + self.mat, dict(news=(.50, .47, .38), card=(.52, .34, .18))[self.mat])], THICK[self.mat])
+        for k in range(len(self.layout)): add(self.hang(self.flat(k), V.folded), [shader(self.mat, self, f"{self.stem}_{k}{side}.png") for side in "fb"] + [plain("rim" + self.mat, dict(news=(.50, .47, .38), card=(.52, .34, .18))[self.mat])], THICK[self.mat])
         glue = [shader("masking" if self.mat == "news" else "tape", self)] * 3
-        for t in self.tapes: add(self.hang(self.strip(*t), V.grow), glue, .002)
-        if V.grow == 1:                                                     # 翻過去的那一角用一條膠帶黏住
-            u, v = self.w - .03, self.top - self.C[1] - .03; low = min(float(self.depth(k, u, v)) for k in range(len(self.layout)) if self.inside(k, u, v)); tip = self.fold(np.array([[u, low, self.C[1] + .03]]), 1)[0]; t = (self.B - self.A) / np.linalg.norm(self.B - self.A); up = np.array([-t[1], t[0]]); u, v = tip[0], self.top - tip[2]; under = float(self.over(np.array([u + up[0] * .06]), np.array([v - up[1] * .06]))[0])
+        for t in self.tapes: add(self.hang(self.strip(*t), V.folded), glue, .002)
+        if V.folded:                                                        # 翻過去的那一角用一條膠帶黏住
+            u, v = self.w - .03, self.top - self.C[1] - .03; low = min(float(self.depth(k, u, v)) for k in range(len(self.layout)) if self.inside(k, u, v)); tip = self.fold(np.array([[u, low, self.C[1] + .03]]))[0]; t = (self.B - self.A) / np.linalg.norm(self.B - self.A); up = np.array([-t[1], t[0]]); u, v = tip[0], self.top - tip[2]; under = float(self.over(np.array([u + up[0] * .06]), np.array([v - up[1] * .06]))[0])
             add([self.strip(u, v, .17, math.degrees(math.atan2(up[1], up[0])), lambda s: np.interp(s, (-.09, .02, .05, .09), (tip[1] + .012, tip[1] + .006, under + .004, under)))], glue, .002)
         return out
 
@@ -363,11 +367,11 @@ def stage(mat, soft=1):
     return turn
 
 
-def shoot(parts, turn, face, a0, a1, out, res, fine=True):
-    """把布掛到牆上算一張。a0、a1＝沿牆從哪到哪（圖塊座標：北牆往東、西牆往南）。fine＝算兩倍大再縮；過程那幾格一閃而過，直接算圖塊的大小"""
+def shoot(parts, turn, face, a0, a1, out, res):
+    """把布掛到牆上算一張，大小是 res 的 SS 倍。a0、a1＝沿牆從哪到哪（圖塊座標：北牆往東、西牆往南）"""
     root = link(bpy.data.objects.new("root", None)); deg = FACE[face][0]; root.rotation_euler = (0, 0, math.radians(deg)); root.location = dict(N=(a0, 0, 0), W=(0, -a1, 0), S=(a1, -1, 0), E=(1, -a0, 0))[face]
     for o in parts: o.parent = root
-    k = SS if fine else 1; sc.cycles.pixel_filter_type = "BLACKMAN_HARRIS" if fine else "BOX"; turn(face); sc.render.resolution_x, sc.render.resolution_y = res[0] * k, res[1] * k; sc.render.filepath = out; bpy.ops.render.render(write_still=True)
+    turn(face); sc.render.resolution_x, sc.render.resolution_y = res[0] * SS, res[1] * SS; sc.render.filepath = out; bpy.ops.render.render(write_still=True)
     for o in parts: o.parent = None
     bpy.data.objects.remove(root)
 
@@ -377,7 +381,7 @@ def draw(c, mat, wall, name, res):
     st = c.states(mat == "sheet" and res[0] == 128); turn = stage(mat)
     for key, V in st.items():
         parts = c.parts(V)
-        for i, face in enumerate("WENS"): shoot(parts, turn, face, *wall(i), f"{OUT}/{NAME}_{name(key, i)}.png", res, not isinstance(key, int))
+        for i, face in enumerate("WENS"): shoot(parts, turn, face, *wall(i), f"{OUT}/{NAME}_{name(key, i)}.png", res)
         for o in parts: bpy.data.objects.remove(o)
 
 
@@ -385,18 +389,18 @@ def window(mat, shape, v):
     """窗：西內、東（從外看西牆那種窗）、北內、南"""
     a0, a1, h0, h1 = np.array(RECT[shape]) + np.array(GROW[mat]) * (-1, 1, -1, 1); n = (list(RECT).index(shape) * 2 + v) * 8
     names = dict(shut=lambda i: f"{mat}_{n + i}", open=lambda i: f"{mat}_{n + i + 4}", aside=lambda i: f"fit_{n + i + 4}")
-    draw((Stiff if mat in PAPER else Cloth)(mat, v, a1 - a0, (h1 - h0) * STOREY, h1 * STOREY, shape == "wideR"), mat, lambda i: (a0, a1), lambda key, i: names[key](i) if key in names else f"{mat}_{n + i}_{key}", (128, 256))
+    draw((Stiff if mat in PAPER else Cloth)(mat, v, a1 - a0, (h1 - h0) * STOREY, h1 * STOREY, shape == "wideR"), mat, lambda i: (a0, a1), lambda key, i: names[key](i), (128, 256))
 
 
 def flat(mat, which, v):
     """推拉門、車庫門關著時的布，大小是圖塊的 160x320（build.py 的 SHRINK）"""
     left, right, low = FLAT_RECT; g = 0 if which == "slide" else 2; top = FLAT[g][1]
-    def name(key, i): n = ((g + (i < 2)) * 2 + v) * 8 + i; return f"door_{mat}_{n + 4 * (key == 'open')}" + ("" if key in ("shut", "open") else f"_{key}")
+    def name(key, i): return f"door_{mat}_{((g + (i < 2)) * 2 + v) * 8 + i + 4 * (key == 'open')}"
     along = lambda i: door_moves("W" if i < 2 else "N", False)[i][3]; draw((Stiff if mat in PAPER else Cloth)(mat, v, right - left, (top - low) * STOREY, top * STOREY), mat, lambda i: (left + along(i), right + along(i)), name, (160, 320))
 
 
 def swing(mat, kind):
-    """旋轉門的布：每個狀態一個減面的模型；蓋著、打開、收到旁邊各烘一張貼圖，左半正面、右半背面。過程那幾格用蓋著的貼圖。
+    """旋轉門的布：每個狀態一個減面的模型；蓋著、打開、收到旁邊各烘一張貼圖，左半正面、右半背面。窺視時側邊撥開的縫（右手 R、左手 L 各兩格）用蓋著的貼圖。
     報紙、紙箱兩款花樣各烘一套貼圖，模型共用第一款的"""
     w, h = 2 * HALF_WIDTH * UNIT, (TOP + dict(Long=LONG, Half=HALF)[kind]) * UNIT; make = Stiff if mat in PAPER else Cloth; pick = lambda n, k: np.unique(np.linspace(0, n, k + 1).round().astype(int))
     for var in (0, 1) if mat in PAPER else (0,):
@@ -407,8 +411,10 @@ def swing(mat, kind):
                 fine = .7 if key == "open" else 1; rows, cols = pick(c.nz, round(h / .085 / fine)), pick(c.nx, round(c.nx * STEP[mat] / .065 / fine))       # 掀開的會一直掛著，摺線是斜的，格子要密一點
                 cut, r = c.slit(V), c.rows(V); js, ks = np.flatnonzero(np.isin(r, rows)), cols
                 if cut: js, ks = np.flatnonzero(np.isin(r, [*rows, cut[0]])), np.union1d(cols, cut[1]); cut = np.searchsorted(js, cut[0]), np.searchsorted(ks, cut[1])
-                export(f"{OUT}/{name}.fbx", name, V[np.ix_(js, ks)], (ks / c.nx, 1 - r[js] / c.nz), cut)
-            if isinstance(key, int): continue
+                low, uv = V[np.ix_(js, ks)], (ks / c.nx, 1 - r[js] / c.nz); export(name, low, uv, cut)
+                for hand, way in (("R", -1), ("L", 1)) if key == "shut" else ():
+                    for k, grow in enumerate(STEPS, 1):
+                        aside, away = field(low[..., 0] if hand == "R" else w - low[..., 0], low[..., 2] / STOREY, w, grow); export(f"{NAME}{kind}_{mat}_{hand}{k}", low + np.stack([way * aside, away, 0 * away], -1), uv, cut)
             t = bake(c, V, turn); shut = t if shut is None else shut; t = np.maximum(t, shut * .4)       # 模型減過面，摺子不深，太黑會像破洞
             for v, color in enumerate(dict.fromkeys(BASE.get(mat, ((255,) * 3,)))):      # 床單兩款花樣只差顏色
                 im = bpy.data.images.new("out", t.shape[1], t.shape[0]); im.pixels.foreach_set((t * [*np.divide(color, BASE.get(mat, (color,))[0]), 1]).astype("f4").reshape(-1)); im.filepath_raw = f"{OUT}/{name}{var + v}.png"; im.file_format = "PNG"; im.save(); bpy.data.images.remove(im)
@@ -417,12 +423,12 @@ def swing(mat, kind):
 def back(me): me.flip_normals(); return me
 
 
-def export(path, name, low, uv, cut):
+def export(name, low, uv, cut):
     """正面、背面各一層，合成一個 FBX。貼圖左半給正面、右半給背面"""
     M = lambda V: np.stack([V[..., 0] / UNIT - HALF_WIDTH, .018 + V[..., 1] / UNIT, TOP - (AT - V[..., 2]) / UNIT], -1)
     f, b = (link(bpy.data.objects.new(name, me)) for me in (grid(M(low), (uv[0] * .5, uv[1]), cut), back(grid(M(low - normals(low, cut) * .005), (.5 + uv[0] * .5, uv[1]), cut))))
     f.data.materials.append(plain("cover", (1, 1, 1))); b.data.materials.append(plain("cover", (1, 1, 1))); bpy.ops.object.select_all(action="DESELECT"); f.select_set(True); b.select_set(True); bpy.context.view_layer.objects.active = f; bpy.ops.object.join(); f.modifiers.new("tri", "TRIANGULATE")
-    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"MESH"}, use_mesh_modifiers=True, apply_scale_options="FBX_SCALE_UNITS", bake_space_transform=True, axis_forward="-Z", axis_up="Y", mesh_smooth_type="OFF", add_leaf_bones=False, bake_anim=False, path_mode="STRIP")
+    bpy.ops.export_scene.fbx(filepath=f"{OUT}/{name}.fbx", use_selection=True, object_types={"MESH"}, use_mesh_modifiers=True, apply_scale_options="FBX_SCALE_UNITS", bake_space_transform=True, axis_forward="-Z", axis_up="Y", mesh_smooth_type="OFF", add_leaf_bones=False, bake_anim=False, path_mode="STRIP")
     bpy.data.objects.remove(f)
 
 
@@ -451,14 +457,13 @@ def bake(c, V, turn, size=(256, 512)):
 if __name__ == "__main__":
     if "-t 8 " not in " ".join(sys.argv): sys.exit("要加 -t 8（原因在檔頭）")
     mats, *want = sys.argv[sys.argv.index("--") + 1:]; os.makedirs(OUT, exist_ok=True)
-    for mat in mats.split(","):
-        mark = cloth_stamp(mat)
-        for job in want[0].split(",") if want else JOBS:
-            done = f"{OUT}/{mat}_{job}.txt"
-            if os.path.exists(done) and open(done).read() == mark: continue
-            t = time.time(); reset(); kind, v = job[:-1], job[-1]
-            if job in ("Long", "Half"): swing(mat, job)
-            elif kind in RECT: window(mat, kind, int(v))
-            else: flat(mat, kind, int(v))
-            with open(done, "w") as f: f.write(mark)
-            print(f"{mat} {job} {time.time() - t:.0f} 秒", flush=True)
+    # 戳記一開始就全部算好：途中改了程式，後面幾項用的還是剛才載入的這版
+    for mat, job, mark in [(m, j, cloth_stamp(m, j)) for m in mats.split(",") for j in (want[0].split(",") if want else JOBS)]:
+        done = f"{OUT}/{mat}_{job}.txt"
+        if os.path.exists(done) and open(done).read() == mark: continue
+        t = time.time(); reset(); kind, v = job[:-1], job[-1]
+        if job in ("Long", "Half"): swing(mat, job)
+        elif kind in RECT: window(mat, kind, int(v))
+        else: flat(mat, kind, int(v))
+        with open(done, "w") as f: f.write(mark)
+        print(f"{mat} {job} {time.time() - t:.0f} 秒", flush=True)

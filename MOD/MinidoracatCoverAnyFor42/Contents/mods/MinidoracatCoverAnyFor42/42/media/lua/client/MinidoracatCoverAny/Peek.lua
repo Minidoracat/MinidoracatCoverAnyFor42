@@ -13,13 +13,13 @@ local FRAME = 50 -- 毫秒：遊戲卡住時（例如存檔）引擎也沒有重
 local NEAR = 2 -- 格：離洞口這麼近的殭屍照樣可能發現你
 local RADIUS = 25 -- 格：只管這個範圍。殭屍最遠看 20 格（IsoZombie.java:5430）
 local SLACK = 0.25 -- 格：引擎一格一格算視線，穿過牆的位置會偏到洞外一點
--- 手和布走同一個時間（self.at），從伸手開始算，單位毫秒：伸手到布角、把布角撥上去、停著張望一圈、整支動畫。照 scripts/peek_anim.py
-local REACH, LIFT, LOOK, TOTAL = 350, 600, 5000, 6050
-local STAGES = { 0.17, 0.3, 0.4, 0.5, 0.6, 0.7, 0.83 } -- 布角撥到 LIFT 的幾成時布換下一格，最後一格是整個打開。照 scripts/covers/tear.py 的 STEPS
+-- 手和布走同一個時間（self.at），從伸手開始算，單位毫秒：伸手到布邊、把布邊撥開、停著張望一圈、整支動畫。照 scripts/peek_anim.py
+local REACH, LIFT, LOOK, TOTAL = 380, 280, 5000, 5760
+local STAGES = { 0.35, 0.8 } -- 布邊撥到 LIFT 的幾成時布換下一格；最後一格是一條小縫，一直停到看完。照 scripts/covers/gap.py 的 STEPS
 local DOWN, FALL = 1.6, 2.5 -- 倒著播的速度：手扶著放下；手放開，布自己落下
-local SIDE, SLIDE = 0.375, 0.0015 -- 格：站的位置離開口右緣多遠，手才剛好碰到布角；格／毫秒：滑到那裡多快，同原版開窗
+local SIDE, SLIDE = 0.375, 0.0015 -- 格：站的位置離布邊多遠，手才剛好碰到；格／毫秒：滑到那裡多快，同原版開窗
 local TURN = 0.2 -- 度／毫秒：伸手時身體轉正多快
-local DOOR = { 0.05, 0.95 } -- 門布的左緣、右緣，格式同 M.SPAN
+local DOOR = 0.95 -- 門布的布邊，同 M.EDGE
 local ANIM = "MinidoracatCoverAny_Peek"
 
 local peek = nil -- 正在窺視的動作；布蓋回去之後還留著，到 TAIL 過完、布也落下為止
@@ -174,19 +174,19 @@ function Action:play()
     if self.back and self.at <= (self.ended and REACH or 0) then self.at = nil end -- 播完了
 end
 
--- 布：只是畫面。開合在 open、close 當下就改好了，引擎也當下換成開好（蓋好）的圖，所以每次開合之後、畫出來之前都要再叫一次
+-- 布：只是畫面。開合在 open、close 當下就改好了，窗的圖引擎也當下換成開好（蓋好）的，所以每格都比對，被換掉就在畫出來之前補回去。
+-- 多人時別人真的掀開同一扇窗的布也一樣：還在看就補回小縫，看完再照伺服器說的
 function Action:draw()
     local k = nil -- 第幾格；nil＝照它的開合
-    -- 換過一片了、放下的途中又開了（伺服器說它真的掀開著，或自己馬上又掀）：不播了
-    if self.known and (not self:there() or self.closing and self.cover:isCurtainOpen()) then self.at = nil end
+    -- 換過一片了；放下的途中門開了，或布又開了（伺服器說它真的掀開著，或自己馬上又掀）：不播了
+    if self.known and (not self:there() or self.closing and (self.cover:isCurtainOpen() or not M.canPeek(self.cover))) then self.at = nil end
     if self.known and self.at then
         k = 0
         for _, share in ipairs(STAGES) do
             if self.at >= REACH + LIFT * share then k = k + 1 end
         end
-        if k == (self.cover:isCurtainOpen() and #STAGES or 0) then k = nil end
     end
-    if k ~= self.drawn then M.lift(self.cover, k) end
+    if k ~= self.drawn or self.sprite and self.cover:getSprite() ~= self.sprite then self.sprite = M.lift(self.cover, k, self.lefty) end
     self.drawn = k
 end
 
@@ -217,16 +217,15 @@ function Action:left()
     return self.character:getCurrentSquare() ~= self.from or self.character:isAiming() or queued(self.character)
 end
 
--- 正對著牆，不是對著窗的中間：手才會在布角那裡。順便算好要站的位置（伸手時滑過去，一定在同一格裡）
+-- 正對著牆，不是對著窗的中間：手才會在布邊那裡。順便算好用哪隻手、要站的位置（伸手時滑過去，一定在同一格裡）
 function Action:face()
     local p, _, sq = self.character, M.openingOf(self.cover)
     local hole = { x = sq:getX(), y = sq:getY(), north = self.cover:isNorth() }
     self.hole, self.spot = hole, nil
     local off, along = fromHole(hole, p:getX(), p:getY())
+    self.lefty = (off >= 0) ~= hole.north -- 縫開在座標大的那一邊：面向北、東時在右手邊，面向南、西時在左手邊
     if off >= -1 and off < 1 and along >= 0 and along < 1 and math.abs(p:getZ() - sq:getZ()) < 0.1 then
-        local span = M.SPAN[M.coverOf(self.cover).s] or DOOR
-        -- 面向北、東時，右手邊是座標變大的那邊
-        along = (off >= 0) == hole.north and span[2] - SIDE or span[1] + SIDE
+        along = (M.EDGE[M.coverOf(self.cover).s] or DOOR) - SIDE
         off = off >= 0 and 0.5 or -0.5
         local x, y = hole.x + off, hole.y + along
         if hole.north then x, y = hole.x + along, hole.y + off end
@@ -259,13 +258,14 @@ function Action:start()
     -- 這兩個變數不會送給別人：自己這邊播時間由我們指定的那支，隊友看到的是一直張望的那支（scripts/peek_anim.py）
     self.character:setVariable(ANIM .. "At", 0)
     self.character:setVariable(ANIM .. "Here", true)
+    self:setAnimVariable(ANIM .. "Hand", self.lefty and "left" or "right") -- 這個會送給別人；動作結束時引擎自己清掉
     self:setOverrideHandModels(nil, nil)
     self:setActionAnim(ANIM)
 end
 
 local function near(from, to, most) return from + math.max(-most, math.min(most, to - from)) end -- 往 to 走，最多走 most
 
--- 伸手的時候把人滑到位、轉正，偏了手就碰不到布角。原版開窗、翻窗也這樣挪人（ClimbThroughWindowState.java:300-312）。
+-- 伸手的時候把人滑到位、轉正，偏了手就碰不到布邊。原版開窗、翻窗也這樣挪人（ClimbThroughWindowState.java:300-312）。
 -- 差不到 16 度（蹲著是 71 度）的，引擎不會自己轉（IsoGameCharacter.java:11115-11135）
 function Action:slide(dt)
     if not self.spot then return end
@@ -277,13 +277,12 @@ function Action:slide(dt)
     p:setTargetAndCurrentDirection(math.cos(to), math.sin(to))
 end
 
--- 手碰到布角了：從這裡起才真的看得到外面
+-- 手碰到布邊了：從這裡起才真的看得到外面
 function Action:open()
     self.known = seen(self.character)
     -- 單機開窗簾會讓這一區在一秒內先存一次（IsoCurtain.java:418、IsoChunkMap.java:248）。留個記號，當掉後讀檔時蓋回去（World.lua）
     if not isClient() then M.coverOf(self.cover).peek = true end
     show(self.cover, true)
-    self.drawn = false
 end
 
 -- 不看了：引擎那邊馬上蓋回去，畫面上布再慢慢放下。多人時途中可能有人動過同一片布，我們這邊看不出來：請伺服器把真正的狀態再送一次
@@ -294,7 +293,6 @@ function Action:close()
     self.closing, self.tail = getTimestampMs(), TAIL
     if not self:there() then return end
     show(self.cover, false)
-    self.drawn = false
     if isClient() then
         local sq = self.cover:getSquare()
         sendClientCommand(self.character, M.KEY, "peeked", { x = sq:getX(), y = sq:getY(), z = sq:getZ(), t = self.t })

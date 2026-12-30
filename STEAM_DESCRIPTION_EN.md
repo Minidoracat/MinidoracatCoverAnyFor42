@@ -16,7 +16,7 @@ Newspaper, cardboard boxes, garbage bags, sheets, tarps and three of the game's 
 
 [h3]Peek outside without being seen[/h3]
 [img]https://images.steamusercontent.com/ugc/9604696646493474600/4E90A91795283A25CF7C598BC5CD886336C84AE8/[/img]
-Pick "Peek Outside" and your character leans in and pulls a corner aside; walk away and it closes by itself. Zombies within 2 tiles of the opening may still notice you. "Lift Cover" keeps it open until you close it, and then zombies can see you too.
+Pick "Peek Outside" and your character leans in, pulls the edge aside and looks out through a narrow gap; walk away and it closes by itself. Zombies within 2 tiles of the opening may still notice you. "Lift Cover" keeps it open until you close it, and then zombies can see you too.
 
 [h3]Works in first person (Project Viewpoint)[/h3]
 [img]https://images.steamusercontent.com/ugc/17318303137468128728/1D86908DCD631C8720AB17F139903A4F0095B1F2/[/img]
