@@ -549,10 +549,12 @@ local function world(mode, sandbox, firstPerson)
     -- 原版動作：只留 complete、isValid、getDuration 的內容（ISRemoveSheetAction.lua、ISDestroyStuffAction.lua:176-227、244-247）
     local Base = {}
     function Base:derive(name) local c = setmetatable({ Type = name }, self); self.__index = self; return c end
-    -- told＝連線時送給隊友的，依序：那一刻站在哪、先前用 setAnimVariable 設了哪隻手（BaseAction.java:233-279）
+    -- told＝連線時送給隊友的，依序：那一刻站在哪、先前用 setAnimVariable 設了哪隻手；over＝自己叫引擎再送一次結束（BaseAction.java:213-279）
     function Base.new(cls, chr)
         cls.__index = cls
-        return setmetatable({ character = chr, sent = {}, told = {} }, cls)
+        local o = setmetatable({ character = chr, sent = {}, told = {} }, cls)
+        o.action = { stopTimedActionAnim = function() o.told[#o.told + 1] = { over = true } end }
+        return o
     end
     function Base:isStarted() return self.started end
     function Base:forceComplete() self.finished = true end
@@ -2765,6 +2767,20 @@ scenario("窺視：剛結束又窺視，等上一次收尾完才開始", functio
     return W
 end)
 
+scenario("窺視：走過去做完的那一刻，引擎還說他在走：照樣開始；下一次問還在走才取消", function()
+    local last
+    for _, still in ipairs({ false, true }) do
+        local W, chr, c, action = peeking("sp")
+        chr.moving = true
+        check(action:isValid() and action:waitToStart() and not action.finished, "第一次問：等")
+        chr.moving = still
+        if still then check(action:waitToStart() and action.finished and not c.open, "還在走：不看了，布沒動")
+        else check(W.begin(action) and c.open, "停下來了：開始") end
+        last = W
+    end
+    return last
+end)
+
 scenario("窺視到一半當掉：讀檔時蓋回去；真的掀開的不動", function()
     local W, chr, c, action = peeking("sp")
     local d = W.door(20, 10, "N", GLASS)
@@ -3184,9 +3200,31 @@ scenario("窺視：隊友等人滑到位、手碰到布了才看到姿勢，手�
     chr.moving = true
     W.frames(chr, 8)
     check(action.finished and #action.told == 1, "手還沒碰到布就走開：隊友從頭到尾沒看到姿勢")
+    W.frames(chr, 50)
+    check(#action.told == 1, "什麼都沒送出去：事後也不用再說結束")
     W, chr, _, action = peeking("sp")
     W.begin(action)
+    chr.moving = true
+    W.frames(chr, 50)
     same(#action.told, 1, "單機：不用再送")
+    -- 碰到布之後幾毫秒走開；兩秒後還在做別的事（busy）、還在看（stays），就等做完、看完
+    for _, c in ipairs({ { 0 }, { 300 }, { 1500 }, { 300, "busy" }, { 0, "stays" } }) do
+        W, chr, _, action = peeking("client")
+        W.begin(action)
+        W.frames(chr, c[1] / 50)
+        local tag = "碰到布 " .. c[1] .. " 毫秒後" .. (c[2] == "stays" and "還在看" or "走開") .. (c[2] == "busy" and "，去做別的事" or "")
+        chr.moving = c[2] ~= "stays"
+        W.frames(chr, 38 - c[1] / 50)
+        check(#action.told == 2 and action.finished == (c[2] ~= "stays" or nil), tag .. "：還不到兩秒，不急著說")
+        if c[2] == "busy" then ISTimedActionQueue.getTimedActionQueue().queue[1] = {} end
+        W.frames(chr, 3)
+        local over = action.told[3]
+        check(c[2] and not over or not c[2] and over and over.over, tag .. "：兩秒後" .. (c[2] and "先不" or "") .. "再說一次結束")
+        if c[2] == "busy" then ISTimedActionQueue.getTimedActionQueue().queue[1] = nil end
+        chr.moving = true
+        W.frames(chr, 60)
+        same(#action.told, 3, tag .. "：做完了，只說一次")
+    end
     return W
 end)
 

@@ -20,12 +20,14 @@ local DOWN, FALL = 1.6, 2.5 -- 倒著播的速度：手扶著放下；手放開�
 local SIDE, SLIDE = 0.375, 0.0015 -- 格：站的位置離布邊多遠，手才剛好碰到；格／毫秒：滑到那裡多快，同原版開窗
 local TURN = 0.2 -- 度／毫秒：伸手時身體轉正多快
 local DOOR = 0.95 -- 門布的布邊，同 M.EDGE
+local SETTLE = 2000 -- 毫秒：告訴隊友是哪隻手之後，他那邊的人偶走到位最慢 0.6 秒，留三倍
 local ANIM = "MinidoracatCoverAny_Peek"
 
 local peek = nil -- 正在窺視的動作；布蓋回去之後還留著，到 TAIL 過完、布也落下為止
 local hidden = {} -- 這次更新裡動過手腳、還沒還原的殭屍或格子
 local press = nil -- 窺視途中按著的那次互動鍵：誰按的、有沒有配過 Shift、按在哪一次窺視。留到他真的放開，窺視先結束也算同一次
 local muted = nil -- 這一格替誰設了「不理互動鍵」的旗標
+local telling = nil -- 多人：最近一次告訴隊友是哪隻手的窺視，過了 SETTLE 就不管（settle）
 
 ISMinidoracatCoverAnyPeekAction = ISBaseTimedAction:derive("ISMinidoracatCoverAnyPeekAction")
 local Action = ISMinidoracatCoverAnyPeekAction
@@ -212,10 +214,11 @@ function Action:isValid()
         and select(2, M.openingOf(self.cover)) ~= nil
 end
 
--- 在走路、在瞄準、排了別的事、不在該在的地方了（被推開、掉下去）：不看了
+-- 在走路、在瞄準、排了別的事、不在該在的地方了（被推開、掉下去）：不看了。
+-- 第一次問是在「走過去」做完的當下，引擎那一格記的還是在走（IsoPlayer.java:2431-2436）：下一次再看
 function Action:left()
     local p = self.character
-    return p:isPlayerMoving() or p:isAiming() or queued(p)
+    return self.asked > 1 and p:isPlayerMoving() or p:isAiming() or queued(p)
         or math.abs(p:getX() - self.x) + math.abs(p:getY() - self.y) + math.abs(p:getZ() - self.z) > 0.3
 end
 
@@ -296,11 +299,21 @@ function Action:open()
         -- 不能先停再送：一般的玩家封包也帶「正在做動作」（NetworkPlayerVariables.java:34），中間那段對方不知道是哪個動作，會舉手投降
         self:setAnimVariable(ANIM .. "Hand", self.hand) -- 會送給別人；動作結束時引擎自己清掉
         self:setActionAnim(ANIM)
+        telling, self.toldAt = self, getTimestampMs()
     else
         -- 單機開窗簾會讓這一區在一秒內先存一次（IsoCurtain.java:418、IsoChunkMap.java:248）。留個記號，當掉後讀檔時蓋回去（World.lua）
         M.coverOf(self.cover).peek = true
     end
     show(self.cover, true)
+end
+
+-- 剛碰到布就不看了：隊友那邊先收到結束，帶著手的那次還在等人偶走到位，走到才套用。那一刻人偶正好在轉身就擺不出來，也沒有人收尾，
+-- 他兩手的東西在隊友那邊會一直不見（20 次有 2 次；PlayerActionsState.java:125-147、ModelManager.java:645-648）。
+-- 所以等那邊一定套用過了，再說一次結束，多說沒有關係。還在看、或在做別的事就等做完：現在說會把那個動作停掉
+local function settle()
+    if not telling or getTimestampMs() - telling.toldAt < SETTLE or #ISTimedActionQueue.getTimedActionQueue(telling.character).queue > 0 then return end
+    telling.action:stopTimedActionAnim()
+    telling = nil
 end
 
 -- 不看了：引擎那邊馬上蓋回去，畫面上布再慢慢放下。多人時途中可能有人動過同一片布，我們這邊看不出來：請伺服器把真正的狀態再送一次
@@ -381,6 +394,7 @@ Events.OnPlayerUpdate.Add(hide)
 Events.OnTick.Add(unmute)
 Events.OnTick.Add(restore)
 Events.OnTick.Add(animate)
+Events.OnTick.Add(settle)
 -- 存檔時布要是蓋著的，圖也要是。這個事件在存地圖之前（GameWindow.java:1033）
 Events.OnSave.Add(function()
     if not peek then return end
