@@ -4,6 +4,8 @@ local M = MinidoracatCoverAny
 
 -- 遮蔽物的尺寸，順序同圖塊
 M.SHAPES = { "small", "mid", "tall", "full", "high", "wideL", "wideR" }
+-- 每種尺寸的布，座標大的那一邊（北向的牆是東邊、西向的是南邊）在那一格的哪裡：窺視的縫開在這邊。門不在這裡
+M.EDGE = { small = 0.76, mid = 0.94, tall = 0.94, full = 0.94, high = 0.94, wideL = 0.94, wideR = 0.73 }
 -- 算大開口的尺寸
 M.LARGE = { mid = true, tall = true, full = true, high = true }
 -- 窗與空窗框的圖塊組（原版，加上 openings.py 列的圖塊包）：第 n 格的數字＝SHAPES 的第幾個（從 0 起）；沒列的都是 small

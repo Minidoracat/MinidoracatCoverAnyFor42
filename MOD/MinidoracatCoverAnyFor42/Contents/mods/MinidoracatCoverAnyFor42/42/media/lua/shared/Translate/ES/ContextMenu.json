@@ -1,7 +1,8 @@
 {
     "ContextMenu_MinidoracatCoverAny_Cover": "Tapar",
     "ContextMenu_MinidoracatCoverAny_Row": "Tapar toda la fila (%1)",
-    "ContextMenu_MinidoracatCoverAny_Fold": "Abrir mirilla",
-    "ContextMenu_MinidoracatCoverAny_Unfold": "Cerrar mirilla",
+    "ContextMenu_MinidoracatCoverAny_Fold": "Levantar la cubierta",
+    "ContextMenu_MinidoracatCoverAny_Unfold": "Cerrar la cubierta",
+    "ContextMenu_MinidoracatCoverAny_Peek": "Espiar fuera",
     "ContextMenu_MinidoracatCoverAny_Remove": "Quitar: %1"
 }

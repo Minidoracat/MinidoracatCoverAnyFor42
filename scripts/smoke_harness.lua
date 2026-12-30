@@ -10,6 +10,7 @@
 - OnObjectAboutToBeRemoved 裡不能拿掉那個物件，也不該動同一格
 - 燒掉：門窗與窗簾先被拿掉，整格燒完才標焦黑；車庫門每一片的格子都會被燒一次；地圖上的空窗框留著，玩家蓋的整個換成焦牆、不發事件
 - Java 例外不會中斷 Lua：記一筆錯誤、回 nil（fault）。每個情境最後都要求沒有錯誤
+- 窺視時每次玩家更新的順序（W.step）：OnPlayerUpdate → 殭屍看人 → 動作的 update → 送殭屍封包 → OnTick
 
 限制：這是標準 Lua，不是 Kahlua；長相、光線、封包先後要實機（.claude/skills/coverany-e2e/）。
 ]]
@@ -19,6 +20,7 @@ local MEDIA = MOD .. "/lua"
 local DEPTH = "MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42/common/media/tileDepthTextureAssignments.txt"
 local CURTAIN = "fixtures_windows_curtains_01_"
 local PICTURES = { "news", "card", "bag", "sheet", "tarp", "flagus", "flagky" } -- 每套圖的名字；兩種美國旗共用一套
+local WINDOWS = { "fit", table.unpack(PICTURES) } -- 窗的圖多一套：原版床單用的
 
 local failures = 0
 local function check(ok, label)
@@ -27,6 +29,17 @@ local function check(ok, label)
 end
 local function same(got, want, label)
     check(got == want, got == want and label or string.format("%s（要 %s，得到 %s）", label, tostring(want), tostring(got)))
+end
+
+-- 模型腳本裡寫了哪些：名稱 → 內容
+local scripts
+function modelScripts()
+    if scripts then return scripts end
+    scripts = {}
+    local file = assert(io.open(MOD .. "/scripts/MinidoracatCoverAny_models.txt", "rb"))
+    for name, body in file:read("*a"):gmatch("model (%w+_%w+)%s*(%b{})") do scripts["Base." .. name] = body end
+    file:close()
+    return scripts
 end
 
 -- ===== 假引擎 =======================================================================================
@@ -43,7 +56,8 @@ local function world(mode, sandbox, firstPerson)
         return { Add = function(f) table.insert(ev[k], f) end }
     end })
     function W.fire(k, ...) for _, f in ipairs({ table.unpack(ev[k] or {}) }) do f(...) end end
-    function W.tick(n) for _ = 1, n or 1 do W.fire("OnTick") end end
+    local clock = 0
+    function W.tick(n, ms) for _ = 1, n or 1 do clock = clock + (ms or 34); W.fire("OnTick") end end -- 一個 tick 34 毫秒；ms 給小一點＝畫面很快的電腦
 
     isServer, isClient = function() return mode == "server" end, function() return mode == "client" end
     instanceof = function(o, t) return type(o) == "table" and rawget(o, "is") ~= nil and o.is[t] == true end
@@ -55,12 +69,33 @@ local function world(mode, sandbox, firstPerson)
     getItemName = function(t) return "name:" .. t end
     Translator = { getMoveableDisplayName = function(n) return "moveable:" .. n end }
     ZombRandFloat = function(a) return a end
-    SandboxVars = { MinidoracatCoverAny = { SmallCost = 1, LargeCost = 2, TapeUses = 1, TimeMultiplier = 1, NewspaperNeedsGlass = true } }
+    SandboxVars = { MinidoracatCoverAny = { SmallCost = 1, LargeCost = 2, TapeUses = 1, TimeMultiplier = 1, NewspaperNeedsGlass = true, AllowPeek = true, FitSheets = true } }
     for k, v in pairs(sandbox or {}) do SandboxVars.MinidoracatCoverAny[k] = v end
+    W.options = {} -- 引擎那份；SandboxVars 故意留在舊值
+    getSandboxOptions = function() return { getOptionByName = function(_, name)
+        local key = name:match("^MinidoracatCoverAny%.(.+)$")
+        return { getValue = function() if W.options[key] ~= nil then return W.options[key] end return SandboxVars.MinidoracatCoverAny[key] end }
+    end } end
     ItemTag = { TAPE = "Tape", GARBAGE_BAG = "GarbageBag" }
-    IsoFlagType = { burntOut = "burntOut" }
-    local clock = 0
+    IsoFlagType = { burntOut = "burntOut", smoke = "smoke" }
     getTimestampMs = function() if not W.sameMs then clock = clock + 1 end return clock end
+    function W.wait(ms) clock = clock + ms end
+    getNumActivePlayers = function() return W.players or 1 end
+    -- 按鍵：W.key＝手指按著互動鍵，W.shift＝Shift 按著，W.bind＝互動鍵綁在哪（沒寫＝主鍵，"alt"＝副鍵，"mouse"＝滑鼠側鍵）。
+    -- W.typing＝正在打字，鍵盤的鍵引擎都當作沒按（滑鼠側鍵照算）；W.masked＝滑鼠移到物品欄上、或組合鍵的 Ctrl 先放，只有互動鍵當作沒按
+    -- （GameKeyboard.java:96-130、CharacterInputKeyBinding.java:55-68、Core.java:2393-2429）
+    isShiftKeyDown = function() return not W.typing and W.shift == true end
+    GameKeyboard = { isKeyDownRaw = function(code)
+        assert(code < 256, "滑鼠鍵不在鍵盤的表裡")
+        return code == (W.bind == "alt" and 33 or 18) and W.bind ~= "mouse" and W.key == "Interact"
+    end }
+    isMouseButtonDown = function(n) return n == 3 and W.bind == "mouse" and W.key == "Interact" end
+    getCore = function() return {
+        getKey = function(_, name) return name == "Interact" and (W.bind == "mouse" and 10003 or 18) or 0 end,
+        getAltKey = function(_, name) return name == "Interact" and W.bind == "alt" and 33 or 0 end,
+    } end
+    sendClientCommand = function(_, module, command, args) W.commands = W.commands or {}; table.insert(W.commands, { module, command, args }) end
+    W.zombies = {}
     Metabolics = {}
     invalidateLighting = function() sent("lighting") end
 
@@ -112,7 +147,7 @@ local function world(mode, sandbox, firstPerson)
             return { setModelScriptName = function(_, n) if id == "\\MinidoracatCoverAnyFor42" then W.models[row * 8 + col] = n end end }
         end,
     } end }
-    Viewpoint = firstPerson and {} or nil
+    Viewpoint, FittedSheets = firstPerson and {} or nil, nil
     W.depth = {} -- 遊戲本體那份「圖塊用哪張深度圖」；專用伺服器沒有這份，名字不對也找不到，都丟 NPE（TileDepthTextureAssignmentManager.java:61-90）
     TileDepthTextureAssignmentManager = { getInstance = function() return {
         assignTileName = function(_, id, tile, other)
@@ -121,7 +156,19 @@ local function world(mode, sandbox, firstPerson)
             else W.depth[tile] = other end
         end,
     } end }
-    getTexture = function(n) return not W.noArt and { splitIcon = function() return "icon:" .. n end } or nil end
+    -- 圖包裡的圖第一次問才開始讀；W.slow＝還沒讀好的有哪些（比對名字）
+    getTexture = function(n)
+        if W.noArt then return nil end
+        return { splitIcon = function() return "icon:" .. n end, isReady = function() return not (W.slow and n:find(W.slow)) end, isFailure = function() return false end }
+    end
+    W.preloaded = {}
+    getScriptManager = function() return { getModelScript = function(_, name) -- 沒有這支模型就回 nil，照著用會出錯
+        return modelScripts()[name] and { getMeshName = function() return "mesh:" .. name end, getTextureName = function() return "texture:" .. name end } or nil
+    end } end
+    loadStaticZomboidModel = function(name, mesh, texture)
+        assert(mesh == "mesh:" .. name and texture == "texture:" .. name)
+        W.preloaded[name] = true
+    end
     W.byId, W.sprite = byId, function(n) return named[n] end
 
     -- 物品 -------------------------------------------------------------------------------------------
@@ -185,7 +232,11 @@ local function world(mode, sandbox, firstPerson)
         squares[k] = squares[k] or Square.make({ x = x, y = y, z = z, objs = {}, specials = {}, items = {} })
         return squares[k]
     end
-    getCell = function() return { getGridSquare = function(_, x, y, z) return squareAt(x, y, z) end } end
+    W.windows = {}
+    getCell = function() return {
+        getGridSquare = function(_, x, y, z) return squareAt(x, y, z) end,
+        getZombieList = function() return jlist(W.zombies) end, getWindowList = function() return jlist(W.windows) end,
+    } end
     local function touching(sq) if removing == sq then fault("動到正在移除物件的那一格") end end
     function Square:getX() return self.x end
     function Square:getY() return self.y end
@@ -196,6 +247,15 @@ local function world(mode, sandbox, firstPerson)
     function Square:getWorldObjects() return jlist(self.items) end
     function Square:isFree() return not self.full end
     function Square:has(flag) return flag == "burntOut" and self.burnt == true end
+    function Square:getProperties()
+        return { has = function(_, k) return self[k] == true end, set = function(_, k) self[k] = true end, unset = function(_, k) self[k] = nil end }
+    end
+    function Square:isCouldSee() return W.sees ~= nil and W.sees(self) end
+    function Square:getMovingObjects()
+        local out = {}
+        for _, z in ipairs(W.zombies) do if z.sq == self then out[#out + 1] = z end end
+        return jlist(out)
+    end
     function Square:RecalcProperties() sent("recalc") end
     function Square:AddSpecialObject(o, at)
         table.insert(self.objs, at >= 0 and at + 1 or #self.objs + 1, o)
@@ -231,6 +291,7 @@ local function world(mode, sandbox, firstPerson)
         function c:getZ() return self.sq.z end
         function c:isNorth() return self.north end
         function c:getSprite() return self.spr end
+        function c:setSprite(spr) assert(type(spr) == "table", "給名字的那支會另造一張圖塊（IsoObject.java:2049）"); self.spr = spr; sent("redraw") end
         function c:getProperties() return { has = function(_, k) return self.props ~= nil and self.props[k] == true end } end
         function c:getObjectIndex() for i, o in ipairs(self.sq.objs) do if o == self then return i - 1 end end return -1 end
         function c:hasModData() return self.md ~= nil end
@@ -253,11 +314,18 @@ local function world(mode, sandbox, firstPerson)
         local open = getSprite(gid)
         return Curtain.make({ sq = sq, north = north, open = true, up = open, down = getSprite(sheet .. (n - 4)), spr = open })
     end }
-    function Curtain:put(open) self.open = open; self.spr = open and self.up or self.down end
+    -- 每次開關都換回自己記的那兩張，再發事件（IsoCurtain.java:250-273、350-414）
+    function Curtain:put(open)
+        self.open, self.spr = open, open and self.up or self.down
+        if self:getObjectIndex() >= 0 then W.fire("OnContainerUpdate") end
+    end
     function Curtain:IsOpen() return self.open end
     function Curtain:isCurtainOpen() return self.open end
     function Curtain:ToggleDoorSilent() self:put(not self.open) end
-    function Curtain:syncIsoObject(remote, v) assert(remote); if self:getObjectIndex() < 0 then fault("sync: not in the world") end self:put(v == 1) end
+    function Curtain:syncIsoObject(remote, v)
+        if self:getObjectIndex() < 0 then fault("sync: not in the world") end
+        if remote then self:put(v == 1) else assert(mode == "server"); sent("curtainState") end -- 不是 remote：照自己現在的狀態送（IsoCurtain.java:366-399）
+    end
     function Curtain:transmitCompleteItemToClients() assert(mode == "server"); if self.open then fault("送出去時還開著") end sent("curtain") end
     function Curtain:removeSheet(chr) chr:getInventory():AddItem("Base.Sheet"); self.sq:transmitRemoveItemFromSquare(self) end
 
@@ -298,11 +366,16 @@ local function world(mode, sandbox, firstPerson)
 
     local Door = object("IsoDoor")
     function Door:IsOpen() return self.open == true end
+    function Door:ToggleDoor() self.open, self.toggled = not self.open, (self.toggled or 0) + 1 end
     function Door:isDestroyed() return self.dead == true end
     function Door:canAddCurtain() return self.glass == true end
+    function Door:getSpriteModel() return not self.flat and {} or nil end -- flat：沒有 3D 模型的門
     function Door:HasCurtains() return self.sheet and self or nil end
     function Door:isCurtainOpen() return self.sheet == true and self.up == true end
     function Door:toggleCurtain() self.up = not self.up end
+    function Door:setCurtainOpen(open) if self.sheet then self.up = open end end
+    function Door:transmitSetCurtainOpen(open) assert(mode == "server" and open == self.up); sent("curtainState") end
+    function Door:getSheetSquare() if not self.cut then return self.sq end end -- cut＝那格還沒載入
     function Door:getCurtainSprite()
         if not self.sheet then return nil end
         if not self.lock then
@@ -326,7 +399,9 @@ local function world(mode, sandbox, firstPerson)
     local function garage(o, step)
         for _, d in ipairs(squareAt(o.sq.x + step, o.sq.y, o.sq.z).objs) do if d.is.IsoDoor and d.spr.name:find("garage") then return d end end
     end
+    __classmetatables = { IsoDoor = { __index = Door } }
     IsoDoor = {
+        class = "IsoDoor",
         getGarageDoorFirst = function(o) while garage(o, -1) do o = garage(o, -1) end return o end,
         getGarageDoorNext = function(o) return garage(o, 1) end,
     }
@@ -337,6 +412,7 @@ local function world(mode, sandbox, firstPerson)
         o = c.make(o)
         o.sq.objs[#o.sq.objs + 1] = o
         if c ~= Frame then o.sq.specials[#o.sq.specials + 1] = o end -- 地圖上的空窗框不在 special 清單（CellLoader.java:332-334）
+        if c == Window then W.windows[#W.windows + 1] = o end
         return o
     end
     function W.window(x, y, side, sprite, f) return place(Window, x, y, 0, side, sprite or "fixtures_windows_01_0", f) end
@@ -380,22 +456,130 @@ local function world(mode, sandbox, firstPerson)
     function Player:getVehicle() return self.car end
     function Player:getCurrentSquare() return squareAt(math.floor(self.x), math.floor(self.y), self.z) end
     function Player:isTimedActionInstant() return self.instant == true end
+    function Player:getPlayerNum() return 0 end
+    function Player:isPlayerMoving() return self.moving == true end
+    function Player:isAiming() return self.aiming == true end
+    function Player:setTimedActionToRetrigger(a) self.retrigger = a end
+    function Player:getUsername() return "p" end
+    function Player:setX(x) self.x = x end
+    function Player:setY(y) self.y = y end
+    function Player:setVariable(name, v) self.vars[name] = v end
+    function Player:isPerformingAnAction() return self.vars.IsPerformingAnAction == true end
+    function Player:faceThisObjectAlt() self.faced = "object" end
+    function Player:canStandAt() return self.blocked ~= true end
+    function Player:faceLocationF(x, y) self.faced, self.dir = { x, y }, math.deg(math.atan(y - self.y, x - self.x)) end
+    -- p.turns＝還要轉幾格才對正。引擎在另一個執行緒重算（IsoWorld.java:2890），剛說要轉的那兩格問，答案可能還是「不用轉」
+    function Player:shouldBeTurning() return (self.twist or 0) > 0 end
+    -- p.dir＝要面對的方向、p.body＝身體現在的方向（度）
+    function Player:getDirectionAngle() return self.dir or 0 end
+    function Player:getAnimAngle() return self.body or self.dir or 0 end
+    function Player:setTargetAndCurrentDirection(x, y) self.dir = math.deg(math.atan(y, x)); self.body = self.dir end
+    function Player:isDead() return self.dead == true end
+    -- W.pad＝按著手把的互動鍵。按著的時候死掉，之後沒有人再更新他的按鍵，會一直停在按著
+    function Player:isInteractButtonDown()
+        return self.dead == true or W.pad == true or not W.masked and (not W.typing or W.bind == "mouse") and W.key == "Interact"
+    end
+    function Player:isIgnoreContextKey() return self.muted == true end
+    function Player:setIgnoreContextKey(v) self.muted = v end
     function W.player(x, y, items)
-        local p = Player.make({ x = x + 0.5, y = y + 0.5, z = 0, inv = Inv.make({ list = {} }) })
+        local p = Player.make({ x = x + 0.5, y = y + 0.5, z = 0, vars = {}, inv = Inv.make({ list = {} }) })
         for t, n in pairs(items or {}) do for _ = 1, n do p.inv:AddItem(t) end end
         W.chr = W.chr or p
         return p
     end
     getSpecificPlayer = function() return W.chr end
+    local Zombie = class("IsoZombie")
+    function Zombie:getX() return self.x end
+    function Zombie:getY() return self.y end
+    function Zombie:getCurrentSquare() return self.sq end
+    function Zombie:getHeadSquare() return self.head end
+    function Zombie:getTarget() return self.target end
+    function Zombie:isUseless() return self.useless == true end
+    function Zombie:setUseless(v) self.useless = v end
+    function W.zombie(x, y, f)
+        f = f or {}
+        f.x, f.y, f.sq = x + 0.5, y + 0.5, squareAt(x, y, 0)
+        W.zombies[#W.zombies + 1] = Zombie.make(f)
+        return f
+    end
+    -- 殭屍看人：W.sees 說的那些格子看得到人
+    function W.look(p)
+        for _, z in ipairs(W.zombies) do
+            if z.useless or z.sq.smoke then z.target = nil -- IsoZombie.java:2061-2067
+            elseif z.sq:isCouldSee() or z.head and z.head:isCouldSee() then z.target = p end
+        end
+    end
+    -- 引擎的互動鍵（IsoPlayer.java:3666-3701）：按滿半秒做一次，放開再做一次；有做成才重新計時，不然每格都再試。旗標設著就不動手（4701-4703）。
+    -- 做的那一刻 Shift 按著是切換布，沒按是開關門窗。W.facing＝面前那片，W.used＝引擎動了幾次手
+    local armed, since = false, 0
+    local function useKey(p)
+        local down, o = p:isInteractButtonDown(), W.facing
+        if down and clock - since < 500 then armed = true return end
+        if W.typing then armed = false end
+        local did = armed and o ~= nil and not p.muted
+        if did then W.used = (W.used or 0) + 1 end
+        if not did or not isShiftKeyDown() then
+        elseif instanceof(o, "IsoCurtain") then ISWorldObjectContextMenu.onOpenCloseCurtain(nil, o, 0) -- ISContextualActions.lua:32-58
+        elseif mode == "client" then sendClientCommand(p, "object", "openCloseCurtain", { open = not o.up }) -- IsoDoor.java:2303-2329
+        else o:toggleCurtain() end
+        if did or not down then armed, since = false, clock end
+    end
+    -- 一次玩家更新。leaked＝封包裡「不理人」的有幾隻
+    function W.step(p)
+        W.fire("OnPlayerUpdate", p)
+        useKey(p)
+        W.look(p)
+        local queue = ISTimedActionQueue.getTimedActionQueue(p).queue
+        local a = queue[1]
+        if a and a.started then
+            a:update()
+            if a.finished then
+                table.remove(queue, 1)
+                a:perform()
+            end
+        end
+        W.leaked = 0
+        for _, z in ipairs(W.zombies) do if z.useless then W.leaked = W.leaked + 1 end end
+        p.late = p.faced and (p.late or 0) + 1
+        if p.turns and p.late and p.late > 1 then
+            p.twist, p.turns = p.turns, math.max(p.turns - 1, 0)
+            if p.twist > 0 then p.y = p.y + (p.drift or 0) end -- 轉身的動畫自己帶著人移動
+        end
+        W.tick(1, 0) -- 這裡的時間由 W.frames、W.wait 管
+    end
     SafeHouse = { isSafehouseAllowInteract = function(sq, _) return not sq.private end }
     buildUtil = { setHaveConstruction = function() W.construction = true end }
 
     -- 原版動作：只留 complete、isValid、getDuration 的內容（ISRemoveSheetAction.lua、ISDestroyStuffAction.lua:176-227、244-247）
     local Base = {}
-    function Base:derive() local c = setmetatable({}, self); self.__index = self; return c end
-    function Base.new(cls, chr) cls.__index = cls; return setmetatable({ character = chr }, cls) end
+    function Base:derive(name) local c = setmetatable({ Type = name }, self); self.__index = self; return c end
+    -- told＝連線時送給隊友的，依序：那一刻站在哪、先前用 setAnimVariable 設了哪隻手；over＝自己叫引擎再送一次結束（BaseAction.java:213-279）
+    function Base.new(cls, chr)
+        cls.__index = cls
+        local o = setmetatable({ character = chr, sent = {}, told = {} }, cls)
+        o.action = { stopTimedActionAnim = function() o.told[#o.told + 1] = { over = true }; chr:setVariable("IsPerformingAnAction", false) end }
+        return o
+    end
     function Base:isStarted() return self.started end
+    function Base:forceComplete() self.finished = true end
+    function Base:setAnimVariable(name, v) self.sent[name] = v; self.character:setVariable(name, v) end
+    function Base:setActionAnim(name)
+        self:setAnimVariable("PerformingAction", name)
+        self.character:setVariable("IsPerformingAnAction", true)
+        self.told[#self.told + 1] = { hand = self.sent[name .. "Hand"], x = self.character.x, y = self.character.y }
+    end
+    function Base:setOverrideHandModels() end
+    function Base:perform() self.character:setVariable("IsPerformingAnAction", false) end
+    function Base:stop() self:perform(); ISTimedActionQueue.getTimedActionQueue(self.character).queue = {} end
     ISBaseTimedAction = Base
+    ISOpenCloseCurtain = Base:derive("ISOpenCloseCurtain")
+    function ISOpenCloseCurtain:new(chr, item) local o = Base.new(self, chr); o.item = item; return o end
+    function ISOpenCloseCurtain:begin() -- 長度 0：一開始就做完，有沒有效都一樣（IsoGameCharacter.java:9205-9209）
+        if instanceof(self.item, "IsoDoor") then self.item:toggleCurtain() else self.item:put(not self.item.open) end
+        ISTimedActionQueue.getTimedActionQueue(self.character):onCompleted(self)
+    end
+    ISOpenCloseDoor = Base:derive("ISOpenCloseDoor")
+    function ISOpenCloseDoor:new(chr, item) local o = Base.new(self, chr); o.item = item; return o end
     ISRemoveSheetAction = Base:derive()
     function ISRemoveSheetAction:new(chr, item) local o = Base.new(self, chr); o.item = item; o.maxTime = o:getDuration(); return o end
     function ISRemoveSheetAction:getDuration() return self.character:isTimedActionInstant() and 1 or 50 end
@@ -442,20 +626,74 @@ local function world(mode, sandbox, firstPerson)
     function ISContextMenu:getSubMenu(id) return subs[id] end
     function ISContextMenu:calcWidth() return 1 end
     function ISContextMenu:setWidth() self.fitted = true end
-    function ISContextMenu:onGetUpAndThen(fn, a, b, c) fn(a, b, c) end
+    -- 先排「站起來」，輪到它才做；手上沒有別的事就馬上輪到（ISContextMenu.lua:1046-1055）
+    local function getUp(fn)
+        local now = ISTimedActionQueue.getTimedActionQueue().queue
+        if #now > 0 then now[#now + 1] = { after = fn } else fn() end
+    end
+    function ISContextMenu:onGetUpAndThen(fn, a, b, c) getUp(function() fn(a, b, c) end) end
     function ISContextMenu:addOption(name, target, onSelect, p1, p2, p3, p4)
         local o = { name = name, target = target, onSelect = onSelect, param1 = p1, param2 = p2, param3 = p3, param4 = p4 }
         self.options[#self.options + 1] = o
         return o
     end
     function ISContextMenu:addGetUpOption(name, target, fn, p2, p3) return self:addOption(name, self, self.onGetUpAndThen, fn, target, p2, p3) end
+    function ISContextMenu:insertOptionAfter(prev, ...)
+        local o = self:addOption(...)
+        table.remove(self.options)
+        for i, v in ipairs(self.options) do if v.name == prev then table.insert(self.options, i + 1, o) return o end end
+        error("沒有這個選項：" .. prev)
+    end
     ISInventoryPaneContextMenu = { ghs = "<GHC>", bhs = "<BHC>" }
     ISWorldObjectContextMenu = {
-        addToolTip = function() return {} end, setTest = function() W.test = true; return true end, restoreDoor = function() end,
-        onOpenCloseCurtain = function() end, onRemoveCurtain = function() end,
+        fetchVars = {}, addToolTip = function() return {} end, setTest = function() W.test = true; return true end,
+        restoreDoor = function(chr, door, open) if door:IsOpen() ~= open then door:ToggleDoor(chr) end end,
+        -- 布那一格有家具就先清掉排著的動作（ISWorldObjectContextMenu.lua:2150-2156、luautils.lua:229-232）
+        onOpenCloseCurtain = function(_, o)
+            if o:getSquare().full then ISTimedActionQueue.clear() end
+            ISTimedActionQueue.add(ISOpenCloseCurtain:new(W.chr, o))
+        end,
+        onRemoveCurtain = function() end,
     }
-    ISWalkToTimedAction = { new = function() return { setOnComplete = function() end, walk = true } end }
-    ISTimedActionQueue = { add = function(a) W.queue = W.queue or {}; W.queue[#W.queue + 1] = a end }
+    ISWalkToTimedAction = { new = function() return { setOnComplete = function(self, f, ...) local a = { ... }; self.arrive = function() f(table.unpack(a)) end end, walk = true } end }
+    local queue = { queue = {} }
+    function queue:onCompleted(action) for i, a in ipairs(self.queue) do if a == action then table.remove(self.queue, i) end end end
+    ISTimedActionQueue = {
+        add = function(a) -- W.queue 記下排過什麼；queue 是引擎現在的，這裡只有「切換」真的會輪到（W.finish）
+            W.queue = W.queue or {}
+            W.queue[#W.queue + 1] = a
+            if a.Type == "ISOpenCloseCurtain" then queue.queue[#queue.queue + 1] = a end
+        end,
+        getTimedActionQueue = function() return queue end,
+        addGetUpAndThen = function(_, a) getUp(function() ISTimedActionQueue.add(a) end) end, -- 點布、點門（ISObjectClickHandler.lua:111-160）
+        clear = function()
+            local now = queue.queue[1]
+            queue.queue = {}
+            if now and now.started then now:stop() end
+        end,
+    }
+    function W.finish() -- 前面的做完了，後面排的照順序做
+        while queue.queue[1] do
+            local a = queue.queue[1]
+            if a.after then table.remove(queue.queue, 1); a.after() else a:begin() end
+        end
+    end
+    function W.grab(action) -- 引擎真的開始做這個動作：手正要伸出去，還沒碰到布
+        queue.queue = { action }
+        if not action:isValid() then return false end
+        local asked = 0
+        while action:waitToStart() do -- 前兩次一定等
+            asked = asked + 1
+            if action.finished or asked == 3 then return false end
+        end
+        action.started = true
+        action:start()
+        return true
+    end
+    function W.frames(p, n) for _ = 1, n do clock = clock + 50; W.step(p) end end
+    function W.begin(action) return W.grab(action) and (W.frames(action.character, 8) or true) end -- 380 毫秒後手碰到布邊，這時才看得到外面
+    function W.lower(p) W.frames(p, 16) end -- 手扶著布放下，最久約 0.5 秒
+    function W.rest(p) W.frames(p, 42) end -- 碰到布滿兩秒，隊友那邊也收乾淨了，才會開始下一次窺視
     function W.menu(objects, test) -- fetchVars：原版把點到的那一格上的東西各記一個（ISWorldObjectContextMenuLogic.java:117-355）
         local top, seen = ISContextMenu:getNew(), {}
         for _, picked in ipairs(objects) do
@@ -481,10 +719,13 @@ local function world(mode, sandbox, firstPerson)
     end
 
     -- 載入 MOD ---------------------------------------------------------------------------------------
-    for _, picture in ipairs(PICTURES) do
+    for _, picture in ipairs(WINDOWS) do
         for n = 0, 111 do getSprite("MinidoracatCoverAny_" .. picture .. "_" .. n) end
     end
     for n = 0, 79 do getSprite(CURTAIN .. n) end
+    for _, picture in ipairs(PICTURES) do
+        for n = 0, 7 do getSprite("MinidoracatCoverAny_lift_" .. picture .. "_" .. n) end
+    end
     for _, g in ipairs({ "swing", "north", "west" }) do for n = 0, 511 do getSprite("MinidoracatCoverAny_" .. g .. "_" .. n) end end
     MinidoracatCoverAny, ISMinidoracatCoverAnyAction = nil, nil
     local loaded = {}
@@ -499,7 +740,7 @@ local function world(mode, sandbox, firstPerson)
     require("TimedActions/ISMinidoracatCoverAnyAction")
     require("TimedActions/ISMinidoracatCoverAnyTearAction")
     if mode ~= "server" then
-        load("client/MinidoracatCoverAny/Look"); load("client/MinidoracatCoverAny/Menu")
+        load("client/MinidoracatCoverAny/Look"); load("client/MinidoracatCoverAny/Peek"); load("client/MinidoracatCoverAny/Menu")
         W.fire("OnGameBoot") -- 在主選單，還沒有世界（core/Core.java:3575-3588）
     end
     W.entered = true
@@ -1462,7 +1703,7 @@ scenario("長相：門的槽位", function()
     tear(chr, d)
     d:addSheet(chr)
     W.tick()
-    same(W.models[n], "Base.SheetDoorClosed", "改掛原版床單就是原版的樣子")
+    check(W.models[n]:find("^Base%.MinidoracatCoverAnyLong_fit%d$") and W.models[n + 4]:find("^Base%.MinidoracatCoverAnyLongFolded_fit%d$"), "改掛原版床單：畫成整片門的大小")
     M.hang(W.player(12, 10, FULL), half, "news")
     n = tonumber(half:getCurtainSprite().name:match("(%d+)$"))
     check(W.models[n]:find("^Base%.MinidoracatCoverAnyHalf_news%d$"), "半玻璃門用短的模型")
@@ -1472,6 +1713,16 @@ scenario("長相：門的槽位", function()
     M.hang(W.player(16, 10, FULL), gate, "sheet")
     g, v = 2, (16 + 10) % 2
     same(gate:getCurtainSprite().art, "MinidoracatCoverAny_door_sheet_" .. ((g * 2 + v) * 8 + 2), "北向車庫門的圖")
+    -- 圖包那一頁還在讀就畫，引擎會畫成紅白格子
+    local late = W.door(22, 10, "N", "walls_garage_02_51")
+    W.fire("LoadGridsquare", late.sq)
+    W.slow = ""
+    M.hang(W.player(22, 10, FULL), late, "bag")
+    W.tick(3)
+    same(late:getCurtainSprite().art, CURTAIN .. "18", "圖還在讀：先放原版床單")
+    W.slow = nil
+    W.tick()
+    check(late:getCurtainSprite().art:find("^MinidoracatCoverAny_door_bag_"), "讀好就換")
     -- 原版的門先掛原版床單，走進來時也要先鎖好
     local old = W.door(18, 10, "N", GLASS, { sheet = true })
     W.fire("LoadGridsquare", old.sq)
@@ -1579,15 +1830,192 @@ scenario("圖包裡每一張都在", function()
         if found then n = n + 1 end
         if found ~= there then wrong[#wrong + 1] = name end
     end
+    for i = 0, #W.M.SHAPES * 16 - 1 do want("MinidoracatCoverAny_fit_" .. i, true) end
     for _, mat in ipairs(PICTURES) do
-        for i = 0, #W.M.SHAPES * 16 - 1 do want("MinidoracatCoverAny_" .. mat .. "_" .. i, true) end
+        for i = 0, #W.M.SHAPES * 16 - 1 do
+            want("MinidoracatCoverAny_" .. mat .. "_" .. i, true)
+            -- 窺視時撥開的兩格，跟著蓋著的那張編號；5 和 13 是沒有模型的旋轉門從外面看西牆用的，多一張 0
+            local east = i == 5 or i == 13
+            for k = 0, 2 do want("MinidoracatCoverAny_" .. mat .. "_" .. i .. "_" .. k, k > 0 and i % 8 < 4 or east) end
+        end
         -- 推拉門、車庫門只能有關著的內外兩側（北向 2、3，西向 0、1）：門開著時沒有圖，引擎就不畫（IsoSprite.java:1331）
-        for g = 0, 3 do for v = 0, 1 do for i = 0, 7 do
-            want("MinidoracatCoverAny_door_" .. mat .. "_" .. ((g * 2 + v) * 8 + i), (i % 4 >= 2) == (g % 2 == 0))
-        end end end
+        for g = 0, 3 do for v = 0, 1 do for i = 0, 7 do for _, k in ipairs({ "", "_0", "_1", "_2" }) do -- 窺視時畫成第幾格
+            want("MinidoracatCoverAny_door_" .. mat .. "_" .. ((g * 2 + v) * 8 + i) .. k, (i % 4 >= 2) == (g % 2 == 0))
+        end end end end
     end
     same(table.concat(wrong, " "), "", "該有的都有，開著的門沒有圖")
-    same(n, 784 + 224, "窗 784 張、門 224 張")
+    same(n, 896 + 7 * (112 + 6) + 224 * 4, "窗 896 張加撥開的 826 張，門 224 張加窺視用的 672 張")
+    return W
+end)
+
+scenario("門布的模型：腳本寫的模型和貼圖檔都在，遊戲會問的每一個都有", function()
+    local W = world("sp")
+    local function there(path) local file = io.open(MOD .. "/" .. path, "rb"); if file then file:close() end return file ~= nil end
+    local wrong, n = {}, 0
+    for name, body in pairs(modelScripts()) do
+        n = n + 1
+        if not there("models_X/" .. body:match("mesh = ([^|]+)|") .. ".fbx") or not there("textures/" .. body:match("texture = ([^,]+),") .. ".png") then wrong[#wrong + 1] = name end
+    end
+    for _, look in ipairs(WINDOWS) do
+        for _, state in ipairs(look == "fit" and { "", "Folded" } or { "", "Folded", "R1", "R2", "L1", "L2" }) do
+            for _, kind in ipairs({ "Long", "Half" }) do
+                for v = 0, 1 do
+                    local name = "Base.MinidoracatCoverAny" .. kind .. state .. "_" .. look .. v
+                    if not modelScripts()[name] then wrong[#wrong + 1] = name end
+                end
+            end
+        end
+    end
+    same(table.concat(wrong, " "), "", "一個不缺")
+    same(n, 7 * 24 + 8, "遮布 7 套各 24 個，原版床單 8 個")
+    return W
+end)
+
+-- 原版床單 -------------------------------------------------------------------------------------------
+local function sheetOn(W, o, mode) -- 照原版選單掛
+    local chr = W.player(o.sq.x, o.sq.y, FULL)
+    ISAddSheetAction:new(chr, o):complete()
+    return o:HasCurtains(), chr
+end
+
+scenario("原版床單：掛上去畫成門窗的大小，其他都和原版一樣", function()
+    local W = world("sp")
+    local M = W.M
+    local w = W.window(10, 10, "W", TALL)
+    local c, chr = sheetOn(W, w)
+    W.tick()
+    check(w:HasCurtains() == c, "物件沒有換掉")
+    local n = tonumber(c.spr.name:match("^MinidoracatCoverAny_fit_(%d+)$"))
+    check(n and M.SHAPES[math.floor(n / 16) + 1] == M.shapeOf(w), "圖的尺寸對")
+    same(n % 8, 4, "方向對；剛掛上去是拉開的，和原版一樣")
+    same(c.spr.id, W.sprite(CURTAIN .. "20").id, "存檔時寫的是原版床單的編號")
+    same(W.byId[c.spr.id].name, CURTAIN .. "20", "用編號查回來是原版床單")
+    check(c.up.name == CURTAIN .. "20" and c.down.name == CURTAIN .. "16", "引擎自己記的兩張不動")
+    check(M.coverOf(c) == nil and c.md == nil, "不留記錄：不算我們的遮布")
+    c:put(false)
+    same(c.spr.name, CURTAIN .. "16", "拉上的當下，引擎換回原版那張")
+    W.tick()
+    same(c.spr.name, "MinidoracatCoverAny_fit_" .. n - 4, "同一個 tick 換成蓋滿的圖")
+    local redraws = W.sent.redraw
+    W.fire("OnContainerUpdate")
+    W.tick(5)
+    same(W.sent.redraw, redraws, "沒有變就不重畫")
+    check(tear(chr, c) and not has(w), "拆得下來")
+    same(count(chr, "Base.Sheet"), 9, "拿回一張床單")
+    c = sheetOn(W, w)
+    W.tick()
+    check(c.spr.name:find("^MinidoracatCoverAny_fit_"), "再掛一張也一樣")
+    local small = W.window(12, 10, "N", SMALL)
+    c = sheetOn(W, small)
+    W.tick()
+    same(math.floor(tonumber(c.spr.name:match("_fit_(%d+)$")) / 16), 0, "小窗用小的")
+    for i, o in ipairs({ W.frame(14, 10, "N"), W.built(16, 10, "N") }) do
+        c = sheetOn(W, o)
+        W.tick()
+        check(c.spr.name:find("^MinidoracatCoverAny_fit_"), i == 1 and "空窗框也一樣" or "自己蓋的窗也一樣")
+    end
+    -- 真的窗簾不是床單
+    local real = W.window(18, 10, "N")
+    local curtain = IsoCurtain.new(nil, real.sq, CURTAIN .. "14", true)
+    real.sq:AddSpecialObject(curtain, -1)
+    W.fire("LoadGridsquare", real.sq)
+    W.fire("OnContainerUpdate")
+    W.tick()
+    same(curtain.spr.name, CURTAIN .. "14", "原本的窗簾不動")
+    return W
+end)
+
+scenario("原版床單：讀檔、開口在還沒載入的隔壁格、房子生成時掛的", function()
+    local W = world("sp")
+    local function put(x, y, tile, north) -- 不經過選單
+        local c = IsoCurtain.new(nil, W.square(x, y), CURTAIN .. tile, north)
+        W.square(x, y):AddSpecialObject(c, -1)
+        return c
+    end
+    local fitted = function(c) return c.spr.name:find("^MinidoracatCoverAny_fit_") ~= nil end
+    W.window(10, 10, "N")
+    local c = put(10, 10, 22, true)
+    W.fire("LoadGridsquare", c.sq)
+    W.tick()
+    check(fitted(c), "讀檔就換")
+    W.window(21, 10, "W", TALL)
+    c = put(20, 10, 21, false) -- 掛在窗西邊那格的東側
+    W.unloaded = { ["21,10,0"] = true }
+    W.fire("LoadGridsquare", c.sq)
+    W.tick(3)
+    check(not fitted(c), "窗那格還沒載入：先不動")
+    W.unloaded = nil
+    W.fire("LoadGridsquare", W.square(21, 10))
+    W.tick()
+    check(fitted(c) and tonumber(c.spr.name:match("(%d+)$")) % 8 == 5, "載入之後換，方向對")
+    -- 避難屋：事件都發完才掛
+    local late = {}
+    for i = 1, 120 do W.window(100 + i, 10, "N") end
+    for i = 1, 120 do late[i] = put(100 + i, 10, 22, true) end
+    W.tick(3)
+    check(not fitted(late[1]) and not fitted(late[120]), "沒有事件就不知道")
+    W.fire("LoadChunk", {})
+    W.tick(5)
+    local n = 0
+    for _, o in ipairs(late) do if fitted(o) then n = n + 1 end end
+    same(n, 120, "地圖塊載入後分批看過，全部換到")
+    local looked, real = 0, W.M.look
+    W.M.look = function(o) looked = looked + 1; return real(o) end
+    W.tick(5)
+    same(looked, 0, "看完就停")
+    return W
+end)
+
+scenario("原版床單：沙盒關掉、裝了 Fitted Sheets、門", function()
+    local W = world("sp", { FitSheets = false })
+    local c = sheetOn(W, W.window(10, 10, "N", TALL))
+    local d = W.door(12, 10, "N", GLASS)
+    sheetOn(W, d)
+    W.tick()
+    same(c.spr.name, CURTAIN .. "22", "關掉：窗維持原版")
+    local looked, look = 0, W.M.look
+    W.M.look = function(o) looked = looked + 1; return look(o) end
+    W.fire("LoadChunk", {})
+    W.tick(3)
+    same(looked, 0, "關掉：載入地圖塊時不用把附近的窗看一遍")
+    same(W.models[tonumber(d:getCurtainSprite().name:match("(%d+)$"))], "Base.SheetDoorOpen", "關掉：門維持原版")
+    W = world("sp")
+    FittedSheets = {}
+    c = sheetOn(W, W.window(10, 10, "N", TALL))
+    d = W.door(12, 10, "N", GLASS)
+    sheetOn(W, d)
+    W.tick()
+    same(c.spr.name, CURTAIN .. "22", "裝了 Fitted Sheets：窗讓它管")
+    check(W.models[tonumber(d:getCurtainSprite().name:match("(%d+)$"))]:find("^Base%.MinidoracatCoverAnyLongFolded_fit%d$"), "裝了 Fitted Sheets：門還是我們換")
+    FittedSheets = nil
+    local half, flat = W.door(14, 10, "N", "fixtures_doors_01_1"), W.door(16, 10, "N", GLASS, { flat = true })
+    sheetOn(W, half)
+    sheetOn(W, flat)
+    W.tick()
+    check(W.models[tonumber(half:getCurtainSprite().name:match("(%d+)$"))]:find("^Base%.MinidoracatCoverAnyHalfFolded_fit%d$"), "半玻璃門用短的")
+    same(flat:getCurtainSprite().art, CURTAIN .. "22", "沒有 3D 模型的門維持原版的圖")
+    return W
+end)
+
+scenario("原版床單：多人", function()
+    local W = world("client")
+    local w = W.window(10, 10, "N", TALL)
+    local c = IsoCurtain.new(nil, w.sq, CURTAIN .. "22", true)
+    w.sq:AddSpecialObject(c, -1)
+    W.fire("OnObjectAdded", c)
+    W.tick()
+    check(c.spr.name:find("^MinidoracatCoverAny_fit_") and w:HasCurtains() == c, "收到別人掛的：換圖，物件不動")
+    c:syncIsoObject(true, 0)
+    W.tick()
+    same(tonumber(c.spr.name:match("_fit_(%d+)$")) % 8, 2, "別人拉上：跟著換")
+    W.fire("LoadChunk", {})
+    W.tick()
+    same(W.sent.curtainState, nil, "不送封包")
+    W = world("server")
+    w = W.window(10, 10, "N", TALL)
+    c = sheetOn(W, w)
+    W.tick()
+    same(c.spr.name, CURTAIN .. "22", "伺服器上一直是原版")
     return W
 end)
 
@@ -1607,7 +2035,7 @@ scenario("多人客戶端：只管長相", function()
     d.sheet = true -- 門布到了，材料還沒到
     W.tick()
     local n = tonumber(d:getCurtainSprite().name:match("(%d+)$"))
-    same(W.models[n], "Base.SheetDoorClosed", "材料還沒到：先當床單")
+    check(W.models[n]:find("_fit%d$"), "材料還沒到：先當床單")
     d.md = { MinidoracatCoverAny = { m = "bag", n = 2 } }
     W.tick()
     check(W.models[n]:find("_bag"), "材料到了：換成垃圾袋")
@@ -1646,6 +2074,93 @@ scenario("多人客戶端：只管長相", function()
     return W
 end)
 
+-- 每個 tick 都做的檢查，成本不能跟著畫面數長：畫面很快的電腦一秒好幾百格
+local function counted(doors)
+    local asked = {}
+    for _, o in ipairs(doors) do
+        asked[o] = 0
+        o.HasCurtains = function(self) asked[self] = asked[self] + 1; return self.sheet and self or nil end
+    end
+    return asked
+end
+
+scenario("單機一秒畫 500 格：窗布和掛過布的門一秒各看 30 次，沒掛過的不問", function()
+    local W = world("sp")
+    local M, seen = W.M, 0
+    for i = 1, 40 do M.hang(W.player(i * 2, 10, FULL), W.window(i * 2, 10, "N"), "bag") end
+    local on, off = W.door(10, 20, "N", GLASS), W.door(20, 20, "N", GLASS)
+    for _, o in ipairs({ on, off }) do W.fire("LoadGridsquare", o.sq) end
+    M.hang(W.player(10, 20, FULL), on, "bag")
+    local openingOf = M.openingOf
+    M.openingOf = function(o) seen = seen + 1; return openingOf(o) end
+    W.tick(100) -- 掛上去的窗布會換成我們的，換下來的舊物件先清掉
+    seen = 0
+    local asked = counted({ on, off })
+    W.sameMs = true -- 時鐘只跟著 tick 走
+    W.tick(500, 2)
+    check(seen >= 56 and seen <= 62, "40 片窗布：一秒看 30 次、每次兩片：" .. seen)
+    check(asked[on] >= 50 and asked[on] <= 64, "有布的門：一秒看 30 次、每次問兩下：" .. asked[on])
+    same(asked[off], 0, "沒掛布的門：一次都不問")
+    seen = 0
+    W.tick(10, 100)
+    same(seen, 20, "一秒只有 10 格（專用伺服器的步調）：每格看三十分之一")
+    W.wait(-3600000)
+    seen, asked[on] = 0, 0
+    W.tick(500, 2)
+    check(seen >= 56 and asked[on] >= 50, "系統時鐘往回調一小時：照樣看，不會停住：" .. seen .. "、" .. asked[on])
+    M.hang(W.player(20, 20, FULL), off, "card")
+    check(off:getCurtainSprite().name:find("^MinidoracatCoverAny_swing_"), "沒在盯的門：掛上去當場就鎖好")
+    local chr, n = W.player(10, 20, FULL), tonumber(on:getCurtainSprite().name:match("(%d+)$"))
+    tear(chr, on)
+    asked[on] = 0
+    W.tick(500, 2)
+    check(asked[on] >= 28 and asked[on] <= 34, "布拆掉的門：一秒也看 30 次：" .. asked[on])
+    M.hang(chr, on, "card")
+    check(W.models[n]:find("_card"), "拆掉再貼別種：當場就換圖")
+    tear(chr, on)
+    W.tick(50, 2)
+    on:addSheet(chr)
+    check(W.models[n]:find("_fit%d$"), "拆掉再掛床單：當場就換圖")
+    return W
+end)
+
+scenario("單機：別的 MOD 直接叫引擎掛門布，也要在畫出來之前鎖好", function()
+    local W = world("sp")
+    local d, chr = W.door(10, 10, "N", GLASS), W.player(10, 10, FULL)
+    W.fire("LoadGridsquare", d.sq)
+    d:addSheet(chr)
+    local n = tonumber(d:getCurtainSprite().name:match("^MinidoracatCoverAny_swing_(%d+)$")) -- 這一問就等於畫了第一次
+    check(n, "第一次畫的就是我們的槽位")
+    d:removeSheet(chr)
+    W.tick()
+    check(W.M.hang(chr, d, "bag"), "拆掉再貼垃圾袋：貼得上")
+    W.tick()
+    check(n and W.models[n]:find("_bag"), "拆掉再貼垃圾袋：看起來是垃圾袋")
+    return W
+end)
+
+scenario("多人一秒畫 500 格：沒布的門每格都問；拆掉再掛，布送到的那一格就換好", function()
+    local W = world("client")
+    local d = W.door(12, 10, "N", GLASS)
+    W.fire("LoadGridsquare", d.sq)
+    W.sameMs = true
+    local asked = counted({ d })
+    W.tick(100, 2)
+    same(asked[d], 100, "沒布的門：100 格問 100 次")
+    local function arrive(mat) d.sheet, d.md = true, { MinidoracatCoverAny = { m = mat, n = 2 } } end
+    arrive("bag")
+    W.tick(1, 2)
+    local n = tonumber(d:getCurtainSprite().name:match("^MinidoracatCoverAny_swing_(%d+)$"))
+    check(W.models[n]:find("_bag"), "第一次送到：同一格就換好")
+    d.sheet = false
+    W.tick(20, 2)
+    same(W.sent.vispoly, 1, "別人拆掉：40 毫秒內重算視線")
+    arrive("card")
+    W.tick(1, 2)
+    check(W.models[n]:find("_card"), "拆掉再掛別種：同一格就換好")
+    return W
+end)
+
 scenario("圖包沒載入：照原版窗簾顯示，功能不受影響", function()
     local W = world("sp")
     -- 重新觸發一次載入事件，這次圖塊有定義、但都沒有圖
@@ -1666,49 +2181,69 @@ scenario("圖包沒載入：照原版窗簾顯示，功能不受影響", functio
     return W
 end)
 
-scenario("第一人稱 MOD：裝了它，窗的圖塊在遊戲本體也登記，和我們自己的檔一致；沒裝就不動遊戲本體那份", function()
+scenario("第一人稱 MOD：裝了它，窗的圖塊在遊戲本體也登記成同方向的原版窗簾；沒裝就不動遊戲本體那份", function()
     same(next(world("client").depth), nil, "沒裝就不登記")
     local W = world("client", nil, true)
-    local want, n, wrong, pictures = {}, 0, 0, {}
-    for _, art in ipairs(PICTURES) do pictures[art] = true end
-    for line in io.lines(DEPTH) do
-        local tile, art, other = line:match("^%s*(MinidoracatCoverAny_(%l+)_%d+)%s*=%s*([%w_]+)")
-        if pictures[art] then -- 其他是門的槽位，它不照這份畫
-            if want[tile] then wrong = wrong + 1 end -- 重複的，遊戲只認最後一行
-            want[tile] = other
+    local n, wrong = 0, 0
+    for _, art in ipairs(WINDOWS) do
+        for i = 0, #W.M.SHAPES * 16 - 1 do
+            local tile = "MinidoracatCoverAny_" .. art .. "_" .. i
+            if W.depth[tile] ~= CURTAIN .. i % 4 then wrong = wrong + 1 end
+            W.depth[tile] = nil
+            n = n + 1
         end
     end
-    for tile, other in pairs(want) do
-        n = n + 1
-        if W.depth[tile] ~= other then wrong = wrong + 1 end
-    end
-    for tile in pairs(W.depth) do if not want[tile] then wrong = wrong + 1 end end
-    same(n, 784, "檔裡有 784 張不同的窗圖塊")
-    same(wrong, 0, "兩份一張不差")
+    same(n, 896, "896 張窗圖塊")
+    same(wrong, 0, "一張不差")
+    same(next(W.depth), nil, "沒有多登記別的")
     return W
 end)
 
 -- 沒指定深度圖的，引擎算錯前後順序，布會蓋住站在門口的人。引擎拿整個圖塊名去查，所以名字整個比
-scenario("每一張圖塊都指定了深度圖，借的那張也對", function()
+scenario("每一張圖塊都指定了深度圖，方向也對；深度圖自己讀得進來", function()
     local W = world("client")
+    local file = io.open((DEPTH:gsub("tileDepthTextureAssignments.txt", "depthmaps/DEPTH_MinidoracatCoverAny_depth.png")), "rb")
+    check(file, "有這張深度圖")
+    if file then file:close() end
+    check(inPack("MinidoracatCoverAny_depth_0"), "圖包裡有同一組的圖，引擎才會讀它")
     local want, wrong, n = {}, {}, 0
-    for _, mat in ipairs(PICTURES) do
+    for _, mat in ipairs(WINDOWS) do
         for i = 0, #W.M.SHAPES * 16 - 1 do want["MinidoracatCoverAny_" .. mat .. "_" .. i] = i % 4 end
     end
-    -- 門的槽位也畫真的床單，旋轉門照原版門上的床單借。原版的 19～23 自己沒有深度圖，引擎不會再往下找它們借的那張，所以不能借（TileDepthTextureAssignmentManager.java:102-112）
-    for group, from in pairs({ swing = { 16, 17, 18, 3, 0, 1, 2, 3 }, north = { 16, 17, 18, 3, 0, 1, 18, 3 }, west = { 16, 1, 18, 3, 16, 1, 2, 3 } }) do
-        for i = 0, 511 do want["MinidoracatCoverAny_" .. group .. "_" .. i] = from[i % 8 + 1] end
+    for _, mat in ipairs(PICTURES) do
+        for i = 0, 7 do want["MinidoracatCoverAny_lift_" .. mat .. "_" .. i] = i % 4 end
+    end
+    for _, group in ipairs({ "swing", "north", "west" }) do -- 門的槽位也畫真的床單，8 張都要
+        for i = 0, 511 do want["MinidoracatCoverAny_" .. group .. "_" .. i] = i % 4 end
     end
     for line in io.lines(DEPTH) do
         local tile, other = line:match("^%s*(%S+)%s*=%s*(%S-),?%s*$")
         if tile and tile ~= "VERSION" then
             n = n + 1
-            if other ~= CURTAIN .. tostring(want[tile]) then wrong[#wrong + 1] = tile end -- 借錯、重複、或根本沒有這張圖塊
+            if other ~= "MinidoracatCoverAny_depth_" .. tostring(want[tile]) then wrong[#wrong + 1] = tile end -- 借錯、重複、或根本沒有這張圖塊
             want[tile] = nil
         end
     end
     for tile in pairs(want) do wrong[#wrong + 1] = tile .. " 沒指定" end
-    same(n, 784 + 3 * 512, "窗 784 張、三組門的槽位各 512 張")
+    same(n, 896 + 56 + 3 * 512, "窗 896 張、窺視時借用的 56 張、三組門的槽位各 512 張")
+    same(table.concat(wrong, " "), "", "一張不差")
+    return W
+end)
+
+-- 標了 Translucent 就不寫深度，同一格裡後加的蓋在最上面：從房間裡看的西、北標了，布會蓋住擺在窗前的家具
+scenario("從房間裡看的西、北靠深度排前後，從牆外看的東、南標 Translucent", function()
+    local W, n, wrong, group, tile, side = world("client"), 0, {}, nil, nil, nil
+    for line in io.lines((DEPTH:gsub("tileDepthTextureAssignments.txt", "tileGeometry.txt"))) do
+        group = line:match("^%s*name = (%S+),") or group
+        local column, row = line:match("^%s*xy = (%d+)x(%d+),")
+        if column then tile, side = group .. "_" .. (row * 8 + column), column % 2 end
+        local property = line:match("^%s*(%a+) = true,")
+        if property then
+            n = n + 1
+            if property ~= (side == 0 and "OpaquePixelsOnly" or "Translucent") then wrong[#wrong + 1] = tile end
+        end
+    end
+    same(n, 896 + 56, "窗的每一張，加上掀到一半借用的 56 張")
     same(table.concat(wrong, " "), "", "一張不差")
     return W
 end)
@@ -1749,11 +2284,62 @@ scenario("選單", function()
     ctx:addGetUpOption("Remove Curtains", {}, ISWorldObjectContextMenu.onRemoveCurtain, w:HasCurtains(), 0)
     ctx:addGetUpOption("Other", {}, function() end, 5, 0)
     W.fire("OnFillWorldObjectContextMenu", 0, ctx, { w }, false)
-    check(ctx.options[1].name:find("_Fold", 1, true), "蓋著：掀開一角")
-    check(ctx.options[2].name:find("_Remove|name:Base.Newspaper", 1, true), "移除窗簾改成撕下報紙")
-    same(ctx.options[3].name, "Other", "別的選項不動")
-    same(#ctx.options, 3, "已經遮了就沒有「遮起來」")
+    check(ctx.options[1].name:find("_Fold", 1, true) and ctx.options[1].toolTip.description:find("_Fold", 1, true), "蓋著：掀開一角，有說明")
+    check(ctx.options[2].name:find("_Peek", 1, true) and ctx.options[2].toolTip.description:find("_Peek", 1, true), "下面多一個窺視")
+    check(ctx.options[3].name:find("_Remove|name:Base.Newspaper", 1, true), "移除窗簾改成撕下報紙")
+    same(ctx.options[4].name, "Other", "別的選項不動")
+    same(#ctx.options, 4, "已經遮了就沒有「遮起來」")
     check(ctx.fitted, "選單寬度重算")
+    W.queue = {}
+    W.click(ctx.options[2])
+    check(#W.queue == 2 and W.queue[1].walk and W.queue[2].cover == w:HasCurtains(), "點窺視：走過去再開始")
+    -- 什麼時候不給窺視
+    local function peeks(o)
+        local menu = ISContextMenu:getNew()
+        menu:addGetUpOption("Close Curtains", {}, ISWorldObjectContextMenu.onOpenCloseCurtain, o, 0)
+        W.fire("OnFillWorldObjectContextMenu", 0, menu, { w }, false)
+        return menu.options[2] ~= nil and menu.options[2].name:find("_Peek", 1, true) ~= nil, menu.options[1], menu
+    end
+    check(peeks(w:HasCurtains()), "蓋著：可以窺視")
+    w:HasCurtains():put(true)
+    local more, fold = peeks(w:HasCurtains())
+    check(not more, "已經掀開：沒有窺視")
+    check(fold.name:find("_Unfold", 1, true) and fold.toolTip == nil, "蓋回去：不用說明")
+    w:HasCurtains():put(false)
+    W.players = 2
+    check(not peeks(w:HasCurtains()), "分割畫面兩個人：沒有窺視")
+    W.players = nil
+    W.options.AllowPeek = false
+    check(not peeks(w:HasCurtains()), "玩到一半把沙盒關掉：馬上沒有窺視")
+    W.options.AllowPeek = nil
+    -- 兩片在同一層選單（別的 MOD 會把子選單攤平）：各自插在自己下面，不會繞不出來
+    local east = W.window(10, 10, "W")
+    M.hang(W.player(10, 10, FULL), east, "card")
+    W.tick()
+    local flat = ISContextMenu:getNew()
+    for _, o in ipairs({ w, east }) do flat:addGetUpOption("Close Curtains", {}, ISWorldObjectContextMenu.onOpenCloseCurtain, o:HasCurtains(), 0) end
+    W.fire("OnFillWorldObjectContextMenu", 0, flat, { w }, false)
+    same(#flat.options, 4, "兩片：四個選項")
+    check(flat.options[2].param3 == w:HasCurtains() and flat.options[4].param3 == east:HasCurtains(), "各自的窺視排在自己下面")
+    -- 站起來的時候布不見了、門前被家具佔住：不排動作
+    W.queue = {}
+    local lost = flat.options[4]
+    east:HasCurtains().sq:transmitRemoveItemFromSquare(east:HasCurtains())
+    W.click(lost)
+    same(#W.queue, 0, "布被撕掉了：不做")
+    local glass = W.door(14, 10, "N", GLASS)
+    M.hang(W.player(14, 10, FULL), glass, "tarp")
+    W.tick()
+    local _, _, doorMenu = peeks(glass)
+    glass.sq.full = true
+    W.click(doorMenu.options[2])
+    same(#W.queue, 0, "門前被家具佔住：不做")
+    glass.sq.full, glass.cut = nil, true
+    W.click(doorMenu.options[2])
+    same(#W.queue, 0, "門前那格還沒載入：不做，也不出錯")
+    glass.cut = nil
+    W.click(doorMenu.options[2])
+    same(#W.queue, 2, "搬開就可以")
     local box = W.window(12, 10, "N")
     M.hang(W.player(12, 10, FULL), box, "card")
     W.tick()
@@ -1788,7 +2374,1174 @@ scenario("選單", function()
     M.hang(W.player(20, 10, FULL), slide, "tarp")
     slide.open = true
     same(#W.menu({ slide }).options, 0, "遮好再打開：沒有「遮起來」")
+    -- 遮好的推拉門、車庫門開著：布看不見，「掀開一角」變灰；已經掀著的照樣能蓋回去。旋轉門開著看得到布，不管
+    local gate, swing = W.door(30, 10, "N", "walls_garage_02_51"), W.door(32, 10, "N", GLASS)
+    M.hang(W.player(30, 10, FULL), gate, "tarp")
+    M.hang(W.player(32, 10, FULL), swing, "tarp")
+    W.tick()
+    local function shiftClick(o) -- 站在引擎以為有布的那一側按 Shift 點門（ISObjectClickHandler.lua:122-126）：最後排的是什麼、對誰
+        ISTimedActionQueue.addGetUpAndThen(chr, ISOpenCloseCurtain:new(chr, o))
+        local last = W.queue[#W.queue]
+        ISTimedActionQueue.getTimedActionQueue(chr):onCompleted(last)
+        return last.item == o and last.Type
+    end
+    for _, c in ipairs({ { "推拉門", slide, true }, { "車庫門", gate, true }, { "旋轉門", swing, false } }) do
+        local name, o = c[1], c[2]
+        o.open = true
+        local _, opt = peeks(o)
+        check(opt.name:find("_Fold", 1, true) and opt.notAvailable == c[3] and opt.toolTip.description:find(c[3] and "_ShutFirst" or "_Fold", 1, true), name .. "開著：掀開一角" .. (c[3] and "變灰，寫先關上" or "照常"))
+        same(shiftClick(o), c[3] and "ISOpenCloseDoor" or "ISOpenCloseCurtain", name .. "開著：按 Shift 點門" .. (c[3] and "是關門，不動看不見的布" or "照常掀布"))
+        o.open = false
+        _, opt = peeks(o)
+        check(opt.name:find("_Fold", 1, true) and not opt.notAvailable and opt.toolTip.description:find("_Fold", 1, true), name .. "關上：掀得了")
+        same(shiftClick(o), "ISOpenCloseCurtain", name .. "關上：按 Shift 點門照常掀布")
+        o.up = true -- 掀著一角
+        for _, open in ipairs({ true, false }) do
+            o.open = open
+            _, opt = peeks(o)
+            check(opt.name:find("_Unfold", 1, true) and not opt.notAvailable, name .. (open and "開著" or "關上") .. "、已經掀著：可以蓋回去")
+        end
+    end
+    local plain = W.door(34, 10, "N", "fixtures_doors_01_117")
+    sheetOn(W, plain)
+    plain.open = true
+    same(shiftClick(plain), "ISOpenCloseCurtain", "推拉門上是原版床單：不插手")
     same(#W.menu({ W.door(22, 10, "N", "fixtures_doors_01_4", { glass = false, open = true }) }).options, 0, "不透明的門開著：沒有選項")
+    -- 原本就有窗簾：變灰並寫先拆下來。同一格還有能遮的，就不講
+    local corner = W.window(24, 10, "N")
+    sheetOn(W, corner)
+    menu = W.menu({ corner })
+    check(#menu.options == 1 and menu.options[1].name:find("_Cover", 1, true) and menu.options[1].notAvailable
+        and menu.options[1].toolTip.description:find("_CurtainFirst", 1, true), "已經有窗簾：「遮起來」變灰，寫先拆下來")
+    local beside = W.door(24, 10, "W", GLASS)
+    menu = W.menu({ corner })
+    check(#menu.options == 1 and not menu.options[1].notAvailable, "同一格另一面的門還能遮：照常給選項，不寫提示")
+    sheetOn(W, beside)
+    check(W.menu({ beside }).options[1].notAvailable, "門上有床單：也是變灰")
+    local tough = W.window(26, 10, "N", nil, { tough = true })
+    sheetOn(W, tough)
+    same(#W.menu({ tough }).options, 0, "本來就不能遮的窗：不寫提示")
+    return W
+end)
+
+-- 窺視：窗（door＝玻璃門）在 (10,10) 北牆，人在 (10,10)。洞外正對面的殭屍在 y=5。W.sees 照布開沒開回答
+local function peeking(mode, door)
+    local W = world(mode)
+    local w, chr = door and W.door(10, 10, "N", GLASS) or W.window(10, 10, "N"), W.player(10, 10, FULL)
+    local c
+    if mode == "client" and door then
+        w:addSheet(chr)
+        w.up, w.md = false, { MinidoracatCoverAny = { m = "tarp", n = 1, t = 7 } }
+        W.fire("LoadGridsquare", w.sq)
+    elseif mode == "client" then
+        c = IsoCurtain.new(nil, w.sq, CURTAIN .. "46", true)
+        c.md = { MinidoracatCoverAny = { m = "card", n = 1, s = "small", t = 5 } }
+        c:put(false)
+        w.sq:AddSpecialObject(c, -1)
+        W.fire("OnObjectAdded", c)
+    else
+        W.M.hang(chr, w, "card")
+    end
+    W.tick(3)
+    W.other = {} -- 不靠這個洞也看得到的格子
+    W.sees = function(sq) return W.other[sq] == true or w:HasCurtains() ~= nil and w:HasCurtains():isCurtainOpen() and sq.y < 10 end
+    W.w = w
+    local action = ISMinidoracatCoverAnyPeekAction:new(chr, w:HasCurtains())
+    return W, chr, w:HasCurtains(), action
+end
+
+scenario("窺視：正對面的殭屍不會發現，貼近的、從別處看得到的照樣會", function()
+    local W, chr, c, action = peeking("sp")
+    local far, near, side, slant = W.zombie(10, 5), W.zombie(10, 8), W.zombie(12, 5), W.zombie(30, 5)
+    W.other[side.sq] = true -- 從隔壁的窗看得到
+    local climbing = W.zombie(10, 6, { head = W.square(14, 9) }) -- 頭在別處露出來
+    W.other[climbing.head] = true
+    check(W.begin(action), "開始")
+    same(chr.vars.PerformingAction, "MinidoracatCoverAny_Peek", "做窺視的姿勢")
+    check(c.open, "自己這邊的布打開")
+    W.step(chr)
+    check(far.target == nil and W.leaked == 0, "正對面的：沒發現，封包裡沒有不理人")
+    check(near.target == chr, "離洞口 1.5 格：會發現")
+    check(side.target == chr, "從隔壁的窗看得到的：會發現")
+    check(slant.target == chr, "連線沒穿過這個洞：不歸窺視管")
+    check(climbing.target == chr, "翻窗的頭從別處露出來：會發現")
+    check(not far.useless and not far.sq.smoke, "每次都還原")
+    local chasing = W.zombie(10, 4, { target = chr })
+    W.step(chr)
+    check(chasing.target == chr, "已經在追的：不會被洗掉")
+    for _ = 1, 5 do W.step(chr) end
+    check(not action.finished, "沒事就一直看下去")
+    return W
+end)
+
+scenario("窺視：走動、瞄準、排了別的事就蓋布結束，之後半秒還是不會被發現", function()
+    for _, case in ipairs({ "moving", "pushed", "fell", "aiming", "queue", "folded", "gone", "second", "off" }) do
+        local W, chr, c, action = peeking("sp")
+        local far = W.zombie(10, 5)
+        W.begin(action)
+        W.step(chr)
+        if case == "queue" then table.insert(ISTimedActionQueue.getTimedActionQueue().queue, {})
+        elseif case == "folded" then c:put(false)
+        elseif case == "gone" then c.sq:transmitRemoveItemFromSquare(c)
+        elseif case == "second" then W.players = 2
+        elseif case == "off" then W.options.AllowPeek = false
+        elseif case == "pushed" then chr.x = 11
+        elseif case == "fell" then chr.z = -1
+        else chr[case] = true end
+        W.step(chr)
+        if case ~= "gone" then check(not c.open, case .. "：布蓋回去") end
+        check(action.finished, case .. "：結束，後面的事馬上做")
+        W.sees = function(sq) return sq.y < 10 end -- 引擎還當作看得到
+        W.step(chr)
+        W.wait(2000) -- 遊戲卡住兩秒（存檔）：這段時間引擎也沒重算
+        W.step(chr)
+        for _ = 1, 8 do W.wait(50); W.step(chr) end
+        check(far.target == nil and W.leaked == 0 and not far.sq.smoke, case .. "：這段時間還是沒被發現，煙也收走")
+        for _ = 1, 2 do W.wait(50); W.step(chr) end
+        check(far.target == chr, case .. "：之後不再插手")
+        same(#W.faults, 0, case .. "：沒有引擎例外")
+    end
+    return world("sp")
+end)
+
+scenario("窺視：被打、開窗，動作當場被清掉", function()
+    local W, chr, c, action = peeking("client")
+    local far, chaser = W.zombie(10, 5), W.zombie(10, 3, { target = chr })
+    local mate = W.zombie(10, 3)
+    W.begin(action)
+    W.step(chr)
+    chr.retrigger = "peek"
+    W.fire("OnPlayerUpdate", chr) -- 標了之後、還原之前被清掉
+    check(far.useless, "這時殭屍還標著")
+    W.sees = function(sq) return sq.y < 10 end -- 布蓋了，引擎還當作看得到
+    action:stop()
+    check(not far.useless and not c.open, "當下就還原、蓋布")
+    same(chr.retrigger, nil, "不讓原版接回來")
+    W.look(chr) -- 按鍵在殭屍看人之前：同一次更新裡牠們還會再看一次
+    check(far.target == nil, "清掉動作的那一次更新也沒被發現")
+    W.tick()
+    check(not far.sq.smoke, "煙收走")
+    W.step(chr)
+    check(far.target == nil and W.leaked == 0 and not far.sq.smoke, "收尾：沒被發現，封包乾淨，煙也收走")
+    check(chaser.target == chr and mate.target == chr, "那一格有正在追人的：不標，追的繼續追；同格另一隻護不到（README 的限制）")
+    for _ = 1, 10 do W.wait(50); W.step(chr) end
+    check(far.target == chr, "半秒後不再插手")
+    same(#W.commands, 1, "多人：問伺服器一次")
+    local cmd = W.commands[1]
+    check(cmd[1] == "MinidoracatCoverAny" and cmd[2] == "peeked" and cmd[3].x == 10 and cmd[3].y == 10 and cmd[3].t == 5, "問的是這片布")
+    return W
+end)
+
+-- 三種蓋回去的方法：選單、點布、按互動鍵（Java 直接叫 onOpenCloseCurtain，ISContextualActions.lua:32-38）
+local function toggle(W, way, chr, c)
+    if way == "click" then ISTimedActionQueue.addGetUpAndThen(chr, ISOpenCloseCurtain:new(chr, c))
+    elseif way == "key" then ISWorldObjectContextMenu.onOpenCloseCurtain(nil, c, 0)
+    else
+        local menu = ISContextMenu:getNew()
+        menu:addGetUpOption("Close Curtains", {}, ISWorldObjectContextMenu.onOpenCloseCurtain, c, 0)
+        W.fire("OnFillWorldObjectContextMenu", 0, menu, { W.w }, false)
+        W.click(menu.options[1])
+    end
+end
+
+scenario("窺視：途中選蓋回去、點布或按互動鍵，布留在蓋著；之後真的要掀開就照做", function()
+    for _, mode in ipairs({ "sp", "client" }) do
+        for _, way in ipairs({ "menu", "click", "key" }) do
+            for _, furniture in ipairs({ false, true }) do
+                local case = mode .. "，" .. way .. (furniture and "，窗前有家具" or "")
+                local W, chr, c, action = peeking(mode)
+                c.sq.full = furniture or nil
+                W.begin(action)
+                W.step(chr)
+                chr.retrigger = action -- 按鍵時原版記下「等一下接回來」
+                toggle(W, way, chr, c)
+                W.step(chr)
+                check(not c.open and not action.finished, case .. "：引擎那邊馬上蓋回去，手還扶著布")
+                W.lower(chr)
+                check(action.finished, case .. "：窺視結束")
+                W.finish()
+                check(not c.open, case .. "：不會變成真的掀開")
+                same(chr.retrigger, nil, case .. "：窺視不會被接回來")
+                toggle(W, way, chr, c)
+                W.finish()
+                check(c.open, case .. "：蓋好之後馬上真的要掀開：照做")
+                toggle(W, way, chr, c)
+                W.finish()
+                check(not c.open, case .. "：再蓋回去")
+            end
+        end
+    end
+    -- 窺視因為別的事結束，半秒內要真的掀開
+    local W, chr, c, action = peeking("sp")
+    W.begin(action)
+    W.step(chr)
+    local line = ISTimedActionQueue.getTimedActionQueue().queue
+    line[2] = { after = function() end }
+    W.step(chr)
+    W.finish()
+    check(action.finished and not c.open, "去做別的事：蓋回去")
+    toggle(W, "key", chr, c)
+    W.finish()
+    check(c.open, "馬上又要掀開：照做，不會被吃掉")
+    return world("sp")
+end)
+
+scenario("窺視：Shift＋互動鍵不管按多久、途中做什麼、先放哪個鍵，都只是不看了；放開後再按一次才真的掀開", function()
+    for _, mode in ipairs({ "sp", "client" }) do
+        for _, door in ipairs({ false, true }) do
+            for _, held in ipairs({ 100, 700, 1200 }) do -- 引擎分別做 1、2、3 次
+                for _, cut in ipairs({ "", "aiming", "moving", "typing" }) do
+                    for _, order in ipairs({ "先放互動鍵", "先放 Shift", "一起放", "放開時在打字" }) do
+                        local W, chr, c, action = peeking(mode, door)
+                        local real, why = false, nil -- real＝多人的門在伺服器那份
+                        local function must(ok, what) if not ok then why = why or what end end
+                        W.facing = c
+                        local function frames(ms)
+                            for _ = 1, ms / 50 do
+                                W.wait(50)
+                                W.step(chr)
+                                for _, cmd in ipairs(W.commands or {}) do -- 伺服器照順序做，做完告訴大家（ClientCommands.lua:63-72）
+                                    if cmd[1] == "object" and cmd[2] == "openCloseCurtain" then
+                                        real = cmd[3].open
+                                        c.up = real
+                                    end
+                                end
+                                W.commands = nil
+                                if action.finished then W.finish() end
+                                must(not chr.muted, "旗標沒有當格就還")
+                            end
+                        end
+                        local function press(ms, how)
+                            W.key, W.shift = "Interact", true
+                            frames(50)
+                            if how and cut == "typing" then W.typing = true elseif how and cut ~= "" then chr[cut] = true end
+                            if how and cut ~= "" then frames(50) end
+                            W.typing, chr.aiming, chr.moving = nil, nil, nil
+                            frames(ms)
+                            if how == "放開時在打字" then W.typing = true; frames(50) end
+                            if how == "先放 Shift" then W.shift = nil else W.key = nil end
+                            if how == "一起放" then W.shift = nil end
+                            frames(50)
+                            W.key, W.shift = nil, nil
+                            frames(50)
+                            W.typing = nil
+                        end
+                        W.begin(action)
+                        frames(200)
+                        press(held, order)
+                        must(not c:isCurtainOpen() and not real, "放開後布開著")
+                        must(not W.used, "引擎動過手")
+                        frames(800)
+                        must(action.finished and not c:isCurtainOpen() and not real, "之後沒有結束，或自己打開")
+                        press(100)
+                        must(c:isCurtainOpen() and (real or mode == "sp" or not door), "再按一次沒有真的掀開")
+                        press(100)
+                        must(not c:isCurtainOpen() and not real, "再按一次沒有蓋回去")
+                        must(#W.faults == 0, "引擎例外")
+                        same(why, nil, string.format("%s，%s，按 %d 毫秒，途中 %s，%s", mode, door and "門" or "窗", held, cut, order))
+                    end
+                end
+            end
+        end
+    end
+    return world("sp")
+end)
+
+scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", function()
+    for _, mode in ipairs({ "sp", "client" }) do
+        local W, chr, d, first = peeking(mode, true)
+        W.facing = d
+        local function start()
+            W.key, W.shift, W.typing, W.used, chr.moving = nil, nil, nil, nil, true -- 上一次還在看的話，走開就收
+            W.rest(chr)
+            chr.moving = nil
+            local action = ISMinidoracatCoverAnyPeekAction:new(chr, d)
+            check(W.begin(action) and d.up, mode .. "：開始窺視")
+            W.step(chr)
+            return action
+        end
+        -- 開始之前就按著，引擎先記下這次按壓：下一格怎麼放、有沒有先被取消（按 Esc，比 OnPlayerUpdate 早），都不能漏給引擎
+        for _, how in ipairs({ "先放互動鍵", "先放 Shift", "一起放", "取消再放" }) do
+            W.key, W.shift = "Interact", true
+            W.step(chr)
+            local action = ISMinidoracatCoverAnyPeekAction:new(chr, d)
+            check(W.grab(action), mode .. "：按著鍵的時候開始窺視")
+            if how == "取消再放" then action:stop() end
+            if how ~= "先放 Shift" then W.key = nil end
+            if how == "先放 Shift" or how == "一起放" then W.shift = nil end
+            W.step(chr)
+            W.key, W.shift = nil, nil
+            W.step(chr)
+            W.lower(chr)
+            check(not d.up and not W.used, mode .. "：開始之前就按著，" .. how .. "：也算，布從頭到尾沒打開")
+        end
+        local action = start()
+        W.key = "Interact"
+        W.step(chr)
+        W.key, W.shift = nil, true
+        W.step(chr)
+        check(not d.up and not W.used, mode .. "：放開的那一刻才按下 Shift：也算")
+        W.lower(chr)
+        check(action.finished and not d.up and not W.used, mode .. "：布放下就結束")
+        for _, late in ipairs({ true, false }) do
+            action = start()
+            W.key = "Interact"
+            W.step(chr)
+            chr.aiming = true
+            W.step(chr)
+            chr.aiming = nil
+            check(action.finished and not d.up, mode .. "：按著互動鍵時瞄準：蓋回去")
+            W.key, W.shift = nil, late
+            W.step(chr)
+            same(W.used, not late and 1 or nil, mode .. (late and "：放開時才按 Shift：還是同一次，不切布" or "：一直沒按 Shift：交給引擎"))
+            check(not d.up, mode .. "：布都還蓋著")
+        end
+        action = start()
+        W.key, W.shift = "Interact", true
+        W.step(chr)
+        W.lower(chr)
+        W.rest(chr)
+        local again = ISMinidoracatCoverAnyPeekAction:new(chr, d)
+        check(action.finished and not d.up and W.begin(again) and d.up, mode .. "：按著不放，布放下之後又從選單窺視：照常開始")
+        for _ = 1, 12 do W.wait(50); W.step(chr) end
+        check(not again.finished and d.up, mode .. "：那次按壓只算前一次的，繼續看")
+        W.key, W.shift = nil, nil
+        W.step(chr)
+        check(d.up and not W.used, mode .. "：放開也不切布")
+        action = start()
+        W.shift = true
+        for _ = 1, 3 do W.step(chr) end
+        check(not action.finished, mode .. "：只按 Shift：繼續看")
+        W.typing, W.key = true, "Interact"
+        for _ = 1, 3 do W.step(chr) end
+        W.typing, W.key = nil, nil
+        W.step(chr)
+        check(not action.finished, mode .. "：打字時按到這兩個鍵：繼續看")
+        for _, watching in ipairs({ true, false }) do -- 打字時側鍵照算、Shift 不算：離開文字框的那一格放開側鍵、按下 Shift
+            action = start()
+            if not watching then
+                chr.moving = true
+                for _ = 1, 12 do W.wait(50); W.step(chr) end
+                chr.moving = nil
+            end
+            W.bind, W.typing, W.key = "mouse", true, "Interact"
+            W.step(chr)
+            W.typing, W.key, W.shift = nil, nil, true
+            W.step(chr)
+            W.bind, W.shift = nil, nil
+            if watching then W.lower(chr) end
+            same(W.used, not watching and 1 or nil, mode .. "：打字時按著側鍵，離開才按 Shift：" .. (watching and "也是不看了" or "沒在窺視，交給引擎"))
+            check(action.finished and (not watching or not d.up), mode .. "：窺視的布蓋回去")
+            d.up = false
+        end
+        action = start()
+        W.key = "Interact"
+        W.step(chr)
+        W.key = nil
+        W.step(chr)
+        same(W.used, 1, mode .. "：只按互動鍵：交給引擎，門打開")
+        d.open = true
+        W.step(chr)
+        check(action.finished and not d.up, mode .. "：門開了：蓋回去")
+        d.open = false
+        action = start()
+        chr.moving = true
+        W.step(chr)
+        chr.moving, W.commands = nil, nil
+        W.key, W.shift = "Interact", true
+        W.step(chr)
+        W.key = nil
+        W.step(chr)
+        check(action.finished and (d.up or W.commands and W.commands[1][3].open), mode .. "：剛收好又按一次：那是新的一次，真的掀開")
+        d.up = false
+        action = start()
+        W.key, W.shift = "Interact", true
+        W.step(chr)
+        chr.muted = true -- 教學、別的 MOD 也用這個旗標：按到一半他設的，我們不能替他還
+        W.step(chr)
+        W.key, W.shift = nil, nil
+        W.step(chr)
+        check(chr.muted, mode .. "：旗標是別人設的：留給他")
+        chr.muted = nil
+        for _, by in ipairs({ "main", "alt", "mouse", "pad" }) do -- 途中引擎有一格說沒按（W.masked）；手把的互動鍵配鍵盤的 Shift
+            action = start()
+            W.bind = by
+            local function down(on)
+                if by == "pad" then W.pad = on else W.key = on and "Interact" or nil end
+            end
+            down(true)
+            W.shift = true
+            for _ = 1, 4 do W.wait(50); W.step(chr) end
+            W.masked = true
+            W.step(chr)
+            W.masked = nil
+            for _ = 1, 14 do W.wait(50); W.step(chr) end
+            down(nil)
+            W.step(chr)
+            W.shift, W.bind = nil, nil
+            check(action.finished and not d.up and not W.used, mode .. "：" .. by .. "：按很久也只是不看了")
+        end
+    end
+    -- 按著的時候，隊友真的掀開同一片：放開鍵不能去關他的
+    local W, chr, d, action = peeking("client", true)
+    W.facing = d
+    W.begin(action)
+    W.step(chr)
+    W.key, W.shift = "Interact", true
+    W.step(chr)
+    W.commands = nil
+    d.up = true
+    for _ = 1, 14 do W.wait(50); W.step(chr) end
+    W.key, W.shift = nil, nil
+    W.step(chr)
+    check(d.up and W.commands == nil, "隊友真的掀開的：留著，什麼都不送")
+    -- 半秒在窺視開始前就到：那一下是玩家自己真的掀開。伺服器的回音還沒到，窺視照樣會開始，可是同一次按壓不再切第二次
+    d.up = false
+    W.rest(chr)
+    W.key, W.shift, W.used, W.commands = "Interact", true, nil, nil
+    while not W.used do W.wait(50); W.step(chr) end
+    check(W.commands[1][3].open and not d.up, "窺視開始前就按滿半秒：請伺服器掀開，回音還沒到")
+    check(W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, d)), "窺視照樣開始")
+    W.step(chr)
+    d.up = true
+    for _ = 1, 14 do W.wait(50); W.step(chr) end
+    W.key, W.shift = nil, nil
+    W.step(chr)
+    check(d.up and W.used == 1, "同一次按壓不再切第二次，布照伺服器說的開著")
+    -- 按著的時候死掉、換了新角色：旗標不留在舊的身上，新的照常
+    action = ISMinidoracatCoverAnyPeekAction:new(chr, d)
+    d.up = false
+    W.rest(chr)
+    W.begin(action)
+    W.key, W.shift = "Interact", true
+    W.step(chr)
+    action:stop()
+    local other = W.player(10, 10)
+    W.fire("OnPlayerUpdate", chr)
+    W.fire("OnPlayerUpdate", other)
+    check(chr.muted and not other.muted, "按著的時候有人用手把加入同一台：旗標不設在他身上")
+    W.tick()
+    check(not chr.muted, "同一格更新過別人，旗標照樣還給原來那個人")
+    chr.dead = true
+    local new = W.player(10, 10)
+    W.step(new)
+    check(not chr.muted and not new.muted, "換了角色：旗標兩邊都沒留")
+    W.key, W.shift = nil, nil
+    W.step(new)
+    local function press()
+        W.key, W.shift, W.used = "Interact", true, nil
+        W.step(new)
+        W.key, W.shift = nil, nil
+        W.step(new)
+        return W.used
+    end
+    for _ = 1, 12 do W.wait(50); W.step(new) end
+    same(press(), 1, "新角色按一次：照常交給引擎")
+    d.up = false
+    action = ISMinidoracatCoverAnyPeekAction:new(new, d)
+    check(W.begin(action), "新角色也能窺視")
+    check(not press() and not d.up, "新角色窺視時按：不看了")
+    W.lower(new)
+    check(action.finished and not d.up, "新角色：放下就結束")
+    return W
+end)
+
+scenario("窺視：系統時鐘往回調，收尾還是半秒", function()
+    local W, chr, _, action = peeking("sp")
+    local far = W.zombie(10, 5)
+    W.begin(action)
+    W.step(chr)
+    chr.moving = true
+    W.step(chr)
+    W.sees = function(sq) return sq.y < 10 end
+    W.wait(-3600000)
+    W.step(chr)
+    check(far.target == nil, "還在收尾：沒被發現")
+    for _ = 1, 11 do W.wait(50); W.step(chr) end
+    check(far.target == chr, "半秒後不再插手")
+    return W
+end)
+
+scenario("窺視：剛結束又窺視，等上一次收尾完才開始", function()
+    local W, chr, c, action = peeking("sp")
+    local far = W.zombie(10, 5)
+    W.begin(action)
+    W.step(chr)
+    chr.moving = true
+    W.step(chr)
+    chr.moving = nil
+    local again = ISMinidoracatCoverAnyPeekAction:new(chr, c)
+    local real = W.sees
+    W.sees = function(sq) return sq.y < 10 end -- 布蓋了，引擎還當作看得到
+    check(again:isValid() and again:waitToStart() and not again.finished, "收尾中：先等")
+    for _, why in ipairs({ "walks", "moved", "aiming", "queued" }) do -- 等的時候改變主意
+        local other = ISMinidoracatCoverAnyPeekAction:new(chr, c)
+        other:waitToStart()
+        local line = ISTimedActionQueue.getTimedActionQueue().queue
+        if why == "walks" then chr.moving = true
+        elseif why == "moved" then chr.x = 11.5
+        elseif why == "aiming" then chr.aiming = true
+        else line[1], line[2] = {}, {} end
+        check(other:waitToStart() and other.finished and not c.open, why .. "：不等了，布沒動")
+        chr.x, chr.moving, chr.aiming, line[1], line[2] = 10.5, nil, nil, nil, nil
+    end
+    for _ = 1, 5 do W.wait(50); W.step(chr) end
+    check(again:waitToStart() and far.target == nil, "等的時候照樣沒被發現")
+    W.sees = real
+    for _ = 1, 6 do W.wait(50); W.step(chr) end
+    check(not again:waitToStart() and W.begin(again) and c.open, "收尾完：開始")
+    for _ = 1, 5 do W.step(chr) end
+    check(far.target == nil, "第二次也沒被發現")
+    return W
+end)
+
+scenario("窺視：走過去做完的那一刻，引擎還說他在走：照樣開始；下一次問還在走才取消", function()
+    local last
+    for _, still in ipairs({ false, true }) do
+        local W, chr, c, action = peeking("sp")
+        chr.moving = true
+        check(action:isValid() and action:waitToStart() and not action.finished, "第一次問：等")
+        chr.moving = still
+        if still then check(action:waitToStart() and action.finished and not c.open, "還在走：不看了，布沒動")
+        else check(W.begin(action) and c.open, "停下來了：開始") end
+        last = W
+    end
+    return last
+end)
+
+scenario("多人：走進門、門關上又被隊友的遊戲打開：等他那邊走完再關，關好才往下做", function()
+    local W, d, chr, walk, shut
+    -- 站在門外選「遮起來」；open＝走過去之前門就開著
+    local function enter(mode, open)
+        W = world(mode)
+        d, chr = W.door(10, 10, "N", GLASS, { open = open }), W.player(10, 9, FULL)
+        W.queue = {}
+        W.click(W.menu({ d }):getSubMenu(W.item(W.menu({ d }), "_Cover").subOption).options[1])
+        walk, shut = W.queue[1], W.queue[2]
+        return #W.queue
+    end
+    local function waits(ms) -- 每 50 毫秒問一次，問滿 ms：一直在等
+        for _ = 1, ms / 50 do
+            W.wait(50)
+            if not shut:isValid() or not shut:waitToStart() or shut.finished then return false end
+        end
+        return true
+    end
+    -- 走路做完的當下先問下一個動作，門才關回去
+    local function arrive() d.open = true; check(waits(50), "剛走過來、門還開著：等"); walk.arrive(); check(not d.open, "走到了：門關回去") end
+    same(enter("sp"), 2, "單機：走過去就貼，不多等")
+    same(enter("client", true), 2, "門本來就開著：照原樣留著，不關")
+    same(enter("client"), 3, "多人：走過去之後先確定門關著")
+    check(not waits(50) and not d.toggled, "本來就在屋裡，沒走過那扇門：不等")
+    enter("client"); arrive()
+    check(waits(300) and not waits(100) and d.toggled == 1, "關好了 0.3 秒沒再開：往下做，沒有多關")
+    enter("client"); arrive()
+    chr.twist = 1
+    check(waits(700), "還在轉身：等")
+    chr.twist = 0
+    check(not waits(50), "轉好了：往下做")
+    enter("client"); arrive()
+    check(waits(100), "剛關上")
+    d.open = true -- 隊友的遊戲替還沒進來的人偶打開
+    check(waits(600) and d.open, "又開了：先不關，不然那邊還沒走完，又會打開")
+    check(waits(100) and not d.open, "0.6 秒後關上")
+    check(waits(250) and not waits(100) and d.toggled == 2, "這次關好了：往下做")
+    enter("client"); arrive()
+    local n = 0
+    while n < 200 and not shut.finished do n = n + 1; d.open = true; waits(50) end
+    check(shut.finished and d.toggled == 4 and n < 45, "一直被打開：再關三次就不試了，後面的自己看著辦（" .. n * 50 .. " 毫秒）")
+    return W
+end)
+
+scenario("窺視到一半當掉：讀檔時蓋回去；真的掀開的不動", function()
+    local W, chr, c, action = peeking("sp")
+    local d = W.door(20, 10, "N", GLASS)
+    chr.x = 20.5
+    W.M.hang(chr, d, "tarp")
+    W.tick()
+    chr.x = 10.5
+    W.begin(action)
+    check(c.open and c.md.MinidoracatCoverAny.peek, "窺視中：留了記號")
+    W.fire("LoadGridsquare", c.sq) -- 引擎把開著的樣子存進去了，重新讀到它
+    check(not c.open and not c.md.MinidoracatCoverAny.peek, "窗：蓋回去，記號清掉")
+    d.up, d.md.MinidoracatCoverAny.peek = true, true
+    W.fire("LoadGridsquare", d.sq)
+    check(not d.up and not d.md.MinidoracatCoverAny.peek, "門：蓋回去，記號清掉")
+    c:put(true)
+    d.up = true
+    W.fire("LoadGridsquare", c.sq); W.fire("LoadGridsquare", d.sq)
+    check(c.open and d.up, "真的掀開的：照原樣")
+    local W2, chr2, c2, action2 = peeking("sp")
+    W2.begin(action2)
+    chr2.moving = true
+    W2.step(chr2)
+    check(not c2.md.MinidoracatCoverAny.peek, "正常結束：沒有留記號")
+    local W3, _, c3, action3 = peeking("client")
+    W3.begin(action3)
+    check(not c3.md.MinidoracatCoverAny.peek, "多人：不留記號，伺服器那邊本來就蓋著")
+    return W
+end)
+
+scenario("窺視：走到之前布被換掉或掀開就不做；存檔前先蓋回去；門也一樣", function()
+    local W, chr, c, action = peeking("sp")
+    c:put(true)
+    check(not action:isValid(), "已經被掀開：不做")
+    local line = ISTimedActionQueue.getTimedActionQueue().queue
+    line[1], line[2] = action, {}
+    check(action:isValid() and action:waitToStart() and action.finished and c.open, "已經被掀開、後面還排著別的事：讓過，引擎才不會連後面的一起清掉")
+    line[1], line[2] = nil, nil
+    c:put(false)
+    c:getModData().MinidoracatCoverAny.t = 99
+    check(not action:isValid(), "換了一片：不做")
+    action = ISMinidoracatCoverAnyPeekAction:new(chr, c)
+    local openingOf = W.M.openingOf
+    W.M.openingOf = function() return nil, nil end
+    check(not action:isValid(), "開口在還沒載入的隔壁格：不做")
+    W.M.openingOf = openingOf
+    W.begin(action)
+    W.fire("OnSave")
+    check(not c.open, "存檔時布是蓋著的")
+    same(W.commands, nil, "單機不送指令")
+    for _ = 1, 11 do W.wait(50); W.step(chr) end
+    local d = W.door(20, 10, "N", GLASS)
+    chr.x = 20.5
+    W.M.hang(chr, d, "tarp")
+    W.tick()
+    local peek = ISMinidoracatCoverAnyPeekAction:new(chr, d)
+    check(W.begin(peek) and d.up, "門：打開")
+    W.step(chr)
+    d.open = true
+    W.step(chr)
+    check(not d.up, "門被打開：蓋回去")
+    check(not ISMinidoracatCoverAnyPeekAction:new(chr, d):isValid(), "開著的門不能窺視")
+    return W
+end)
+
+-- 窗、旋轉門、沒有模型的旋轉門（flat）、推拉門各一扇，都貼紙板，人往北看；look()＝現在畫的是第幾格（0＝蓋著、1 和 2＝右手撥開、"open"＝掀開）
+local function lifting(kind)
+    local W, w = world("sp")
+    if kind == "window" then w = W.window(10, 10, "N", TALL)
+    else w = W.door(10, 10, "N", kind == "slide" and "fixtures_doors_01_117" or GLASS, { flat = kind == "flat" }) end
+    local chr = W.player(10, 10, FULL)
+    W.M.hang(chr, w, "card")
+    W.tick(3)
+    local cover = kind == "window" and w:HasCurtains() or w
+    local function look()
+        local sprite = kind == "window" and cover.spr or w:getCurtainSprite()
+        if kind == "swing" then
+            local state = W.models[tonumber(sprite.name:match("(%d+)$"))]:match("^Base%.MinidoracatCoverAnyLong(%w*)_card%d$")
+            return state == "" and 0 or state == "Folded" and "open" or tonumber(state:match("^R(%d)$"))
+        end
+        local n, k = (kind == "window" and not sprite.name:find("_lift_") and sprite.name or sprite.art):match("_card_(%d+)_?(%d*)$")
+        return k ~= "" and tonumber(k) or n % 8 < 4 and 0 or "open"
+    end
+    -- 走 n 格、每格 50 毫秒，記下每格的樣子；手＝這時動畫播到第幾毫秒
+    local hands = {}
+    local function run(n)
+        local seen = {}
+        hands = {}
+        for i = 1, n do
+            W.frames(chr, 1)
+            seen[i], hands[i] = look(), math.floor(chr.vars.MinidoracatCoverAny_PeekAt * 5760 + 0.5)
+        end
+        return table.concat(seen, " ")
+    end
+    return W, chr, cover, look, run, function() return table.concat(hands, " ") end
+end
+
+local function rest(W, chr) W.frames(chr, 11) end -- 上一次的收尾（500 毫秒）過完
+
+scenario("窺視：手和布照同一個時間走，側邊撥開一條縫就停著，放下時倒著播", function()
+    for _, kind in ipairs({ "window", "swing", "flat", "slide" }) do
+        local W, chr, cover, look, run, hand = lifting(kind)
+        -- 正在播的時候被存檔：寫進去的編號（自己這張、反面那張）要和平常一樣（IsoCurtain.java:141-154）
+        local function saved(up)
+            if kind ~= "window" then return end
+            check(cover.spr.name == "MinidoracatCoverAny_lift_card_" .. (up and 6 or 2), "窗借的是這種材料、這個開合的那張")
+            same(cover.spr.id, W.sprite(CURTAIN .. (up and 46 or 42)).id, (up and "掀開" or "蓋回去") .. "的途中存檔：寫的是原版編號，開合也對")
+        end
+        local function peek(n) -- 還在看的先走開，收尾完重新開始，走 n 格
+            chr.moving = true
+            W.step(chr)
+            chr.moving = false
+            rest(W, chr)
+            local action = ISMinidoracatCoverAnyPeekAction:new(chr, cover)
+            check(W.grab(action), kind .. "：開始")
+            return action, run(n)
+        end
+        same(look(), 0, kind .. "：蓋著")
+        local action = ISMinidoracatCoverAnyPeekAction:new(chr, cover)
+        check(action:waitToStart() and action:waitToStart(), kind .. "：引擎還沒算要不要轉身，前兩次都等")
+        for _, k in ipairs({ "_1$", "_2$" }) do
+            W.slow = k
+            check(action:waitToStart() == (kind ~= "swing"), kind .. "：途中的圖有一張還沒讀好就先等")
+        end
+        W.slow = nil
+        check(not action:waitToStart(), kind .. "：讀好了就開始")
+        local path
+        action, path = peek(7)
+        same(path, "0 0 0 0 0 0 0", kind .. "：手伸過去的時候布不動")
+        same(hand(), "50 100 150 200 250 300 350", kind .. "：手在往前伸")
+        check(not cover:isCurtainOpen(), kind .. "：手還沒碰到布，引擎那邊也還蓋著")
+        same(run(1), 0 .. "", kind .. "：碰到布邊的那一格，引擎打開了，畫面還是蓋著的")
+        check(cover:isCurtainOpen(), kind .. "：引擎打開了")
+        saved(true)
+        same(run(8), "0 1 1 1 2 2 2 2", kind .. "：手往旁邊撥，布跟著開一條縫，停在那裡")
+        same(hand(), "450 500 550 600 650 700 750 800", kind .. "：手的時間和布是同一個")
+        saved(true)
+        -- 走開：手放掉，布自己落下，引擎馬上蓋好
+        chr.moving = true
+        W.step(chr)
+        same(look(), 2, kind .. "：一放還是撥開的樣子，不先閃一下蓋著的")
+        check(action.finished and not cover:isCurtainOpen(), kind .. "：引擎那邊當下就蓋著，動作也結束了")
+        saved(false)
+        same(run(5), "2 1 0 0 0", kind .. "：布自己落下")
+        -- 自己說不看了：手扶著布放下，手回到身邊動作才結束
+        action = peek(16)
+        W.facing, W.key, W.shift = cover, "Interact", true
+        W.step(chr)
+        check(not cover:isCurtainOpen() and look() == 2 and not action.finished, kind .. "：按下去引擎就蓋好，畫面從撥開的樣子開始放")
+        same(run(10), "2 1 1 0 0 0 0 0 0 0", kind .. "：手扶著布放下")
+        same(hand(), "660 580 500 420 340 260 180 100 20 0", kind .. "：手和布倒著走同一段時間")
+        check(action.finished, kind .. "：手收回來才結束")
+        same(run(24), string.rep("0 ", 23) .. "0", kind .. "：一直按著也不會再打開")
+        W.key, W.shift, W.facing = nil, nil, nil
+        W.step(chr)
+        same(look(), 0, kind .. "：放開也不動")
+        -- 張望到一半才放下：先把臉轉回正面（手的時間快轉到最近的那一次），再放
+        action = peek(37) -- 張望到 1.19 秒：臉轉到最旁邊
+        action.over = true
+        run(3)
+        same(hand(), "890 660 580", kind .. "：先轉回來再放下")
+        action = peek(73) -- 2.99 秒：離第二次朝正面（2.5 秒）比較近
+        same(hand():match("%d+$"), "3650", kind .. "：張望到 3 秒")
+        action.over = true
+        run(2)
+        same(hand(), "660 580", kind .. "：往近的那邊轉")
+        action = peek(116)
+        same(hand():match("%d+$"), "800", kind .. "：張望一圈 5 秒，接回圈頭")
+        same(look(), 2, kind .. "：看完一圈還是停在那條縫")
+        -- 剛撥到底就走開：從那一格落下
+        _, path = peek(13)
+        same(path:sub(-1), "2", kind .. "：剛撥到第二格")
+        chr.moving = true
+        same(run(3), "1 0 0", kind .. "：中途走開")
+        -- 放下的途中又開了（多人：伺服器說別人真的掀開著）：馬上畫成掀開，不把放下播完
+        action = peek(16)
+        action.over = true
+        run(2)
+        same(look(), 1, kind .. "：開始放下")
+        if kind == "window" then cover:syncIsoObject(true, 1) else cover:setCurtainOpen(true) end
+        same(run(3), "open open open", kind .. "：又開了就停在掀開")
+        check(action.finished, kind .. "：手也不扶了")
+        if kind == "window" then cover:syncIsoObject(true, 0) else cover:setCurtainOpen(false) end
+        -- 落下到一半，系統時鐘往回調
+        peek(16)
+        chr.moving = true
+        run(2)
+        W.wait(-3600000)
+        rest(W, chr)
+        same(look(), 0, kind .. "：時鐘往回調，最後還是蓋好的樣子")
+        -- 遊戲卡住兩秒：手和布一起慢一拍，不會跳過去
+        peek(9)
+        W.wait(2000)
+        W.step(chr)
+        same(look(), 1, kind .. "：卡住之後接著播下一格")
+        -- 存檔、又看一次、布被撕掉重貼：都不會停在半路
+        action = peek(12)
+        W.fire("OnSave")
+        same(look(), 0, kind .. "：存檔時畫的是蓋著的那張")
+        same(run(2), "0 0", kind .. "：存完也不再動")
+        check(action.finished, kind .. "：存完就結束")
+        peek(12)
+        if kind ~= "window" then
+            tear(chr, cover)
+            W.wait(50)
+            W.M.hang(chr, cover, "card")
+            W.step(chr)
+            same(look(), cover.up and "open" or 0, kind .. "：撕掉重貼，畫的是新的那片")
+        end
+        same(#W.faults, 0, kind .. "：沒有引擎例外")
+    end
+    return world("sp")
+end)
+
+scenario("窺視：沒有模型的旋轉門，西牆從外面看的那張在布打開時會畫偏，用墊回來的那份", function()
+    local W = world("sp")
+    local door = W.door(10, 10, "W", GLASS, { flat = true })
+    W.M.hang(W.player(9, 10, FULL), door, "card")
+    W.tick(3)
+    local function art(i) return W.sprite((door:getCurtainSprite().name:gsub("%d+$", i))).art end
+    for k = 0, 2 do
+        W.M.lift(door, k, true)
+        same(art(5), "MinidoracatCoverAny_card_5_" .. k, "打開的那張，第 " .. k .. " 格")
+        same(art(1), "MinidoracatCoverAny_card_1" .. (k > 0 and "_" .. k or ""), "蓋著的那張，第 " .. k .. " 格")
+    end
+    W.M.lift(door, nil)
+    same(art(5), "MinidoracatCoverAny_card_5", "看完換回掀開的圖")
+    return W
+end)
+
+scenario("窺視：停在那條縫時門被打開，布馬上跟著門走，不在開著的門上慢慢落下", function()
+    for _, kind in ipairs({ "swing", "flat", "slide" }) do
+        for _, how in ipairs({ "別人開的", "自己按鍵開的" }) do -- 自己按鍵時引擎先把動作清掉，門才開
+            local W, chr, cover, look = lifting(kind)
+            local action = ISMinidoracatCoverAnyPeekAction:new(chr, cover)
+            W.begin(action)
+            W.frames(chr, 8)
+            same(look(), 2, kind .. "，" .. how .. "：停在那條縫")
+            if how == "自己按鍵開的" then action:stop() end
+            cover.open = true
+            W.step(chr)
+            check(action.finished or how == "自己按鍵開的", kind .. "，" .. how .. "：結束")
+            check(look() == 0 and not cover:isCurtainOpen(), kind .. "，" .. how .. "：當下就是蓋著的樣子")
+        end
+    end
+    return world("sp")
+end)
+
+scenario("窺視：停在那條縫時隊友真的掀開同一片布，還在看就補回那條縫，看完照伺服器說的", function()
+    local W, chr, c, action = peeking("client")
+    W.begin(action)
+    W.frames(chr, 8)
+    local slit = c.spr
+    check(slit.name == "MinidoracatCoverAny_lift_card_6" and slit.art == "MinidoracatCoverAny_card_2_2", "停在那條縫")
+    c:syncIsoObject(true, 1)
+    check(c.spr ~= slit, "引擎換成整片掀開的圖")
+    W.tick()
+    check(c.spr == slit and slit.art == "MinidoracatCoverAny_card_2_2" and not action.finished, "還在看：補回那條縫")
+    local drawn = W.sent.redraw
+    W.frames(chr, 5)
+    same(W.sent.redraw, drawn, "沒人再動就不重畫")
+    chr.moving = true
+    W.step(chr)
+    same(W.commands[1][2], "peeked", "看完問伺服器")
+    c:syncIsoObject(true, 1)
+    W.tick()
+    check(c.open and c.spr.name == "MinidoracatCoverAny_card_6", "伺服器說真的掀開著：馬上畫成掀開")
+    return W
+end)
+
+scenario("窺視：手還沒碰到布就取消，等於什麼都沒做過", function()
+    for _, mode in ipairs({ "sp", "client" }) do
+        for _, how in ipairs({ "moving", "aiming", "stop", "key", "click", "save", "folded" }) do
+            local W, chr, c, action = peeking(mode)
+            local far = W.zombie(10, 5)
+            check(W.grab(action), "開始")
+            W.frames(chr, 4)
+            check(not c.open, mode .. "，" .. how .. "：手還在路上，布沒動")
+            if how == "stop" then action:stop()
+            elseif how == "key" then W.facing, W.key, W.shift = c, "Interact", true
+            elseif how == "click" then toggle(W, "click", chr, c) -- 分不出想掀開還是不看了：當作不看了
+            elseif how == "save" then W.fire("OnSave")
+            elseif how == "folded" then toggle(W, "key", chr, c) -- 這時選單寫的是「掀開」：照做
+            else chr[how] = true end
+            W.lower(chr)
+            check(action.finished or how == "stop", mode .. "，" .. how .. "：結束")
+            W.finish()
+            check(c.open == (how == "folded"), mode .. "，" .. how .. (how == "folded" and "：真的掀開" or "：布還蓋著"))
+            check(not c.md.MinidoracatCoverAny.peek, mode .. "，" .. how .. "：沒有留記號")
+            for _, cmd in ipairs(W.commands or {}) do check(cmd[2] ~= "peeked", mode .. "，" .. how .. "：不用問伺服器") end
+            W.key, W.shift = nil, nil
+            W.step(chr)
+            check(how == "folded" or far.target == nil, mode .. "，" .. how .. "：殭屍沒看到")
+            chr.moving, chr.aiming = nil, nil
+            check(how == "folded" or W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, c)) and c.open, mode .. "，" .. how .. "：馬上又可以窺視")
+        end
+    end
+    return world("sp")
+end)
+
+scenario("窺視：背對著窗，轉過去了才開始伸手", function()
+    local W, chr, c, action = peeking("sp")
+    chr.turns = 3
+    ISTimedActionQueue.getTimedActionQueue(chr).queue[1] = action
+    local waited = 0
+    while action:waitToStart() and waited < 20 do
+        waited = waited + 1
+        W.step(chr)
+    end
+    same(waited, 5, "還在轉身就等，轉好才開始")
+    check(W.begin(action) and c.open, "轉好之後照常窺視")
+    -- 蹲著轉身會被動畫往後帶，跨到隔壁那格；本來就站在格子邊的，一格就跨出去
+    for _, y in ipairs({ 10.85, 10.99 }) do
+        W = world("sp")
+        local w
+        w, chr = W.window(10, 10, "N"), W.player(10, 10, FULL)
+        W.M.hang(chr, w, "card")
+        W.tick(3)
+        chr.y, chr.turns, chr.drift = y, 6, 0.06
+        action = ISMinidoracatCoverAnyPeekAction:new(chr, w:HasCurtains())
+        ISTimedActionQueue.getTimedActionQueue(chr).queue[1] = action
+        waited = 0
+        while action:waitToStart() and not action.finished and waited < 20 do
+            waited = waited + 1
+            W.step(chr)
+        end
+        check(waited > 5 and not action.finished and chr.y == y, "離牆 " .. y - 10 .. " 格，轉身時被動畫帶走：放回原地，照樣開始")
+        check(W.begin(action) and w:HasCurtains().open and math.abs(chr.y - 10.5) < 1e-9, "離牆 " .. y - 10 .. " 格：照樣滑到布邊")
+    end
+    return W
+end)
+
+scenario("窺視：旋轉門往哪邊看，就用那隻手撥開的模型", function()
+    for _, c in ipairs({ { "N", 10, 10, "R2" }, { "N", 10, 9, "L2" }, { "W", 10, 10, "L2" }, { "W", 9, 10, "R2" } }) do
+        local W = world("sp")
+        local d, chr = W.door(10, 10, c[1], GLASS), W.player(c[2], c[3], FULL)
+        W.M.hang(chr, d, "bag")
+        W.tick(3)
+        W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, d))
+        W.frames(chr, 6)
+        local slot = tonumber(d:getCurtainSprite().name:match("(%d+)$"))
+        for i = slot - slot % 8, slot - slot % 8 + 7 do -- 引擎照開合、內外挑其中一張
+            check(W.models[i]:find("^Base%.MinidoracatCoverAnyLong" .. c[4] .. "_bag%d$"), c[1] .. " 牆，人在 " .. c[2] .. "," .. c[3] .. "：" .. W.models[i])
+        end
+        W.M.lift(d, 2, c[4] == "R2")
+        check(W.models[slot]:find(c[4] == "R2" and "L2" or "R2", 1, true), "同一格換另一隻手，模型也換：" .. W.models[slot])
+    end
+    return world("sp")
+end)
+
+scenario("窺視：伸手時滑到布邊剛好在手邊的位置，正對著牆；縫開在座標大的那邊", function()
+    -- 牆在 (10,10) 的北邊或西邊；人在牆的哪一側 → 站到哪裡、用哪隻手。小窗的布邊在 0.76，寬的在 0.94
+    for _, c in ipairs({
+        { "N", 10, 10, nil, 10.385, 10.5, "往北看，小窗", "right" }, { "N", 10, 9, nil, 10.385, 9.5, "往南看，小窗", "left" },
+        { "W", 10, 10, nil, 10.5, 10.385, "往西看，小窗", "left" }, { "W", 9, 10, nil, 9.5, 10.385, "往東看，小窗", "right" },
+        { "N", 10, 10, "walls_commercial_01_17", 10.565, 10.5, "往北看，高窗", "right" }, { "N", 10, 9, "walls_commercial_01_17", 10.565, 9.5, "往南看，高窗", "left" },
+    }) do
+        local W = world("sp")
+        local w, chr = W.window(10, 10, c[1], c[4]), W.player(c[2], c[3], FULL)
+        W.M.hang(chr, w, "card")
+        W.tick(3)
+        chr.x, chr.y = c[2] + 0.2, c[3] + 0.7
+        local action = ISMinidoracatCoverAnyPeekAction:new(chr, w:HasCurtains())
+        check(W.grab(action), c[7] .. "：開始")
+        same(chr.vars.MinidoracatCoverAny_PeekHand, c[8], c[7] .. "：用哪隻手")
+        check(c[1] == "N" and chr.faced[1] == chr.x and chr.faced[2] == 10 or c[1] == "W" and chr.faced[1] == 10 and chr.faced[2] == chr.y, c[7] .. "：正對著牆")
+        local wall = chr.dir
+        local function off() return math.abs((chr.body - wall + 540) % 360 - 180) end
+        chr.body = wall + 14
+        W.frames(chr, 1)
+        check(math.abs(chr.x - c[2] - 0.2) <= 0.0751 and math.abs(chr.y - c[3] - 0.7) <= 0.0751, c[7] .. "：慢慢滑，不是瞬間移動")
+        check(math.abs(off() - 4) < 1e-6, c[7] .. "：慢慢轉，不是一下轉正")
+        W.frames(chr, 7)
+        check(math.abs(chr.x - c[5]) < 1e-9 and math.abs(chr.y - c[6]) < 1e-9, c[7] .. "：滑到位")
+        check(off() < 1e-6, c[7] .. "：身體轉正了")
+        chr.x = chr.x + 0.01
+        W.frames(chr, 3)
+        check(math.abs(chr.x - c[5] - 0.01) < 1e-9, c[7] .. "：碰到布之後不再挪人")
+    end
+    -- 正前方那格有家具：站在旁邊那格斜著看，不挪
+    local W = world("sp")
+    local w, chr = W.window(10, 10, "N"), W.player(10, 10, FULL)
+    W.M.hang(chr, w, "card")
+    W.tick(3)
+    chr.x = 11.4
+    check(W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, w:HasCurtains())) and w:HasCurtains().open, "站在旁邊那格：照樣窺視")
+    check(chr.x == 11.4 and chr.y == 10.5 and chr.faced == "object", "站在旁邊那格：不挪，面向窗")
+    for _, why in ipairs({ "站在樓梯上", "那裡停著車" }) do
+        W = world("sp")
+        w, chr = W.window(10, 10, "N"), W.player(10, 10, FULL)
+        W.M.hang(chr, w, "card")
+        W.tick(3)
+        chr.x = 10.2
+        if why == "站在樓梯上" then chr.z = 0.6 else chr.blocked = true end
+        check(W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, w:HasCurtains())) and w:HasCurtains().open, why .. "：照樣窺視")
+        check(chr.x == 10.2 and chr.y == 10.5 and chr.faced == "object", why .. "：不挪，面向窗")
+    end
+    return W
+end)
+
+scenario("窺視：隊友等人滑到位、手碰到布了才看到姿勢，手也是同一隻", function()
+    for _, door in ipairs({ false, true }) do
+        local W, chr, _, action = peeking("client", door)
+        local tag = door and "門" or "窗"
+        chr.x, chr.y = 10.1, 10.9
+        check(W.grab(action), tag .. "：開始")
+        W.frames(chr, 7)
+        check(#action.told == 1 and action.told[1].hand == nil, tag .. "：手還在伸，人還在滑：不說哪隻手，隊友那邊什麼都不播")
+        W.frames(chr, 5)
+        local shown = action.told[2] or { x = 0, y = 0 }
+        check(#action.told == 2 and shown.hand == "right", tag .. "：碰到布：再送一次，這次說了哪隻手")
+        check(math.abs(shown.x - (door and 10.575 or 10.385)) < 0.01 and math.abs(shown.y - 10.5) < 0.01, tag .. "：送的是滑到位之後的位置")
+        check(chr.vars.PerformingAction == "MinidoracatCoverAny_Peek" and chr.vars.MinidoracatCoverAny_PeekHand == "right" and chr.vars.MinidoracatCoverAny_PeekHere == true, tag .. "：自己這邊還是同一個姿勢")
+    end
+    local W, chr, _, action = peeking("client")
+    W.grab(action)
+    W.frames(chr, 3)
+    chr.moving = true
+    W.frames(chr, 8)
+    check(action.finished and #action.told == 1, "手還沒碰到布就走開：隊友從頭到尾沒看到姿勢")
+    W.frames(chr, 50)
+    check(#action.told == 1, "什麼都沒送出去：事後也不用再說結束")
+    W, chr, _, action = peeking("sp")
+    W.begin(action)
+    chr.moving = true
+    W.frames(chr, 50)
+    same(#action.told, 1, "單機：不用再送")
+    -- 碰到布之後幾毫秒走開；兩秒後還在做別的動作（busy）、還在看（stays），就等做完、看完。後面排著、正在走過去的（walks）不用等
+    for _, c in ipairs({ { 0 }, { 300 }, { 1500 }, { 300, "busy" }, { 0, "stays" }, { 300, "walks" } }) do
+        W, chr, _, action = peeking("client")
+        W.begin(action)
+        W.frames(chr, c[1] / 50)
+        local tag = "碰到布 " .. c[1] .. " 毫秒後" .. (c[2] == "stays" and "還在看" or "走開") .. (c[2] == "busy" and "，去做別的動作" or c[2] == "walks" and "，走去做別的事" or "")
+        local waits = c[2] == "busy" or c[2] == "stays"
+        chr.moving = c[2] ~= "stays"
+        W.frames(chr, 36 - c[1] / 50) -- 假時鐘每問一次就走 1 毫秒，留點餘裕
+        check(#action.told == 2 and action.finished == (c[2] ~= "stays" or nil), tag .. "：還不到兩秒，不急著說")
+        if c[2] == "busy" then chr.vars.IsPerformingAnAction = true end
+        if c[2] == "walks" then ISTimedActionQueue.getTimedActionQueue().queue[1] = {} end
+        W.frames(chr, 5)
+        local over = action.told[3]
+        check(waits and not over or not waits and over and over.over, tag .. "：兩秒後" .. (waits and "先不" or "") .. "再說一次結束")
+        if c[2] == "busy" then
+            check(chr:isPerformingAnAction(), tag .. "：那個動作沒有被停掉")
+            chr.vars.IsPerformingAnAction = false
+        end
+        if c[2] == "walks" then ISTimedActionQueue.getTimedActionQueue().queue[1] = nil end
+        chr.moving = true
+        W.frames(chr, 60)
+        same(#action.told, 3, tag .. "：做完了，只說一次")
+    end
+    -- 剛碰到布就換一扇再看：等隊友那邊收乾淨才開始（多人一共兩秒）。早就碰過布的、單機、換了新角色的都不用等，收好布就能看
+    for _, c in ipairs({ { "client", 100, true }, { "client", 3000, false }, { "sp", 100, false }, { "client", 100, false, "new" } }) do
+        W, chr, _, action = peeking(c[1])
+        W.begin(action)
+        W.frames(chr, c[2] / 50)
+        action:stop()
+        local who, waited = c[4] and W.player(10, 10, FULL) or chr, 0
+        chr.vars.IsPerformingAnAction = c[4] ~= nil -- 死的時候旗標可能還留著
+        local again = ISMinidoracatCoverAnyPeekAction:new(who, W.w:HasCurtains())
+        ISTimedActionQueue.getTimedActionQueue().queue[1] = again
+        while again:waitToStart() and waited < 5000 do
+            waited = waited + 50
+            W.frames(who, 1)
+        end
+        local tag = (c[1] == "sp" and "單機" or "多人") .. "：碰到布 " .. c[2] .. " 毫秒後不看了，" .. (c[4] and "換了新角色" or "馬上") .. "再看：等 " .. waited .. " 毫秒"
+        if c[3] then check(not again.finished and waited > 1700 and waited < 2000 and action.told[3] and action.told[3].over, tag .. "，隊友那邊說過結束了才開始")
+        else check(not again.finished and waited < 700, tag .. "，收好就開始") end
+    end
+    return W
+end)
+
+scenario("窺視的動作節點：自己、隊友、隊友還在等的時候，引擎各挑中對的那一個", function()
+    local P, nodes = "MinidoracatCoverAny_Peek", {}
+    for _, name in ipairs({ "", "Left", "Lift", "LiftLeft", "Wait" }) do
+        local file = assert(io.open(MOD .. "/AnimSets/player/actions/" .. P .. name .. ".xml", "rb"))
+        local node = { name = name, body = file:read("*a"), want = {}, n = 0 }
+        file:close()
+        for key, value in node.body:gmatch("<m_Conditions>%s*<m_Name>([^<]+)</m_Name>%s*<m_Type>[^<]+</m_Type>%s*<m_Value>([^<]+)</m_Value>") do
+            node.want[key], node.n = value, node.n + 1
+        end
+        nodes[#nodes + 1] = node
+    end
+    -- 條件都符合的裡面挑條件最多的，一樣多就一起播；一個都沒有會播原版的舉手投降（AnimState.java:40-53、actions/default-fallback.xml）
+    local function picked(hand, here)
+        local vars, most, out = { PerformingAction = P, [P .. "Hand"] = hand, [P .. "Here"] = here }, 0, {}
+        for _, node in ipairs(nodes) do
+            local fits = node.n >= most
+            for key, value in pairs(node.want) do fits = fits and vars[key] == value end
+            if fits then
+                if node.n > most then out = {} end
+                most, out[#out + 1] = node.n, "[" .. node.name .. "]"
+            end
+        end
+        return table.concat(out)
+    end
+    for hand, side in pairs({ right = "", left = "Left" }) do
+        same(picked(hand, "true"), "[Lift" .. side .. "]", hand .. "：自己看到的")
+        same(picked(hand, nil), "[" .. side .. "]", hand .. "：隊友看到的")
+    end
+    same(picked(nil, nil), "[Wait]", "手還沒碰到布，隊友那邊")
+    local wait, covers = nodes[5].body, 0
+    for weight in wait:gmatch("<weight>([%d.]+)</weight>") do covers = covers + tonumber(weight) end
+    check(covers == 0 and select(2, wait:gsub("<boneName>", "")) == select(2, wait:gsub("<weight>", "")), "等的時候一根骨頭也不套：人偶照常走路、轉身")
+    return world("sp")
+end)
+
+scenario("窺視：換看另一扇時等前一扇蓋好；裝了第一人稱 MOD 就不播", function()
+    local W, chr, cover, look = lifting("window")
+    local second = W.window(12, 10, "N", TALL)
+    chr.x = 12.5
+    W.M.hang(chr, second, "card")
+    W.tick(3)
+    chr.x = 10.5
+    W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, cover))
+    W.frames(chr, 14)
+    chr.moving = true
+    W.frames(chr, 2)
+    chr.moving, chr.x = false, 12.5
+    local other = ISMinidoracatCoverAnyPeekAction:new(chr, second:HasCurtains())
+    check(not W.begin(other) and look() == 1, "第一扇還在蓋回去：第二扇先等")
+    rest(W, chr)
+    check(W.begin(other) and look() == 0, "第一扇蓋好了：第二扇才開始")
+    W = world("sp", nil, true)
+    local w = W.window(10, 10, "N", TALL)
+    chr = W.player(10, 10, FULL)
+    W.M.hang(chr, w, "card")
+    W.tick(3)
+    W.begin(ISMinidoracatCoverAnyPeekAction:new(chr, w:HasCurtains()))
+    W.step(chr)
+    check(w:HasCurtains().spr.name:find("^MinidoracatCoverAny_card_%d+$") and w:HasCurtains().open, "第一人稱：直接換成掀開的圖")
+    return W
+end)
+
+scenario("門布的模型：掛上去就先讀好，換材料再讀一次", function()
+    local W = world("sp")
+    local d, chr = W.door(10, 10, "N", GLASS), W.player(10, 10, FULL)
+    W.M.hang(chr, d, "bag")
+    W.tick()
+    for _, state in ipairs({ "", "Folded", "R1", "R2", "L1", "L2" }) do check(W.preloaded["Base.MinidoracatCoverAnyLong" .. state .. "_bag0"], "垃圾袋 " .. state) end
+    tear(chr, d)
+    d:addSheet(chr)
+    W.tick()
+    check(W.preloaded["Base.MinidoracatCoverAnyLong_fit0"] and W.preloaded["Base.MinidoracatCoverAnyLongFolded_fit0"], "原版床單：蓋著和拉開的")
+    return W
+end)
+
+scenario("窺視完問伺服器：真的掀開著才重送，亂給的不理", function()
+    local W = world("server")
+    local w, d, chr = W.window(10, 10, "N"), W.door(12, 10, "N", GLASS), W.player(10, 10, FULL)
+    W.M.hang(chr, w, "card")
+    chr.x = 12.5
+    W.M.hang(chr, d, "tarp")
+    local c = w:HasCurtains()
+    local mine, his = W.M.coverOf(c).t, W.M.coverOf(d).t
+    local function ask(x, t, z)
+        W.wait(100)
+        W.fire("OnClientCommand", "MinidoracatCoverAny", "peeked", chr, { x = x, y = 10, z = z or 0, t = t })
+    end
+    ask(10, mine); ask(12, his)
+    same(W.sent.curtainState, nil, "蓋著：不用送")
+    c:put(true)
+    d.up = true
+    ask(10, mine)
+    same(W.sent.curtainState, 1, "窗的布被人掀開了：重送")
+    ask(12, his)
+    same(W.sent.curtainState, 2, "門的布被人掀開了：重送")
+    check(c.open and d.up, "伺服器這邊不變")
+    W.fire("OnClientCommand", "MinidoracatCoverAny", "peeked", chr, { x = 12, y = 10, z = 0, t = his })
+    same(W.sent.curtainState, 2, "馬上又問：不理")
+    table.insert(c.sq.objs, 1, W.board(10, 10, "N")) -- 途中有人釘了木板：排在布前面，布的順序就變了
+    ask(10, mine)
+    same(W.sent.curtainState, 3, "同一格多了木板：照樣找得到")
+    W.options.AllowPeek = false
+    ask(10, mine)
+    W.options.AllowPeek = nil
+    same(W.sent.curtainState, 4, "窺視剛被關掉：正在看的人蓋回去之後一樣要拿到真的狀態")
+    chr.x = 15.5
+    ask(10, mine)
+    chr.x, chr.z = 12.5, 1
+    ask(10, mine)
+    chr.z = 0
+    same(W.sent.curtainState, 4, "離超過 5 格、不同樓層：不理")
+    ask(10, mine + 1); ask(10, his); ask(11, mine)
+    W.fire("OnClientCommand", "other", "peeked", chr, {})
+    same(W.sent.curtainState, 4, "換過一片了、不是那一片、那一格沒有布、別的 MOD 的指令：不理")
+    ask("10", mine); ask(nil, mine); ask(10, tostring(mine)); ask(10, nil); ask({}, true)
+    ask(10.5, mine); ask(math.huge, 0); ask(0 / 0, 0)
+    W.fire("OnClientCommand", "MinidoracatCoverAny", "peeked", chr, nil)
+    same(W.sent.curtainState, 4, "型別不對、少欄位、小數、無限大：不理，也不出錯")
     return W
 end)
 

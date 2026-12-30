@@ -3,5 +3,6 @@
     "ContextMenu_MinidoracatCoverAny_Row": "整排貼上（%1 片）",
     "ContextMenu_MinidoracatCoverAny_Fold": "掀開一角",
     "ContextMenu_MinidoracatCoverAny_Unfold": "蓋回去",
+    "ContextMenu_MinidoracatCoverAny_Peek": "窺視",
     "ContextMenu_MinidoracatCoverAny_Remove": "撕下%1"
 }

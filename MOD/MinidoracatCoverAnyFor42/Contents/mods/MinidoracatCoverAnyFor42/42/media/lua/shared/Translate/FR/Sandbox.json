@@ -9,5 +9,9 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "Multiplicateur de temps",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "Multiplie le temps nécessaire pour poser ou retirer une protection.",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Le journal exige une vitre",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Si activé, le journal ne tient que sur une vitre intacte et tombe quand elle se brise. Si désactivé, il se pose aussi sur les cadres de fenêtre vides, les fenêtres brisées et les portes à barreaux."
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Si activé, le journal ne tient que sur une vitre intacte et tombe quand elle se brise. Si désactivé, il se pose aussi sur les cadres de fenêtre vides, les fenêtres brisées et les portes à barreaux.",
+    "Sandbox_MinidoracatCoverAny_AllowPeek": "Autoriser à épier",
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Si activé, les portes et fenêtres masquées proposent « Épier dehors » : vous voyez l'extérieur sans que les zombies vous repèrent. Si désactivé, il faut soulever la protection pour regarder, et les zombies vous voient aussi.",
+    "Sandbox_MinidoracatCoverAny_FitSheets": "Draps à la taille de l'ouverture",
+    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "Si activé, les draps posés sur les fenêtres et les portes vitrées s'affichent assez grands pour couvrir toute la vitre, qu'ils aient été posés par un joueur ou qu'ils soient déjà dans la maison. Seule l'apparence change : ils cachent la même chose et vous récupérez la même chose. Si désactivé, ils gardent leur aspect habituel. Le changement est visible en rejoignant la partie."
 }

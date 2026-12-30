@@ -9,5 +9,9 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "時間倍率",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "貼上和撕下要花的時間乘上這個倍率。",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "報紙要貼在玻璃上",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "開啟時，報紙只能貼在沒破的玻璃上，玻璃破了就會掉。\n關閉時，空窗框、破掉的窗和鐵柵門也能貼報紙。"
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "開啟時，報紙只能貼在沒破的玻璃上，玻璃破了就會掉。\n關閉時，空窗框、破掉的窗和鐵柵門也能貼報紙。",
+    "Sandbox_MinidoracatCoverAny_AllowPeek": "允許窺視",
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "開啟時，遮起來的門窗多一個「窺視」選項：看得到外面，殭屍不會因此發現你。\n關閉時，要看外面只能掀開一角，殭屍也看得到你。",
+    "Sandbox_MinidoracatCoverAny_FitSheets": "床單貼合門窗",
+    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "開啟時，窗和玻璃門上的床單會畫成蓋滿整片玻璃，玩家掛的、房子裡本來就有的都算。\n只換樣子，擋不擋得住視線、拆下來拿回什麼都和原本一樣。\n關閉時維持遊戲原本的樣子。改了要重新進遊戲才看得到。"
 }

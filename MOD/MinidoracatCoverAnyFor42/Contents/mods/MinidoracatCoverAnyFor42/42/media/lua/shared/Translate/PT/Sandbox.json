@@ -9,5 +9,9 @@
     "Sandbox_MinidoracatCoverAny_TimeMultiplier": "Multiplicador de tempo",
     "Sandbox_MinidoracatCoverAny_TimeMultiplier_tooltip": "Multiplica o tempo para colocar ou remover uma cobertura.",
     "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass": "Jornal precisa de vidro",
-    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Quando ativado, o jornal só cola em vidro inteiro e cai quando o vidro se parte. Quando desativado, também pode ser colocado em caixilhos de janela vazios, janelas partidas e portas com grades."
+    "Sandbox_MinidoracatCoverAny_NewspaperNeedsGlass_tooltip": "Quando ativado, o jornal só cola em vidro inteiro e cai quando o vidro se parte. Quando desativado, também pode ser colocado em caixilhos de janela vazios, janelas partidas e portas com grades.",
+    "Sandbox_MinidoracatCoverAny_AllowPeek": "Permitir espreitar",
+    "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "Quando ativado, as portas e janelas cobertas têm a opção \"Espreitar Lá Fora\": vê o exterior sem que os zombies o descubram. Quando desativado, é preciso levantar a cobertura para ver, e os zombies também o veem.",
+    "Sandbox_MinidoracatCoverAny_FitSheets": "Lençóis à medida",
+    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "Quando ativado, os lençóis das janelas e portas de vidro são mostrados com o tamanho certo para cobrir todo o vidro, tanto os pendurados pelos jogadores como os que já estavam nas casas. Só muda o aspeto: tapam o mesmo e, ao tirá-los, recupera o mesmo. Quando desativado, ficam com o aspeto de sempre. A alteração só se vê ao voltar a entrar no jogo."
 }

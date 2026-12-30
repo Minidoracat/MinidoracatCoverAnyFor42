@@ -1,7 +1,10 @@
 {
     "Tooltip_MinidoracatCoverAny_NoGlass": "El diario solo se pega a un vidrio sin romper.",
     "Tooltip_MinidoracatCoverAny_ShutFirst": "Primero cierra la puerta.",
+    "Tooltip_MinidoracatCoverAny_CurtainFirst": "Primero quita las cortinas.",
     "Tooltip_MinidoracatCoverAny_Back": "Al quitarlo recuperas: %1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "El diario no se puede reutilizar después de quitarlo.",
-    "Tooltip_MinidoracatCoverAny_Tape": "Cinta adhesiva"
+    "Tooltip_MinidoracatCoverAny_Tape": "Cinta adhesiva",
+    "Tooltip_MinidoracatCoverAny_Fold": "Queda levantada hasta que la cierres. <LINE> Los zombis de afuera pueden verte.",
+    "Tooltip_MinidoracatCoverAny_Peek": "Ves el exterior sin que los zombis de afuera te descubran. <LINE> Moverte, apuntar o hacer cualquier otra cosa cierra la cubierta. <LINE> Los zombis a 2 casillas o menos de la abertura aún pueden verte, y siguen oyéndote."
 }

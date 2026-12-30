@@ -47,3 +47,19 @@ option MinidoracatCoverAny.NewspaperNeedsGlass
     page = MinidoracatCoverAny,
     translation = MinidoracatCoverAny_NewspaperNeedsGlass,
 }
+
+option MinidoracatCoverAny.AllowPeek
+{
+    type = boolean,
+    default = true,
+    page = MinidoracatCoverAny,
+    translation = MinidoracatCoverAny_AllowPeek,
+}
+
+option MinidoracatCoverAny.FitSheets
+{
+    type = boolean,
+    default = true,
+    page = MinidoracatCoverAny,
+    translation = MinidoracatCoverAny_FitSheets,
+}

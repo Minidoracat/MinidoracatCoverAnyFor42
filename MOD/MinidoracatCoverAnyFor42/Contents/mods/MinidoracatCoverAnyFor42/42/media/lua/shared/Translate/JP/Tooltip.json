@@ -1,7 +1,10 @@
 {
     "Tooltip_MinidoracatCoverAny_NoGlass": "新聞紙は割れていないガラスにしか貼れません。",
     "Tooltip_MinidoracatCoverAny_ShutFirst": "先にドアを閉めてください。",
+    "Tooltip_MinidoracatCoverAny_CurtainFirst": "先に今あるカーテンを外してください。",
     "Tooltip_MinidoracatCoverAny_Back": "はがすと戻るもの：%1 x%2",
     "Tooltip_MinidoracatCoverAny_Lost": "新聞紙は一度はがすと再利用できません。",
-    "Tooltip_MinidoracatCoverAny_Tape": "テープ"
+    "Tooltip_MinidoracatCoverAny_Tape": "テープ",
+    "Tooltip_MinidoracatCoverAny_Fold": "「目隠しを戻す」を選ぶまで、めくれたままです。 <LINE> 外のゾンビからもこちらが見えます。",
+    "Tooltip_MinidoracatCoverAny_Peek": "外のゾンビに見つからずに外を見られます。 <LINE> 移動、照準、ほかの行動をすると目隠しは元に戻ります。 <LINE> 開口部から2マス以内のゾンビには気づかれることがあり、音でも引き寄せます。"
 }

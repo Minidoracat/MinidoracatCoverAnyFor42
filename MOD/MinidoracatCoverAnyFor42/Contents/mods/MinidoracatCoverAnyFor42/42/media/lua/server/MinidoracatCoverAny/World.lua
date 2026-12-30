@@ -1,4 +1,4 @@
--- 誰說了算的那一端（單機、伺服器）：貼上、撕下、打壞退料、沒了支撐就掉
+-- 誰說了算的那一端（單機、伺服器）：貼上、撕下、打壞退料、沒了支撐就掉、窺視完重送布的狀態
 if isClient() then return end -- 多人客戶端也會載入 media/lua/server
 require "MinidoracatCoverAny/Core"
 require "TimedActions/ISAddSheetAction"
@@ -38,7 +38,7 @@ local function scorched(sq) return sq ~= nil and sq:has(IsoFlagType.burntOut) en
 
 -- 貼上 ----------------------------------------------------------------------------------------------
 
-local hung, cursor = {}, 0 -- 掛在窗上的遮布，每個 tick 輪流檢查幾片
+local hung, cursor = {}, 0 -- 掛在窗上的遮布，輪流檢查
 function M.watch(curtain) hung[#hung + 1] = { curtain = curtain, missing = 0 } end
 
 -- 掛上去，回掛著布的那個物件；引擎沒掛成就回 nil
@@ -117,7 +117,9 @@ function ISAddSheetAction:complete()
         o:getModData()[M.KEY] = nil
         if isServer() then o:transmitModData() end
     end
-    return vanillaAdd(self)
+    local result = vanillaAdd(self)
+    if M.look and o then M.look(o:HasCurtains()) end -- 單機：床單換成這個開口的大小
+    return result
 end
 
 -- 撕下 ----------------------------------------------------------------------------------------------
@@ -232,7 +234,7 @@ local function check(entry)
         entry.missing = 0
         return true
     end
-    -- 換玻璃會先拆舊的再裝新的：連兩輪都沒有才算。一輪最少 1 個 tick，遮布多時約 30 個
+    -- 換玻璃會先拆舊的再裝新的：連兩輪都沒有才算。一輪最少 1 個 tick
     entry.missing = entry.missing + 1
     if not o and entry.missing < 2 then return true end
     local sq, n = curtain:getSquare(), M.refund(curtain)
@@ -242,7 +244,13 @@ local function check(entry)
     return false
 end
 
+-- 一秒最多看 30 次、每次三十分之一，約一秒看完一輪。照時間算，不然畫面越快的電腦看越多次；
+-- 也不要攤成每格看一兩片，那樣比一次看一批更花時間（coverany-fpsdry4）
+local looked = 0
 local function inspect()
+    local now = getTimestampMs()
+    if math.abs(now - looked) < 33 then return end
+    looked = now
     for _ = 1, math.ceil(#hung / 30) do
         if #hung == 0 then return end
         cursor = cursor % #hung + 1
@@ -253,6 +261,32 @@ local function inspect()
     end
 end
 
+-- 窺視 ----------------------------------------------------------------------------------------------
+-- 窺視時布只在那個人自己的遊戲裡打開（client 的 Peek.lua），結束時他那邊一律蓋回去。途中有人真的把它掀開的話他看不出來，
+-- 所以結束時問一次：真的掀開著就把狀態再送一遍。這裡不改布，所以窺視被關掉也照回：關掉的當下正在看的人，布會馬上蓋回去
+local asked = {} -- 玩家 → 上次問的時間
+Events.OnClientCommand.Add(function(module, command, player, args)
+    if module ~= M.KEY or command ~= "peeked" or type(args) ~= "table" then return end
+    for _, name in ipairs({ "x", "y", "z", "t" }) do
+        local n = args[name]
+        if type(n) ~= "number" or n * 0 ~= 0 or math.floor(n) ~= n then return end -- n * 0：擋掉無限大和 NaN
+    end
+    -- 重送是送給每個人的：只理就在旁邊的，也不讓人一直問（正常的兩次窺視至少隔 500 毫秒，網路會讓它們靠近一點）
+    local name, now = player:getUsername(), getTimestampMs()
+    if math.abs(player:getX() - args.x) > 5 or math.abs(player:getY() - args.y) > 5 or math.floor(player:getZ()) ~= args.z
+        or now - (asked[name] or 0) < 100 then return end
+    asked[name] = now
+    local sq = getCell():getGridSquare(args.x, args.y, args.z)
+    local list = sq and sq:getSpecialObjects()
+    for i = 0, list and list:size() - 1 or -1 do
+        local o = list:get(i)
+        local d = M.coverOf(o)
+        if d and d.t == args.t and o:isCurtainOpen() then -- 認是不是同一片，不認排第幾個：途中釘了木板，順序就變了
+            if instanceof(o, "IsoDoor") then o:transmitSetCurtainOpen(true) else o:syncIsoObject(false, 1, nil) end
+        end
+    end
+end)
+
 Events.OnTick.Add(inspect)
 Events.OnTick.Add(dropFallen)
 Events.OnObjectAboutToBeRemoved.Add(onRemoved)
@@ -260,6 +294,11 @@ Events.LoadGridsquare.Add(function(sq)
     local list = sq:getSpecialObjects()
     for i = 0, list:size() - 1 do
         local o = list:get(i)
-        if instanceof(o, "IsoCurtain") and M.coverOf(o) then M.watch(o) end
+        local d = M.coverOf(o)
+        if d and d.peek then -- 單機窺視到一半當掉的存檔：布其實是蓋著的
+            d.peek = nil
+            if instanceof(o, "IsoDoor") then o:setCurtainOpen(false) else o:syncIsoObject(true, 0, nil) end
+        end
+        if d and instanceof(o, "IsoCurtain") then M.watch(o) end
     end
 end)
