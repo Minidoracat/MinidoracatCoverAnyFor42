@@ -2084,7 +2084,7 @@ local function counted(doors)
     return asked
 end
 
-scenario("單機一秒畫 500 格：窗布和有布的門一秒各看 30 次，沒布的門不問", function()
+scenario("單機一秒畫 500 格：窗布和掛過布的門一秒各看 30 次，沒掛過的不問", function()
     local W = world("sp")
     local M, seen = W.M, 0
     for i = 1, 40 do M.hang(W.player(i * 2, 10, FULL), W.window(i * 2, 10, "N"), "bag") end
@@ -2110,6 +2110,17 @@ scenario("單機一秒畫 500 格：窗布和有布的門一秒各看 30 次，�
     check(seen >= 56 and asked[on] >= 50, "系統時鐘往回調一小時：照樣看，不會停住：" .. seen .. "、" .. asked[on])
     M.hang(W.player(20, 20, FULL), off, "card")
     check(off:getCurtainSprite().name:find("^MinidoracatCoverAny_swing_"), "沒在盯的門：掛上去當場就鎖好")
+    local chr, n = W.player(10, 20, FULL), tonumber(on:getCurtainSprite().name:match("(%d+)$"))
+    tear(chr, on)
+    asked[on] = 0
+    W.tick(500, 2)
+    check(asked[on] >= 28 and asked[on] <= 34, "布拆掉的門：一秒也看 30 次：" .. asked[on])
+    M.hang(chr, on, "card")
+    check(W.models[n]:find("_card"), "拆掉再貼別種：當場就換圖")
+    tear(chr, on)
+    W.tick(50, 2)
+    on:addSheet(chr)
+    check(W.models[n]:find("_fit%d$"), "拆掉再掛床單：當場就換圖")
     return W
 end)
 

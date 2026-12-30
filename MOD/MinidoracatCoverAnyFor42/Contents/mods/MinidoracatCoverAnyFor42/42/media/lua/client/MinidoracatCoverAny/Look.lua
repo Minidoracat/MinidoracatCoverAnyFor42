@@ -243,8 +243,11 @@ local function claim(door)
 end
 
 local function track(door)
-    if known[door] or not M.doorKind(door) then return end
-    if door:HasCurtains() ~= nil then claim(door)
+    local s, has = known[door], door:HasCurtains() ~= nil
+    if s then
+        if has then skin(s) end -- 拆掉又掛上：槽位早就鎖好了，當場換圖
+    elseif not M.doorKind(door) then return
+    elseif has then claim(door)
     elseif isClient() then bare[#bare + 1] = door end
 end
 
@@ -267,7 +270,7 @@ local function refreshRemoved(door)
     door:invalidateRenderChunkLevel(DIRTY)
 end
 
--- 多人的門布送到時沒有 Lua 事件，而且要趕在畫出來之前換好，所以沒有布的門每個 tick 都問；布還在的一秒看 30 次就夠
+-- 多人的門布送到時沒有 Lua 事件，而且要趕在畫出來之前換好，所以沒有布的門（拆掉了的也算）每個 tick 都問；其他的一秒看 30 次就夠
 local looked = 0
 local function tick()
     local now = getTimestampMs()
@@ -280,7 +283,7 @@ local function tick()
     end
     if left ~= 0 then sweep() end
     if stale then fitSheets() end
-    for i = #covered, 1, -1 do
+    for i = (all or isClient()) and #covered or 0, 1, -1 do
         local s = covered[i]
         if s.has and not all then -- 下次再看
         elseif not M.alive(s.door) then
