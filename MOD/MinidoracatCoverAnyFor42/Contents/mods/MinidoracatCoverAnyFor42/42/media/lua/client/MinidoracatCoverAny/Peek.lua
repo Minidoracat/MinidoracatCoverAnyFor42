@@ -386,7 +386,11 @@ function ISWorldObjectContextMenu.onOpenCloseCurtain(worldobjects, o, player)
     if not M.endPeek(o, false) then toggle(worldobjects, o, player) end
 end
 function ISTimedActionQueue.addGetUpAndThen(character, action)
-    if action.Type ~= "ISOpenCloseCurtain" or not M.endPeek(action.item, true) then later(character, action) end
+    local o = action.Type == "ISOpenCloseCurtain" and action.item
+    if o and M.endPeek(o, true) then return end
+    -- 推拉門、車庫門開著時引擎以為布在另一側，站那邊按 Shift 點門會掀到看不見的布。跟站在布那側一樣，改成關門
+    if o and M.mustShut(o) and M.coverOf(o) then action = ISOpenCloseDoor:new(character, o) end
+    later(character, action)
 end
 
 Events.OnPlayerUpdate.Add(mute)

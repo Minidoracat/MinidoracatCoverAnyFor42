@@ -573,6 +573,8 @@ local function world(mode, sandbox, firstPerson)
         if instanceof(self.item, "IsoDoor") then self.item:toggleCurtain() else self.item:put(not self.item.open) end
         ISTimedActionQueue.getTimedActionQueue(self.character):onCompleted(self)
     end
+    ISOpenCloseDoor = Base:derive("ISOpenCloseDoor")
+    function ISOpenCloseDoor:new(chr, item) local o = Base.new(self, chr); o.item = item; return o end
     ISRemoveSheetAction = Base:derive()
     function ISRemoveSheetAction:new(chr, item) local o = Base.new(self, chr); o.item = item; o.maxTime = o:getDuration(); return o end
     function ISRemoveSheetAction:getDuration() return self.character:isTimedActionInstant() and 1 or 50 end
@@ -2283,14 +2285,22 @@ scenario("選單", function()
     M.hang(W.player(30, 10, FULL), gate, "tarp")
     M.hang(W.player(32, 10, FULL), swing, "tarp")
     W.tick()
+    local function shiftClick(o) -- 站在引擎以為有布的那一側按 Shift 點門（ISObjectClickHandler.lua:122-126）：最後排的是什麼、對誰
+        ISTimedActionQueue.addGetUpAndThen(chr, ISOpenCloseCurtain:new(chr, o))
+        local last = W.queue[#W.queue]
+        ISTimedActionQueue.getTimedActionQueue(chr):onCompleted(last)
+        return last.item == o and last.Type
+    end
     for _, c in ipairs({ { "推拉門", slide, true }, { "車庫門", gate, true }, { "旋轉門", swing, false } }) do
         local name, o = c[1], c[2]
         o.open = true
         local _, opt = peeks(o)
         check(opt.name:find("_Fold", 1, true) and opt.notAvailable == c[3] and opt.toolTip.description:find(c[3] and "_ShutFirst" or "_Fold", 1, true), name .. "開著：掀開一角" .. (c[3] and "變灰，寫先關上" or "照常"))
+        same(shiftClick(o), c[3] and "ISOpenCloseDoor" or "ISOpenCloseCurtain", name .. "開著：按 Shift 點門" .. (c[3] and "是關門，不動看不見的布" or "照常掀布"))
         o.open = false
         _, opt = peeks(o)
         check(opt.name:find("_Fold", 1, true) and not opt.notAvailable and opt.toolTip.description:find("_Fold", 1, true), name .. "關上：掀得了")
+        same(shiftClick(o), "ISOpenCloseCurtain", name .. "關上：按 Shift 點門照常掀布")
         o.up = true -- 掀著一角
         for _, open in ipairs({ true, false }) do
             o.open = open
@@ -2298,6 +2308,10 @@ scenario("選單", function()
             check(opt.name:find("_Unfold", 1, true) and not opt.notAvailable, name .. (open and "開著" or "關上") .. "、已經掀著：可以蓋回去")
         end
     end
+    local plain = W.door(34, 10, "N", "fixtures_doors_01_117")
+    sheetOn(W, plain)
+    plain.open = true
+    same(shiftClick(plain), "ISOpenCloseCurtain", "推拉門上是原版床單：不插手")
     same(#W.menu({ W.door(22, 10, "N", "fixtures_doors_01_4", { glass = false, open = true }) }).options, 0, "不透明的門開著：沒有選項")
     -- 原本就有窗簾：變灰並寫先拆下來。同一格還有能遮的，就不講
     local corner = W.window(24, 10, "N")
