@@ -1,0 +1,264 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy", "pillow"]
+# ///
+"""報紙、紙箱、旗子上印的東西（全部自己畫，不用原版素材）。cloth.py 要用時自己叫這支，也可以單獨看：
+
+    uv run scripts/covers/prints.py <材料> <花樣> <寬公尺> <高公尺> <輸出的檔名開頭>
+
+旗子出一張 <開頭>.png；報紙、紙箱是一張張拼起來的，每張出正面 <開頭>_<第幾張>f.png、背面 …b.png（左右翻過，從背後看字才是正的），
+位置寫在 <開頭>.json。字型都是 OFL 授權，在 fonts/。"""
+import json, math, os, sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+PPM = 640                                        # 一公尺幾個像素
+FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+
+
+def font(name, px): return ImageFont.truetype(f"{FONTS}/{name}.ttf", max(6, int(px)))
+
+
+def fit(d, text, name, wide, tall):
+    """最大不超過 wide×tall 的字"""
+    f = font(name, tall)
+    while d.textlength(text, f) > wide: f = font(name, f.size - 1)
+    return f
+
+
+def noise(rng, h, w, cell):
+    """平滑雜訊 0..1"""
+    g = rng.random((int(h / cell) + 3, int(w / cell) + 3)); im = Image.fromarray((g * 255).astype("uint8"))
+    return np.asarray(im.resize((w, h), Image.BICUBIC, (.5, .5, .5 + w / cell, .5 + h / cell)), float) / 255
+
+
+def shade(im, f):
+    a = np.asarray(im, float); return Image.fromarray((a * f[..., None]).clip(0, 255).astype("uint8"), "RGB")
+
+
+# 報紙 --------------------------------------------------------------------------------
+HEADS = ["ROADS SHUT", "STAY INSIDE", "FAIR CALLED OFF", "RAIN ALL WEEK", "MILK PRICE UP", "BRIDGE CLOSED", "NO SCHOOL", "WHERE IS HELP", "TROOPS ARRIVE", "PHONES DEAD", "FLU SPREADS", "RIVER RISING"]
+NAMES = ["The Valley Ledger", "The River Courier", "The County Post"]
+ADS = ["SALE", "TIRES", "USED CARS", "HALF OFF", "SHOES", "FRESH MEAT", "CARPET", "OPEN SUNDAY"]
+INK, GREY = (44, 42, 40), (138, 130, 118)
+
+
+def printed(p): return Image.merge("RGB", [p.point(lambda v, k=k: int(v * k)) for k in (1, .955, .865)])      # 灰階印在泛黃的紙上
+
+
+def photo(rng, w, h):
+    """新聞照片：灰階、有顆粒"""
+    a = np.zeros((h, w)); y, x = np.mgrid[0:h, 0:w]; y, x = y / h, x / w; kind = rng.integers(4)
+    if kind == 0:                                                        # 公路上一排車
+        a[:] = 205 - 60 * y; a[y > .42 + .05 * np.sin(x * 9 + 2)] = 92; road = (y > .45) & (abs(x - .5) < .06 + (y - .45) * .9); a[road] = 150
+        for k in range(5): s = .05 + .045 * k; cy = .50 + .10 * k; cx = .5 + (.02 + .05 * k) * (1 if k % 2 else -1); a[(abs(x - cx) < s) & (abs(y - cy) < s * .8)] = 48; a[(abs(x - cx) < s * .7) & (abs(y - cy + s * .3) < s * .25)] = 190
+    elif kind == 1:                                                      # 人像
+        a[:] = 120 + 50 * noise(rng, h, w, w / 3); q = np.hypot((x - .5) / .20, (y - .40) / .27); a[(y > .66 + (x - .5) ** 2 * 1.6)] = 52; a[q < 1] = 200; a[(q < 1.12) & (y < .30)] = 40; a[(q < 1) & (x > .56)] *= .75
+        a[(abs(x - .5) < .035) & (y > .68)] = 210
+    elif kind == 2:                                                      # 房子與人群
+        a[:] = 215 - 40 * y; a[(abs(x - .55) < .34) & (y > .22) & (y < .75)] = 128
+        for i in range(5):
+            for j in range(2): a[(abs(x - .29 - i * .13) < .03) & (abs(y - .36 - j * .19) < .055)] = 60
+        for k in range(16): cx = rng.random(); s = rng.uniform(.03, .05); a[(np.hypot((x - cx), (y - .72)) < s) | ((abs(x - cx) < s * 1.3) & (y > .75))] = rng.choice([38, 66, 150])
+    else:                                                                # 直升機在樹上
+        a[:] = 190 - 30 * y; a[y > .68 + .06 * np.sin(x * 14) + .03 * np.sin(x * 37)] = 58; a[(np.hypot((x - .45) / .17, (y - .36) / .10) < 1) | ((abs(y - .34) < .018) & (x > .5) & (x < .86)) | ((abs(y - .22) < .012) & (x > .16) & (x < .74)) | ((abs(x - .85) < .015) & (abs(y - .30) < .07))] = 45
+    a = a + rng.normal(0, 9, a.shape); lo, hi = 46, 206; return Image.fromarray((lo + (hi - lo) * a.clip(0, 255) / 255).astype("uint8"), "L")
+
+
+def column(d, rng, x, y0, y1, w, small=False):
+    """一欄內文：字太小看不出筆畫，畫成斷斷續續的細行；段落的最後一行短、偶爾有小標"""
+    step = PPM * (.0052 if small else .0066); y = y0
+    while y < y1 - step:
+        if not small and rng.random() < .025 and y > y0 + step * 4: d.rectangle((x, y + step * .3, x + w * rng.uniform(.5, .95), y + step * 1.5), INK); y += step * 2.2; continue
+        end = rng.random() < .13; wide = w * (rng.uniform(.25, .8) if end else 1); a = x + (w * .05 if rng.random() < .13 else 0)
+        while a < x + wide: b = min(x + wide, a + rng.uniform(.008, .024) * PPM); d.rectangle((a, y, b, y + step * .52), GREY); a = b + .0024 * PPM
+        y += step * (1.35 if end else 1)
+
+
+def ad(im, d, rng, t, x, y, w, h):
+    dark = rng.random() < .35; d.rectangle((x, y, x + w, y + h), INK if dark else None, INK, 3); ink = (214, 207, 188) if dark else INK
+    f = fit(d, t, "Anton-Regular", w * .86, h * .42); d.text((x + w / 2, y + h * .06), t, ink, f, anchor="ma"); z = y + h * .10 + f.size * 1.25
+    if h - (z - y) > h * .3: p = photo(rng, int(w * .40), int(h - (z - y) - h * .08)); im.paste(printed(p), (int(x + w * .07), int(z))); column(d, rng, x + w * .54, z, y + h * .92, w * .38)
+
+
+def page(rng, w, h, kind, heads):
+    """報紙的一頁（公尺）。heads＝洗過的頭條，用一條少一條"""
+    W, H = int(w * PPM), int(h * PPM); tone = rng.uniform(.95, 1.03); warm = rng.uniform(0, 12); im = Image.new("RGB", (W, H), tuple(int(c * tone) for c in (222, 212, 188 - warm))); d = ImageDraw.Draw(im); m = int(.020 * PPM); y = m; inner = W - 2 * m
+    rule = lambda y, t=2: d.rectangle((m, y, W - m, y + t), INK)
+    if kind == "front":
+        t = NAMES[rng.integers(len(NAMES))]; f = fit(d, t, "PirataOne-Regular", inner * .94, .066 * PPM); d.text((W / 2, y - f.size * .12), t, INK, f, anchor="ma"); y += int(f.size * 1.08); rule(y, 3); rule(y + .013 * PPM); y += int(.020 * PPM)
+    if kind in ("front", "news"):
+        t = heads.pop() if heads else HEADS[rng.integers(len(HEADS))]; words = t.split(); two = kind == "front" and len(words) > 1; face = ("Anton-Regular", "PTSerif-Bold")[int(rng.random() < .5)]
+        for t in ((" ".join(words[:len(words) // 2]), " ".join(words[len(words) // 2:])) if two else (t,)): f = fit(d, t, face, inner, (.105 if two else .085) * PPM); b = d.textbbox((W / 2, y), t, f, anchor="ma"); d.text((W / 2, y - (b[1] - y)), t, INK, f, anchor="ma"); y += int(b[3] - b[1] + .012 * PPM)
+        rule(y); y += int(.010 * PPM)
+    n = dict(front=4, news=4, ads=4, small=7)[kind]; gap = .009 * PPM; cw = (inner - gap * (n - 1)) / n; at = lambda c: m + c * (cw + gap); low = [y] * n; bottom = H - m
+    if kind == "small": d.text((m, y), "CLASSIFIEDS", INK, fit(d, "CLASSIFIEDS", "PTSerif-Bold", inner * .7, .032 * PPM)); y += int(.040 * PPM); rule(y - 5); low = [y] * n
+    ads = list(rng.permutation(ADS))
+    def block(c, k, top, tall, what):
+        x = at(c); wide = cw * k + gap * (k - 1)
+        if what == "photo": im.paste(printed(photo(rng, int(wide), int(tall))), (int(x), int(top))); d.rectangle((x, top + tall + 5, x + wide * .8, top + tall + 9), GREY); tall += 16
+        else: ad(im, d, rng, ads.pop(), x, top, wide, tall)
+        return tall + gap
+    if kind in ("front", "news"): k = 2 if kind == "news" else 3; c = int(rng.integers(0, n - k + 1)); t = block(c, k, y, H * rng.uniform(.20, .28), "photo"); low = [y + t if c <= i < c + k else y for i in range(n)]
+    if kind == "ads":
+        for c in (0, 2): bottoms = H * rng.uniform(.40, .62); low[c] = low[c + 1] = y + block(c, 2, y, bottoms, "ad")
+    ends = [bottom] * n
+    if kind == "news" and rng.random() < .7: c = int(rng.integers(0, 3)); t = H * rng.uniform(.18, .28); ends[c] = ends[c + 1] = bottom - t - gap; ad(im, d, rng, ads.pop(), at(c), bottom - t, cw * 2 + gap, t)
+    for c in range(n):
+        column(d, rng, at(c), low[c], ends[c], cw, kind == "small")
+        if kind == "small" and c: d.rectangle((at(c) - gap / 2, y, at(c) - gap / 2 + 1, bottom), (120, 116, 108))
+    return shade(im.filter(ImageFilter.GaussianBlur(.6)), .95 + .10 * noise(rng, H, W, .10 * PPM))
+
+
+def spread(rng, w, h, kinds, heads):
+    """攤開的一大張：左右兩頁，中間一道摺"""
+    half = w / 2; im = Image.new("RGB", (int(w * PPM), int(h * PPM)))
+    for i, k in enumerate(kinds): im.paste(page(rng, half + .002, h, k, heads), (int(i * half * PPM), 0))
+    return im
+
+
+def news(rng, var, w, h):
+    """一張一張由下到上、由左到右貼，後貼的壓在上面。回傳 [(中心 x, 離上緣, 寬, 高, 角度, 正面, 背面)]"""
+    out, heads = [], list(rng.permutation(HEADS)); back = lambda pw, ph: spread(rng, pw, ph, rng.choice(["news", "ads", "small"], 2), []) if pw > ph * .8 else page(rng, pw, ph, rng.choice(["news", "ads", "small"]), [])
+    rows = max(2, round(h / .50)); tall = (h + .07 * (rows - 1)) / rows; fronts = 0
+    for j in reversed(range(rows)):
+        cz = tall / 2 + j * (h - tall) / (rows - 1); x = 0; row = []
+        wide = [.76, .40] if (j + var) % 2 else [.40, .76]
+        if w < .72: wide = [[.40, .40], [.76]][(j + var) % 2]
+        s = (w + .05 * (len(wide) - 1)) / sum(wide)
+        for p in wide: pw = p * s; row.append((x + pw / 2, pw)); x += pw - .05
+        for k in rng.permutation(len(row)):
+            cx, pw = row[k]; big = pw > tall * .9; ph = tall * rng.uniform(1.0, 1.04)
+            if big: f = spread(rng, pw, ph, [rng.choice(["news", "ads", "small"]), "front" if fronts < 1 + (rows > 3) else "news"], heads); fronts += 1
+            else: kind = "front" if rng.random() < .6 else rng.choice(["news", "small"]); f = page(rng, pw, ph, kind, heads)
+            out.append((cx, cz, pw, ph, rng.uniform(-2.2, 2.2), f, back(pw, ph)))
+    return out
+
+
+# 紙箱 --------------------------------------------------------------------------------
+def kraft(rng, w, h, tone):
+    """牛皮紙：直的瓦楞隱約透出來、一點髒"""
+    W, H = int(w * PPM), int(h * PPM); im = Image.new("RGB", (W, H), tuple(int(c * tone) for c in (176, 134, 88))); x = np.arange(W) / PPM
+    f = 1 + .030 * np.sin(2 * np.pi * x / .021)[None] + .10 * (noise(rng, H, W, .16 * PPM) - .5) + .05 * (noise(rng, H, W, .008 * PPM) - .5); f = f + .05 * (noise(rng, 4, W, .03 * PPM)[1] - .5)[None]
+    return shade(im, np.broadcast_to(f, (H, W)))
+
+
+def mark(d, kind, x, y, s, ink, paper=(176, 134, 88)):
+    """紙箱上的圖示，一格 s 見方"""
+    q = lambda *p: [(x + a * s, y + b * s) for a, b in p]; r = lambda a, b, c, e, col=ink: d.rectangle((x + a * s, y + b * s, x + c * s, y + e * s), col); o = lambda a, b, k, col=ink: d.ellipse((x + (a - k) * s, y + (b - k) * s, x + (a + k) * s, y + (b + k) * s), col)
+    if kind == "up":
+        for k in (0, .5): d.polygon(q((k + .02, .42), (k + .24, .04), (k + .46, .42)), ink); r(k + .16, .40, k + .32, .84)
+        r(.02, .90, .96, .98)
+    elif kind == "glass": d.polygon(q((.20, .04), (.80, .04), (.72, .44), (.56, .56), (.44, .56), (.28, .44)), ink); r(.46, .54, .54, .86); r(.28, .86, .72, .95); d.polygon(q((.52, .04), (.60, .04), (.50, .22), (.60, .28), (.46, .46), (.50, .30), (.40, .24)), paper)
+    elif kind == "truck": r(.02, .18, .62, .72); d.polygon(q((.66, .34), (.84, .34), (.98, .52), (.98, .72), (.66, .72)), ink); d.polygon(q((.71, .40), (.82, .40), (.90, .52), (.71, .52)), paper); [(o(k, .76, .12, paper), o(k, .76, .09)) for k in (.20, .78)]
+    else: o(.36, .58, .30); o(.62, .58, .30); r(.47, .10, .53, .36, (74, 48, 30)); d.polygon(q((.53, .22), (.70, .04), (.88, .08), (.74, .24)), (52, 104, 52))
+
+
+# 三款紙箱：(圖示, 大字, 小字, 圖示的墨, 大字的墨)
+BOXES = ((("up", "glass"), "FRAGILE", "HANDLE WITH CARE", (74, 48, 30), (150, 52, 36)), (("truck",), "MOVING", "LOCAL & LONG DISTANCE", (34, 62, 124), (34, 62, 124)), (("apple",), "APPLES", "FRESH FROM THE ORCHARD", (164, 40, 34), (44, 96, 48)))
+
+
+def board(rng, w, h, inside, kind):
+    """拆開的紙箱的一片：摺線、摺片之間的開口、印刷、貨運標籤。inside＝箱子內側（沒有印刷）；kind＝BOXES 的第幾款"""
+    tone = rng.uniform(.95, 1.05) * (.93 if inside else 1); im = kraft(rng, w, h, tone); d = ImageDraw.Draw(im); W, H = im.size; base = np.array([176, 134, 88]) * tone; dark, light = tuple(int(c * .62) for c in base), tuple(int(min(255, c * 1.14)) for c in base)
+    def fold(y): d.rectangle((0, y, W, y + 5), dark); d.rectangle((0, y + 6, W, y + 10), light)
+    top = H * rng.uniform(.20, .26) if h > .6 else 0; low = H * rng.uniform(.78, .84) if h > .9 else H
+    if top: fold(top)
+    if low < H: fold(low)
+    if w > .5:                                                           # 箱角的直摺線；上下的摺片在這裡是切開的
+        cx = W * rng.uniform(.58, .68)
+        for y0, y1, cut in ((0, top, 1), (top, low, 0), (low, H, 1)):
+            if y1 - y0 < 4: continue
+            if cut: d.polygon([(cx - 5, y0), (cx + 5, y0), (cx + 3, y1), (cx - 3, y1)], (52, 38, 26)); d.rectangle((cx + 5, y0, cx + 8, y1), light)
+            else: d.rectangle((cx, y0, cx + 4, y1), dark); d.rectangle((cx + 5, y0, cx + 8, y1), light)
+    else: cx = W
+    if inside: return im
+    icons, big, small, ink, red = BOXES[kind]; room = low - top; s = min(cx * (.36 if len(icons) > 1 else .50), room * .30); x, y = cx * .10, top + room * .12
+    for k, icon in enumerate(icons): mark(d, icon, x + s * 1.25 * k, y, s, ink, tuple(int(c) for c in base))
+    f = fit(d, big, "BarlowCondensed-Bold", cx * .80, room * .26); d.text((cx * .10, y + s * 1.12), big, red, f)
+    f2 = fit(d, small, "BarlowCondensed-Bold", cx * .80, room * .10); d.text((cx * .10, y + s * 1.18 + f.size * 1.02), small, ink, f2)
+    if W - cx > .22 * PPM:                                               # 旁邊那面貼著貨運標籤
+        lw = min((W - cx) * .72, .22 * PPM); lh = lw * .74; lx, ly = cx + (W - cx - lw) / 2, top + room * rng.uniform(.18, .34); d.rectangle((lx, ly, lx + lw, ly + lh), (224, 220, 208)); d.rectangle((lx + lw * .06, ly + lh * .08, lx + lw * .60, ly + lh * .16), INK)
+        for k in range(3): d.rectangle((lx + lw * .06, ly + lh * (.24 + .09 * k), lx + lw * rng.uniform(.5, .8), ly + lh * (.27 + .09 * k)), (120, 116, 110))
+        a = lx + lw * .08
+        while a < lx + lw * .92: b = rng.uniform(.006, .022) * lw * 1.6; d.rectangle((a, ly + lh * .56, a + b, ly + lh * .92), INK); a += b + rng.uniform(.008, .024) * lw * 1.4
+    return im
+
+
+def card(rng, var, w, h):
+    """兩三片拆開的紙箱疊著貼"""
+    out = []; piece = lambda pw, ph: (board(rng, pw, ph, False, (len(out) + var) % 3), board(rng, pw, ph, True, 0))      # 同一扇窗每片不同款
+    if h > 1.7:
+        a, b = h * rng.uniform(.34, .40), h * rng.uniform(.66, .72)
+        for z0, z1 in ((b - .05, h), (0, a + .05), (a - .03, b + .03)): out.append((w / 2, (z0 + z1) / 2, w * rng.uniform(.985, 1.0), z1 - z0, rng.uniform(-.9, .9), *piece(w, z1 - z0)))
+    elif var == 0 or w < .7:
+        c = h * rng.uniform(.54, .60)
+        for z0, z1 in ((c - .05, h), (0, c + .03)): out.append((w / 2, (z0 + z1) / 2, w * rng.uniform(.985, 1.0), z1 - z0, rng.uniform(-1.1, 1.1), *piece(w, z1 - z0)))
+    else:
+        c = w * rng.uniform(.56, .62)
+        for x0, x1 in ((c - .05, w), (0, c + .03)): out.append(((x0 + x1) / 2, h / 2, x1 - x0, h * rng.uniform(.985, 1.0), rng.uniform(-1.0, 1.0), *piece(x1 - x0, h)))
+    return out
+
+
+# 旗子 --------------------------------------------------------------------------------
+# cloth.py 從牆外看時會把旗子的圖左右翻，兩面看都是正的
+def cloth_edge(im, d, W, H, seam):
+    """旗面的車邊：上緣是縫在旗桿那頭的白帆布與兩個銅扣眼，另外三邊摺起來車兩道線"""
+    t = .036 * PPM; d.rectangle((0, 0, W, t), (214, 208, 194)); d.rectangle((0, t, W, t + 2), (150, 144, 132))
+    for x in (.035 * PPM, W - .035 * PPM): r = .012 * PPM; d.ellipse((x - r, t / 2 - r, x + r, t / 2 + r), (150, 116, 52)); r *= .5; d.ellipse((x - r, t / 2 - r, x + r, t / 2 + r), (40, 34, 26))
+    a = np.asarray(im, float).copy(); y, x = np.mgrid[0:H, 0:W]; e = np.minimum(np.minimum(x, W - 1 - x), H - 1 - y) / PPM
+    f = np.where(abs(e - .017) < .0022, seam, 1) * np.where(e < .015, .94, 1); a[int(t) + 3:] *= f[int(t) + 3:, :, None]; return Image.fromarray(a.clip(0, 255).astype("uint8"), "RGB")
+
+
+def flagus(rng, var, w, h):
+    """美國國旗直著掛：條紋直的，星區在看的人左上（兩面都是）。星區照規格佔 7/13 寬、2/5 高"""
+    W, H = int(w * PPM), int(h * PPM); im = Image.new("RGB", (W, H), (222, 217, 206)); d = ImageDraw.Draw(im); t = .036 * PPM; L = H - t
+    for k in range(13):
+        if k % 2 == 0: d.rectangle((W * k / 13, 0, W * (k + 1) / 13, H), (166, 34, 46))
+        if k: d.rectangle((W * k / 13 - 1, 0, W * k / 13 + 1, H), (128, 60, 62))                       # 條紋是一條條車起來的
+    cw, ch = W * 7 / 13, L * .40; d.rectangle((0, t, cw, t + ch), (38, 44, 92)); r = min(ch / 12, cw / 10) * .80; r = max(r, .0165 * PPM)
+    for col in range(9):                                                 # 六與五交錯共 50 顆
+        for row in range(6 - col % 2):
+            x, y = cw * (col + 1) / 10, t + ch * (2 * row + 1 + col % 2) / 12; d.polygon([(x + q * math.sin(math.pi * k / 5), y - q * math.cos(math.pi * k / 5)) for k in range(10) for q in (r if k % 2 == 0 else r * .40,)], fill=(232, 228, 218))
+    return cloth_edge(im, d, W, H, .80)
+
+
+def ring_text(im, text, name, size, cx, cy, R, mid, span, ink, below=False):
+    """沿著圓弧排字；mid＝中間在幾度（90＝正上方）、span＝總共幾度"""
+    f = font(name, size); d = ImageDraw.Draw(im); wide = [d.textlength(c, f) for c in text]; total = sum(wide); a = mid + span / 2 * (-1 if below else 1)
+    for c, q in zip(text, wide):
+        step = span * q / total * (1 if below else -1); m = math.radians(a + step / 2); a += step; g = Image.new("L", (int(size * 2), int(size * 2))); ImageDraw.Draw(g).text((size, size), c, 255, f, anchor="mm")
+        g = g.rotate(math.degrees(m) - 90 + (180 if below else 0), Image.BICUBIC); im.paste(Image.new("RGB", g.size, ink), (int(cx + R * math.cos(m) - size), int(cy - R * math.sin(m) - size)), g)
+
+
+def flagky(rng, var, w, h, seal=.47):
+    """肯塔基州旗：整面藍底，州徽正著、不變形；seal＝州徽的高度（0＝上緣）"""
+    W, H = int(w * PPM), int(h * PPM); im = Image.new("RGB", (W, H), (26, 40, 98)); d = ImageDraw.Draw(im); gold, green = (222, 172, 44), (74, 132, 96)
+    R = min(W * .315, H * .30); cx, cy = W / 2, H * seal if H > W * 1.1 else H * .50
+    ring_text(im, "COMMONWEALTH OF KENTUCKY", "BarlowCondensed-Bold", R * .34, cx, cy, R * 1.24, 90, 158, gold)
+    for side in (-1, 1):                                                 # 兩枝黃花，在正下方交叉：下半截綠葉、上半截黃花
+        P = lambda a, r: (cx + side * r * R * math.cos(a), cy + r * R * math.sin(a))
+        stem = [P(math.radians(a), 1.24 + .05 * math.sin(a * .1)) for a in range(8, 99, 3)]; d.line(stem, green, max(2, int(R * .025)))
+        for k, a in enumerate(np.linspace(96, 44, 11)): 
+            for q in (-1, 1): p, e = P(math.radians(a), 1.24), P(math.radians(a - 13), 1.24 + q * .17); n = np.array([p[1] - e[1], e[0] - p[0]]) * .16; m = ((p[0] + e[0]) / 2, (p[1] + e[1]) / 2); d.polygon([p, (m[0] + n[0], m[1] + n[1]), e, (m[0] - n[0], m[1] - n[1])], green)
+        for a in np.linspace(46, 3, 10):
+            for q in (-1, 1): p, e = P(math.radians(a), 1.24), P(math.radians(a - 5), 1.24 + q * .19); n = np.array([p[1] - e[1], e[0] - p[0]]) * .26; m = ((p[0] + e[0]) / 2, (p[1] + e[1]) / 2); d.polygon([p, (m[0] + n[0], m[1] + n[1]), e, (m[0] - n[0], m[1] - n[1])], gold)
+    d.ellipse((cx - R, cy - R, cx + R, cy + R), gold); q = R * .95; d.ellipse((cx - q, cy - q, cx + q, cy + q), (228, 225, 214)); blue = (30, 42, 100)
+    ring_text(im, "UNITED WE STAND", "BarlowCondensed-Bold", R * .22, cx, cy, R * .79, 90, 92, blue); ring_text(im, "DIVIDED WE FALL", "BarlowCondensed-Bold", R * .22, cx, cy, R * .79, 270, 88, blue, True)
+    g = lambda pts, col, edge=(40, 34, 30): d.polygon([(cx + R * x, cy + R * y) for x, y in pts], col, edge); skin = (206, 160, 126); tan, coat, legs, boot = (178, 138, 70), (74, 82, 100), (92, 100, 118), (98, 58, 40)
+    g([(-.24, .24), (-.02, .24), (-.05, .60), (-.02, .68), (-.24, .68)], (164, 128, 72)); g([(-.27, -.36), (-.07, -.40), (.0, -.20), (-.01, .26), (-.27, .26), (-.29, -.10)], tan)       # 左：鹿皮裝
+    g([(.07, .10), (.26, .10), (.25, .62), (.28, .69), (.02, .69), (.08, .60)], legs); g([(.06, -.40), (.24, -.38), (.30, -.12), (.29, .30), (.20, .24), (.07, .02)], coat)                   # 右：長外套
+    g([(-.16, -.30), (.14, -.24), (.14, -.15), (-.16, -.19)], tan); g([(.16, -.30), (-.12, -.20), (-.12, -.11), (.18, -.18)], coat); g([(-.10, .0), (.02, -.03), (.10, .0), (.02, .05)], skin); g([(-.24, .60), (-.02, .60), (-.02, .70), (-.26, .70)], (150, 116, 66)); g([(.04, .62), (.27, .62), (.28, .70), (.0, .70)], boot)
+    for x, hair in ((-.14, (206, 164, 60)), (.13, (92, 56, 38))): d.ellipse((cx + R * (x - .085), cy + R * -.63, cx + R * (x + .085), cy + R * -.40), hair); s = .03 if x < 0 else -.03; d.ellipse((cx + R * (x + s - .06), cy + R * -.60, cx + R * (x + s + .06), cy + R * -.40), skin)
+    return cloth_edge(im, d, W, H, .78)
+
+
+def make(mat, var, w, h, stem):
+    rng = np.random.default_rng([["news", "card", "flagus", "flagky"].index(mat), var, int(w * 100), int(h * 100)])
+    if mat.startswith("flag"): globals()[mat](rng, var, w, h).save(stem + ".png"); return
+    out = []
+    for k, (x, z, pw, ph, deg, front, back) in enumerate(globals()[mat](rng, var, w, h)): front.save(f"{stem}_{k}f.png"); back.transpose(Image.FLIP_LEFT_RIGHT).save(f"{stem}_{k}b.png"); out.append([x, z, pw, ph, deg])
+    with open(stem + ".json", "w") as f: json.dump(out, f)
+
+
+if __name__ == "__main__": make(sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4]), sys.argv[5])

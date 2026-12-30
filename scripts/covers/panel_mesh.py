@@ -1,4 +1,4 @@
-"""產生報紙、紙板、旗子在旋轉門上用的模型：長（整片門）／半（只遮門上的玻璃）× 蓋住／掀到一半的三格／掀開，共 10 個 FBX。床單、防水布、垃圾袋的由 cloth.py 做。
+"""產生平面圖（art.py）在旋轉門上用的模型：長（整片門）／半（只遮門上的玻璃）× 蓋住／掀到一半的六格／掀開，共 16 個 FBX。build.py 的 CLOTH 列到的材料用 cloth.py 的，不用這支。
 
     "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -t 1 --factory-startup --python scripts/covers/panel_mesh.py
 

@@ -99,9 +99,14 @@ local function openingUnder(chr, worldobjects)
     return nil, why
 end
 
--- 「蓋回去」：輪到時已經蓋著就不用做（窺視的時候選它，窺視會自己先蓋回去）。原版那支是「切換」，再切一次會變成掀開
-local function onUnfold(worldobjects, o, player)
+-- 「蓋回去」：輪到時已經蓋著就不用做。原版那支是「切換」，再切一次會變成掀開
+local function unfold(worldobjects, o, player)
     if o:isCurtainOpen() then ISWorldObjectContextMenu.onOpenCloseCurtain(worldobjects, o, player) end
+end
+
+-- 正在窺視的那片：手扶著放下就好，不排隊。一排別的事，窺視就當場結束，手也放掉了
+local function onUnfold(menu, _, worldobjects, o, player)
+    if not M.endPeek(o, false) then menu:onGetUpAndThen(unfold, worldobjects, o, player) end
 end
 
 -- 原版的「打開／關上／移除窗簾」：掛的是我們的遮布就改寫
@@ -117,7 +122,7 @@ local function rename(menu)
         if d and fn == ISWorldObjectContextMenu.onOpenCloseCurtain then
             option.name = getText(o:isCurtainOpen() and "ContextMenu_MinidoracatCoverAny_Unfold" or "ContextMenu_MinidoracatCoverAny_Fold")
             if o:isCurtainOpen() then
-                option.param1 = onUnfold
+                option.onSelect = onUnfold
             else -- 掀開和窺視的布長得一樣，差別只寫在這裡
                 option.toolTip = ISWorldObjectContextMenu.addToolTip()
                 option.toolTip.description = getText("Tooltip_MinidoracatCoverAny_Fold")

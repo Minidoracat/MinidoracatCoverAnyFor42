@@ -22,11 +22,13 @@ def door_moves(axis, folded):
 TOP, LONG, HALF, HALF_WIDTH = .035, 1.82, .99, .375
 UNIT, AT = .466 * STOREY, .765 * STOREY          # 1 門單位是幾格、布的上緣離地幾格
 
+PAPER = ("news", "card")                         # 硬片，一張張疊著貼
+PRINTED = (*PAPER, "flagus", "flagky")           # 表面有印刷的材料，圖案由 prints.py 畫
 # cloth.py 的工作：窗的尺寸＋花樣、推拉門與車庫門＋花樣、旋轉門的長短
 JOBS = [f"{k}{v}" for k in (*RECT, "slide", "garage") for v in (0, 1)] + ["Long", "Half"]
 
 
-def cloth_stamp():
-    """cloth.py、tear.py 與這支的雜湊：認 temp/cloth 裡的成品是不是現在這版算的"""
-    here = os.path.dirname(os.path.abspath(__file__))
-    return hashlib.sha256(b"".join(open(f"{here}/{f}", "rb").read().replace(b"\r", b"") for f in ("cloth.py", "sizes.py", "tear.py"))).hexdigest()
+def cloth_stamp(mat):
+    """這種材料用到的程式的雜湊：認 temp/cloth 裡的成品是不是現在這版算的"""
+    here = os.path.dirname(os.path.abspath(__file__)); files = ("cloth.py", "sizes.py", "tear.py", *(("prints.py",) if mat in PRINTED else ()))
+    return hashlib.sha256(b"".join(open(f"{here}/{f}", "rb").read().replace(b"\r", b"") for f in files)).hexdigest()

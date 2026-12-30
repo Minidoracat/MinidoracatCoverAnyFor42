@@ -13,11 +13,18 @@ local FRAME = 50 -- 毫秒：遊戲卡住時（例如存檔）引擎也沒有重
 local NEAR = 2 -- 格：離洞口這麼近的殭屍照樣可能發現你
 local RADIUS = 25 -- 格：只管這個範圍。殭屍最遠看 20 格（IsoZombie.java:5430）
 local SLACK = 0.25 -- 格：引擎一格一格算視線，穿過牆的位置會偏到洞外一點
-local LIFT = 110 -- 毫秒：布掀到一半的三格，每格停多久。姿勢花 0.45 秒擺好，布差不多同時掀開
+-- 手和布走同一個時間（self.at），從伸手開始算，單位毫秒：伸手到布角、把布角撥上去、停著張望一圈、整支動畫。照 scripts/peek_anim.py
+local REACH, LIFT, LOOK, TOTAL = 350, 600, 5000, 6050
+local STAGES = { 0.17, 0.3, 0.4, 0.5, 0.6, 0.7, 0.83 } -- 布角撥到 LIFT 的幾成時布換下一格，最後一格是整個打開。照 scripts/covers/tear.py 的 STEPS
+local DOWN, FALL = 1.6, 2.5 -- 倒著播的速度：手扶著放下；手放開，布自己落下
+local SIDE, SLIDE = 0.375, 0.0015 -- 格：站的位置離開口右緣多遠，手才剛好碰到布角；格／毫秒：滑到那裡多快，同原版開窗
+local TURN = 0.2 -- 度／毫秒：伸手時身體轉正多快
+local DOOR = { 0.05, 0.95 } -- 門布的左緣、右緣，格式同 M.SPAN
+local ANIM = "MinidoracatCoverAny_Peek"
 
-local peek = nil -- 正在窺視的動作；布蓋回去之後還留著 TAIL 毫秒
+local peek = nil -- 正在窺視的動作；布蓋回去之後還留著，到 TAIL 過完、布也落下為止
 local hidden = {} -- 這次更新裡動過手腳、還沒還原的殭屍或格子
-local press = nil -- 窺視途中按著的那次互動鍵：誰按的、有沒有配過 Shift。留到他真的放開，窺視先結束也算同一次
+local press = nil -- 窺視途中按著的那次互動鍵：誰按的、有沒有配過 Shift、按在哪一次窺視。留到他真的放開，窺視先結束也算同一次
 local muted = nil -- 這一格替誰設了「不理互動鍵」的旗標
 
 ISMinidoracatCoverAnyPeekAction = ISBaseTimedAction:derive("ISMinidoracatCoverAnyPeekAction")
@@ -46,17 +53,17 @@ local function seen(p)
 end
 
 -- 離洞那面牆多遠（牆的兩邊正負相反）、沿著牆離洞的邊緣多遠（洞是 0 到 1）
-local function fromHole(x, y)
-    x, y = x - peek.hole.x, y - peek.hole.y
-    if peek.hole.north then return y, x end
+local function fromHole(hole, x, y)
+    x, y = x - hole.x, y - hole.y
+    if hole.north then return y, x end
     return x, y
 end
 
 -- 站在那一格的殭屍，是不是只能從這個洞看到人
 local function onlyHere(p, sq)
     if peek.known[key(sq)] then return false end
-    local mine, from = fromHole(p:getX(), p:getY())
-    local other, to = fromHole(sq:getX() + 0.5, sq:getY() + 0.5)
+    local mine, from = fromHole(peek.hole, p:getX(), p:getY())
+    local other, to = fromHole(peek.hole, sq:getX() + 0.5, sq:getY() + 0.5)
     if mine * other >= 0 then return false end
     local at = from + (to - from) * mine / (mine - other)
     return at >= -SLACK and at <= 1 + SLACK
@@ -67,7 +74,7 @@ local function fooled(p, zombie, sq)
     local n, head = p:getPlayerNum(), zombie:getHeadSquare(p)
     local body, face = sq:isCouldSee(n), head ~= nil and head:isCouldSee(n)
     if not body and not face or body and not onlyHere(p, sq) or face and not onlyHere(p, head) then return false end
-    local off, along = fromHole(zombie:getX(), zombie:getY())
+    local off, along = fromHole(peek.hole, zombie:getX(), zombie:getY())
     return off * off + (along - 0.5) * (along - 0.5) > NEAR * NEAR
 end
 
@@ -79,24 +86,13 @@ local function hunting(sq)
     return false
 end
 
--- 動畫不播了，直接停在該有的樣子
-local function settle()
-    if not peek or not peek.pos then return end
-    peek.pos = nil
-    M.lift(peek.cover, 0)
-end
-
 local function hide(p)
-    if not peek or p ~= peek.character then return end
+    if not peek or p ~= peek.character or not peek.known then return end
     if peek.closing then
         local now = getTimestampMs()
         peek.tail = peek.tail - math.max(0, math.min(now - peek.closing, FRAME)) -- 系統時鐘可能往回調
         peek.closing = now
-        if peek.tail <= 0 then
-            settle() -- 時鐘往回調過，蓋回去可能還沒播完
-            peek = nil
-            return
-        end
+        if peek.tail <= 0 then return end
     end
     local list, px, py = getCell():getZombieList(), p:getX(), p:getY()
     for i = 0, list:size() - 1 do
@@ -128,7 +124,7 @@ end
 -- 切到第二次就是真的掀開，多人還直接叫伺服器做。所以到放開為止都不給它：這裡比它早（2286、2351），它看到這個旗標就不動手（4702）。
 -- 旗標每格借、OnTick 就還：點門點窗也看它（ISObjectClickHandler.lua:193），教學和別的 MOD 也會設
 local function claim(p)
-    if not press and p:isInteractButtonDown() then press = { who = p, shift = isShiftKeyDown() } end
+    if not press and p:isInteractButtonDown() then press = { who = p, shift = isShiftKeyDown(), peek = peek } end
 end
 
 local function mute(p)
@@ -136,7 +132,7 @@ local function mute(p)
     if not press or p ~= press.who then return end
     press.shift = press.shift or isShiftKeyDown() -- 引擎看動手那一刻的 Shift：先按互動鍵、放開時才按 Shift 也是切布
     if not press.shift then return end
-    if peek then peek.over = true end
+    if peek and peek == press.peek then peek.over = true end -- 按著不放又從選單開始下一次窺視：那一次不算
     if p:isIgnoreContextKey() then return end
     p:setIgnoreContextKey(true)
     muted = p
@@ -156,18 +152,50 @@ local function unmute()
     if p:isDead() or not (p:isInteractButtonDown() or held(getCore():getKey("Interact")) or held(getCore():getAltKey("Interact"))) then press = nil end
 end
 
--- 布掀開、蓋回去各播三格（Look.lua）。只是畫面：開合在 start、close 當下就改好了，引擎也當下就換成開好（蓋好）的圖，
--- 所以那兩個地方改完要馬上叫一次，不然會先閃一格
-local function animate()
-    if not peek or not peek.pos then return end
+-- 時間走 dt 毫秒；back＝倒著播。張望一圈裡臉有兩次朝正面，那兩刻的姿勢一樣：倒著播要先快轉到最近的那一次，頭才不會跳一下
+local function advance(at, dt, back)
+    local held, half = REACH + LIFT, LOOK / 2
+    if not back then return at + dt < held + LOOK and at + dt or at + dt - LOOK end
+    if at <= held then return at - dt end
+    local front = held + math.floor((at - held) / half + 0.5) * half
+    if math.abs(front - at) <= dt * 12 then return held end
+    return at + (front > at and dt or -dt) * 12
+end
+
+-- 手：動畫播到哪由這個變數決定（AnimSets 的 m_TrackTimeToVariable）
+function Action:play()
     local now = getTimestampMs()
-    local step = (now - peek.at) / LIFT
-    peek.at, peek.pos = now, peek.pos + (peek.closing and -step or step)
-    local k = math.floor(peek.pos) + 1
-    -- 播完了、換過一片了、蓋回去的途中又開了（伺服器說它真的掀開著，或自己馬上又掀）：照現在的開合畫
-    if k < 1 or k > 3 or not peek:there() or peek.closing and peek.cover:isCurtainOpen() then k, peek.pos = 0, nil end
-    if k ~= peek.drawn then M.lift(peek.cover, k) end
-    peek.drawn = k
+    local dt = math.max(0, math.min(now - self.clock, FRAME))
+    self.clock = now
+    if not self.at then return end
+    if not self.back and not self.known then self:slide(dt) end
+    self.at = math.max(0, advance(self.at, dt * (self.ended and FALL or self.back and DOWN or 1), self.back))
+    if not self.ended then self.character:setVariable(ANIM .. "At", self.at / TOTAL) end
+    if self.back and self.at <= (self.ended and REACH or 0) then self.at = nil end -- 播完了
+end
+
+-- 布：只是畫面。開合在 open、close 當下就改好了，引擎也當下換成開好（蓋好）的圖，所以每次開合之後、畫出來之前都要再叫一次
+function Action:draw()
+    local k = nil -- 第幾格；nil＝照它的開合
+    -- 換過一片了、放下的途中又開了（伺服器說它真的掀開著，或自己馬上又掀）：不播了
+    if self.known and (not self:there() or self.closing and self.cover:isCurtainOpen()) then self.at = nil end
+    if self.known and self.at then
+        k = 0
+        for _, share in ipairs(STAGES) do
+            if self.at >= REACH + LIFT * share then k = k + 1 end
+        end
+        if k == (self.cover:isCurtainOpen() and #STAGES or 0) then k = nil end
+    end
+    if k ~= self.drawn then M.lift(self.cover, k) end
+    self.drawn = k
+end
+
+-- 動作還在的時候時間由它自己的 update 走；動作結束了，布在這裡落下
+local function animate()
+    if not peek then return end
+    if peek.ended then peek:play() end
+    peek:draw()
+    if peek.ended and not peek.at and not (peek.closing and peek.tail > 0) then peek = nil end
 end
 
 -- 還是同一片布
@@ -176,56 +204,97 @@ function Action:there()
     return d and d.t == self.t
 end
 
--- 開始之後不再取消：取消會連後面排的動作一起清掉。不能繼續時由 update 收尾
+local function queued(chr) return #ISTimedActionQueue.getTimedActionQueue(chr).queue > 1 end
+
+-- 開始之後、後面還排著別的事時都不取消：取消會連後面的動作一起清掉。不能繼續時由 update、waitToStart 收尾
 function Action:isValid()
-    return self:isStarted() or self:there() and not self.cover:isCurtainOpen() and M.canPeek(self.cover)
+    return self:isStarted() or queued(self.character) or self:there() and not self.cover:isCurtainOpen() and M.canPeek(self.cover)
         and select(2, M.openingOf(self.cover)) ~= nil
 end
-
-local function queued(chr) return #ISTimedActionQueue.getTimedActionQueue(chr).queue > 1 end
 
 -- 離開了站的那一格、在瞄準、排了別的事：不看了
 function Action:left()
     return self.character:getCurrentSquare() ~= self.from or self.character:isAiming() or queued(self.character)
 end
 
+-- 正對著牆，不是對著窗的中間：手才會在布角那裡。順便算好要站的位置（伸手時滑過去，一定在同一格裡）
+function Action:face()
+    local p, _, sq = self.character, M.openingOf(self.cover)
+    local hole = { x = sq:getX(), y = sq:getY(), north = self.cover:isNorth() }
+    self.hole, self.spot = hole, nil
+    local off, along = fromHole(hole, p:getX(), p:getY())
+    if off >= -1 and off < 1 and along >= 0 and along < 1 and math.abs(p:getZ() - sq:getZ()) < 0.1 then
+        local span = M.SPAN[M.coverOf(self.cover).s] or DOOR
+        -- 面向北、東時，右手邊是座標變大的那邊
+        along = (off >= 0) == hole.north and span[2] - SIDE or span[1] + SIDE
+        off = off >= 0 and 0.5 or -0.5
+        local x, y = hole.x + off, hole.y + along
+        if hole.north then x, y = hole.x + along, hole.y + off end
+        if p:canStandAt(x, y, p:getZ()) then self.spot = { x = x, y = y } end
+    end
+    if self.spot then p:faceLocationF(hole.north and p:getX() or hole.x, hole.north and hole.y or p:getY())
+    else p:faceThisObjectAlt(self.cover) end -- 站在旁邊那格、樓梯上，或那裡停著車：不挪他
+end
+
 function Action:waitToStart()
+    -- 要不要轉身，引擎在另一個執行緒算（IsoWorld.java:2890、IsoGameCharacter.java:10957-10963）：前兩次問到的可能是轉之前的答案，
+    -- 會變成邊轉身邊開始、手跟不上布。第三次才一定算過了
+    self.asked = (self.asked or 0) + 1
     self.from = self.from or self.character:getCurrentSquare()
     if self:left() then
         self:forceComplete()
         return true
     end
-    self.character:faceThisObjectAlt(self.cover)
+    self:face()
     -- 上一次的收尾還沒完：那個洞外面還算看得到，現在開始會把那些格子記成「本來就看得到」，整段都不保護
-    if peek and peek.closing and peek.character == self.character then return true end
-    return self.character:shouldBeTurning() or not M.liftReady(self.cover)
+    if peek and peek.character == self.character then return true end
+    return self.asked < 3 or self.character:shouldBeTurning() or not M.liftReady(self.cover)
 end
 
 function Action:start()
-    local _, sq = M.openingOf(self.cover)
-    self.hole = { x = sq:getX(), y = sq:getY(), north = self.cover:isNorth() }
-    self.known = seen(self.character)
-    self.closing = nil
-    self.at, self.pos, self.drawn = getTimestampMs(), 0, nil
+    self.at, self.clock, self.facing = 0, getTimestampMs(), self.character:getDirectionAngle()
+    self.known, self.closing, self.back, self.ended = nil, nil, nil, nil
     peek = self
     claim(self.character) -- 開始之前就按著的，引擎已經記下這次按壓：下一格不管是放開還是先被取消，都要收走
+    -- 這兩個變數不會送給別人：自己這邊播時間由我們指定的那支，隊友看到的是一直張望的那支（scripts/peek_anim.py）
+    self.character:setVariable(ANIM .. "At", 0)
+    self.character:setVariable(ANIM .. "Here", true)
+    self:setOverrideHandModels(nil, nil)
+    self:setActionAnim(ANIM)
+end
+
+local function near(from, to, most) return from + math.max(-most, math.min(most, to - from)) end -- 往 to 走，最多走 most
+
+-- 伸手的時候把人滑到位、轉正，偏了手就碰不到布角。原版開窗、翻窗也這樣挪人（ClimbThroughWindowState.java:300-312）。
+-- 差不到 16 度（蹲著是 71 度）的，引擎不會自己轉（IsoGameCharacter.java:11115-11135）
+function Action:slide(dt)
+    if not self.spot then return end
+    local p = self.character
+    p:setX(near(p:getX(), self.spot.x, dt * SLIDE))
+    p:setY(near(p:getY(), self.spot.y, dt * SLIDE))
+    local off = p:getAnimAngle() - self.facing
+    local to = math.rad(self.facing + near(off - math.floor(off / 360 + 0.5) * 360, 0, dt * TURN))
+    p:setTargetAndCurrentDirection(math.cos(to), math.sin(to))
+end
+
+-- 手碰到布角了：從這裡起才真的看得到外面
+function Action:open()
+    self.known = seen(self.character)
     -- 單機開窗簾會讓這一區在一秒內先存一次（IsoCurtain.java:418、IsoChunkMap.java:248）。留個記號，當掉後讀檔時蓋回去（World.lua）
     if not isClient() then M.coverOf(self.cover).peek = true end
     show(self.cover, true)
-    animate()
-    self:setOverrideHandModels(nil, nil)
-    self:setActionAnim("MinidoracatCoverAny_Peek")
+    self.drawn = false
 end
 
--- 把布蓋回去。多人時途中可能有人動過同一片布，我們這邊看不出來：請伺服器把真正的狀態再送一次
+-- 不看了：引擎那邊馬上蓋回去，畫面上布再慢慢放下。多人時途中可能有人動過同一片布，我們這邊看不出來：請伺服器把真正的狀態再送一次
 function Action:close()
     self.character:setTimedActionToRetrigger(nil) -- 原版開完窗、開關完窗簾會把被打斷的動作接回來，窺視不用
-    if self.closing then return end
-    self.closing, self.tail, self.pos, self.drawn = getTimestampMs(), TAIL, self.pos or 2.99, nil
-    self.at = self.closing
+    self.back = true
+    if not self.known or self.closing then return end -- 手還沒碰到布，什麼都沒動過
+    self.closing, self.tail = getTimestampMs(), TAIL
     if not self:there() then return end
     show(self.cover, false)
-    animate()
+    self.drawn = false
     if isClient() then
         local sq = self.cover:getSquare()
         sendClientCommand(self.character, M.KEY, "peeked", { x = sq:getX(), y = sq:getY(), z = sq:getZ(), t = self.t })
@@ -236,17 +305,31 @@ end
 
 function Action:update()
     restore()
-    if self.closing or self.over or self.character:isPlayerMoving() or self:left()
-        or not self:there() or not self.cover:isCurtainOpen() or not M.canPeek(self.cover) then
+    local open = self.known ~= nil and not self.closing
+    if self.character:isPlayerMoving() or self:left() or not self:there() or not M.canPeek(self.cover) or self.cover:isCurtainOpen() ~= open then
         self:close()
         self:forceComplete()
+        return
     end
+    if self.over and not self.back then self:close() end -- 自己說不看了：手扶著布放下，動作播完才結束
+    self:play()
+    if not self.at then
+        self:forceComplete()
+    elseif not self.back and not self.known and self.at >= REACH then
+        self:open()
+    end
+end
+
+function Action:perform()
+    self.ended = true
+    ISBaseTimedAction.perform(self)
 end
 
 -- 被打、揮武器、按互動鍵開窗：引擎當下就把動作清掉。按鍵在殭屍看人之前（IsoPlayer.java:2351），所以馬上補收尾的標記
 function Action:stop()
     restore()
     self:close()
+    self.ended = true
     hide(self.character)
     ISBaseTimedAction.stop(self)
 end
@@ -262,18 +345,19 @@ function Action:new(character, cover)
 end
 
 -- 窺視時點布、選「蓋回去」，意思也是不看了。原版排的是「切換」，輪到它時窺視已經自己蓋回去，再切一次就變成真的掀開：
--- 所以不讓它排，直接結束窺視。按鍵在上面的 mute
-local function over(o)
-    if not peek or peek.closing or peek.cover ~= o then return false end
+-- 所以不讓它排，直接結束窺視。按鍵在上面的 mute。手還沒碰到布的時候布是蓋著的：選單寫的是「掀開」，照排；
+-- 直接點布的（click）分不出想掀開還是不看了，當作不看了，外面才不會突然看得到你
+function M.endPeek(o, click)
+    if not peek or peek.cover ~= o or peek.closing or not (peek.known or click and not peek.back) then return false end
     peek.over = true
     return true
 end
 local toggle, later = ISWorldObjectContextMenu.onOpenCloseCurtain, ISTimedActionQueue.addGetUpAndThen
 function ISWorldObjectContextMenu.onOpenCloseCurtain(worldobjects, o, player)
-    if not over(o) then toggle(worldobjects, o, player) end
+    if not M.endPeek(o, false) then toggle(worldobjects, o, player) end
 end
 function ISTimedActionQueue.addGetUpAndThen(character, action)
-    if action.Type ~= "ISOpenCloseCurtain" or not over(action.item) then later(character, action) end
+    if action.Type ~= "ISOpenCloseCurtain" or not M.endPeek(action.item, true) then later(character, action) end
 end
 
 Events.OnPlayerUpdate.Add(mute)
@@ -283,6 +367,8 @@ Events.OnTick.Add(restore)
 Events.OnTick.Add(animate)
 -- 存檔時布要是蓋著的，圖也要是。這個事件在存地圖之前（GameWindow.java:1033）
 Events.OnSave.Add(function()
-    if peek then peek:close() end
-    settle()
+    if not peek then return end
+    peek:close()
+    peek.at = nil
+    peek:draw()
 end)
