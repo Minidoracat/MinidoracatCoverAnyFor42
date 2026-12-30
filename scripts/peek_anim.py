@@ -13,6 +13,7 @@
   PeekLift  自己看到的：伸手到布邊、撥開、停著左右張望，接成一支。播到哪由 Peek.lua 每格指定，布也照同一個時間換圖，
             所以手和布一定同步；放下時倒著播
   PeekLoop  隊友看到的：只有停著張望那段，一直循環（隊友那邊布是蓋著的，也收不到播到哪）
+另有一個什麼都不播的節點 PeekWait：手還沒碰到布之前隊友看到的，人偶照常走路、轉身，走到我們滑過去的位置（Peek.lua 的 open）。
 
 空間（xanim.pose）：+X 是角色左邊、+Y 上、-Z 前面；身高約 0.98。遊戲裡放大 SCALE 倍，所以站在離牆半格的地方時，
 前面那道牆在 z＝-1/3，一層樓高 STOREY。Peek.lua 開始時把人沿牆挪到布邊離他 EDGE 的位置，不管哪種窗、門，手都剛好捏在布邊。
@@ -225,17 +226,19 @@ def write_clip(src, dst, name, bones, frames):
                {b: [quat(L[b][:3, :3]) for L in local] for b, _ in bones}, {"Bip01": [L["Bip01"][3, :3] for L in local]})
 
 
-def node_xml(name, clip, blend, own, left):
-    """own＝自己這邊那支：播到哪由變數決定。引擎先試條件多的（AnimState.java:40-55、AnimNode.java:358-370）"""
+def node_xml(name, clip, blend, hand=None, own=False):
+    """hand＝哪隻手，不寫的是 PeekWait：一根骨頭也不套，看到的是底下走路、站著的動作。不能省：沒有符合的節點，引擎改播舉手投降
+    （actions/default-fallback.xml）。own＝自己這邊那支：播到哪由變數決定。引擎先試條件多的（AnimState.java:40-55、AnimNode.java:358-370）"""
     condition = lambda name, kind, value: ["\t<m_Conditions>", f"\t\t<m_Name>{name}</m_Name>", f"\t\t<m_Type>{kind}</m_Type>", f"\t\t<m_Value>{value}</m_Value>", "\t</m_Conditions>"]
     return "\n".join([
         '<?xml version="1.0" encoding="utf-8"?>', "<!-- scripts/peek_anim.py -->", "<animNode>",
         f"\t<m_Name>{name}</m_Name>", f"\t<m_AnimName>{clip}</m_AnimName>",
         f"\t<m_BlendTime>{blend}</m_BlendTime>", "\t<m_SpeedScale>1.00</m_SpeedScale>", "\t<m_SyncTrackingEnabled>false</m_SyncTrackingEnabled>",
         *(["\t<m_Looped>false</m_Looped>", f"\t<m_TrackTimeToVariable>{NODE}At</m_TrackTimeToVariable>"] if own else []),
-        *condition("PerformingAction", "STRING", NODE), *(condition(NODE + "Hand", "STRING", "left") if left else []), *(condition(NODE + "Here", "BOOL", "true") if own else []),
+        *condition("PerformingAction", "STRING", NODE), *(condition(NODE + "Hand", "STRING", hand) if hand else []), *(condition(NODE + "Here", "BOOL", "true") if own else []),
         # 不寫的話只套到上背和手臂，而且只有一半（AnimNode.java:249-254）：人站得直直的
-        *(f"\t<m_SubStateBoneWeights>\n\t\t<boneName>{bone}</boneName>\n\t</m_SubStateBoneWeights>" for bone in ("Dummy01", "Translation_Data")),
+        *(f"\t<m_SubStateBoneWeights>\n\t\t<boneName>{bone}</boneName>\n\t\t<weight>{weight}</weight>\n\t</m_SubStateBoneWeights>"
+          for bone, weight in ([("Dummy01", "1.00"), ("Translation_Data", "1.00")] if hand else [("Bip01_Prop2", "0.00")])),
         "</animNode>", ""])
 
 
@@ -246,7 +249,9 @@ def write(src, media):
     xs, xmls = os.path.join(media, "anims_X", "Bob"), os.path.join(media, "AnimSets", "player", "actions")
     for path in (xs, xmls):
         os.makedirs(path, exist_ok=True)
-    held, done = REACH + LIFT, []
+    held, done = REACH + LIFT, [os.path.join(xmls, NODE + "Wait.xml")]
+    with open(done[0], "w", encoding="utf-8", newline="\n") as f:
+        f.write(node_xml(NODE + "Wait", "Bob_Idle", 0.15))
     look = [held + LOOK * k / 16 for k in range(17)]
     move = [REACH * k / 6 for k in range(1, 6)] + [REACH + LIFT * k / 6 for k in range(6)]
     for side in ("", "Left"):
@@ -258,7 +263,7 @@ def write(src, media):
             done += [os.path.join(xs, name + ".x"), os.path.join(xmls, node + ".xml")]
             write_clip(src, done[-2], name, bones, frames)
             with open(done[-1], "w", encoding="utf-8", newline="\n") as f:
-                f.write(node_xml(node, name, blend, own, side != ""))
+                f.write(node_xml(node, name, blend, "left" if side else "right", own))
     return done
 
 

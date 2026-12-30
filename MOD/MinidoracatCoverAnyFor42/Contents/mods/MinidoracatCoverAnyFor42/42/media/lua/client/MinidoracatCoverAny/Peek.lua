@@ -212,9 +212,17 @@ function Action:isValid()
         and select(2, M.openingOf(self.cover)) ~= nil
 end
 
--- 離開了站的那一格、在瞄準、排了別的事：不看了
+-- 在走路、在瞄準、排了別的事、不在該在的地方了（被推開、掉下去）：不看了
 function Action:left()
-    return self.character:getCurrentSquare() ~= self.from or self.character:isAiming() or queued(self.character)
+    local p = self.character
+    return p:isPlayerMoving() or p:isAiming() or queued(p)
+        or math.abs(p:getX() - self.x) + math.abs(p:getY() - self.y) + math.abs(p:getZ() - self.z) > 0.3
+end
+
+-- 看到外面之前每格都放回該在的地方：轉身的動畫自己會帶著人移動（蹲著 0.33 秒就 0.15 格），一跨到隔壁格就滑不到布邊了
+function Action:put()
+    self.character:setX(self.x)
+    self.character:setY(self.y)
 end
 
 -- 正對著牆，不是對著窗的中間：手才會在布邊那裡。順便算好用哪隻手、要站的位置（伸手時滑過去，一定在同一格裡）
@@ -239,11 +247,12 @@ function Action:waitToStart()
     -- 要不要轉身，引擎在另一個執行緒算（IsoWorld.java:2890、IsoGameCharacter.java:10957-10963）：前兩次問到的可能是轉之前的答案，
     -- 會變成邊轉身邊開始、手跟不上布。第三次才一定算過了
     self.asked = (self.asked or 0) + 1
-    self.from = self.from or self.character:getCurrentSquare()
+    if not self.x then self.x, self.y, self.z = self.character:getX(), self.character:getY(), self.character:getZ() end
     if self:left() then
         self:forceComplete()
         return true
     end
+    self:put()
     self:face()
     -- 上一次的收尾還沒完：那個洞外面還算看得到，現在開始會把那些格子記成「本來就看得到」，整段都不保護
     if peek and peek.character == self.character then return true end
@@ -255,10 +264,11 @@ function Action:start()
     self.known, self.closing, self.back, self.ended = nil, nil, nil, nil
     peek = self
     claim(self.character) -- 開始之前就按著的，引擎已經記下這次按壓：下一格不管是放開還是先被取消，都要收走
-    -- 這兩個變數不會送給別人：自己這邊播時間由我們指定的那支，隊友看到的是一直張望的那支（scripts/peek_anim.py）
+    -- 這三個變數不會送給別人：自己這邊播時間由我們指定的那支，隊友看到的是一直張望的那支（scripts/peek_anim.py），等手碰到布才擺（open）
+    self.hand = self.lefty and "left" or "right"
     self.character:setVariable(ANIM .. "At", 0)
     self.character:setVariable(ANIM .. "Here", true)
-    self:setAnimVariable(ANIM .. "Hand", self.lefty and "left" or "right") -- 這個會送給別人；動作結束時引擎自己清掉
+    self.character:setVariable(ANIM .. "Hand", self.hand)
     self:setOverrideHandModels(nil, nil)
     self:setActionAnim(ANIM)
 end
@@ -270,8 +280,8 @@ local function near(from, to, most) return from + math.max(-most, math.min(most,
 function Action:slide(dt)
     if not self.spot then return end
     local p = self.character
-    p:setX(near(p:getX(), self.spot.x, dt * SLIDE))
-    p:setY(near(p:getY(), self.spot.y, dt * SLIDE))
+    self.x, self.y = near(self.x, self.spot.x, dt * SLIDE), near(self.y, self.spot.y, dt * SLIDE)
+    self:put()
     local off = p:getAnimAngle() - self.facing
     local to = math.rad(self.facing + near(off - math.floor(off / 360 + 0.5) * 360, 0, dt * TURN))
     p:setTargetAndCurrentDirection(math.cos(to), math.sin(to))
@@ -280,8 +290,16 @@ end
 -- 手碰到布邊了：從這裡起才真的看得到外面
 function Action:open()
     self.known = seen(self.character)
-    -- 單機開窗簾會讓這一區在一秒內先存一次（IsoCurtain.java:418、IsoChunkMap.java:248）。留個記號，當掉後讀檔時蓋回去（World.lua）
-    if not isClient() then M.coverOf(self.cover).peek = true end
+    if isClient() then
+        -- 隊友那邊的人偶先走到封包寫的位置才擺姿勢，擺了就走不動、也不轉身（IsoPlayer.java:6870-6893、PathFindBehavior2.java:1019-1051）。
+        -- 開始時送的是滑過去之前的位置，所以那次不說哪隻手，對方什麼都不播；現在人到位了，帶著手再送一次。
+        -- 不能先停再送：一般的玩家封包也帶「正在做動作」（NetworkPlayerVariables.java:34），中間那段對方不知道是哪個動作，會舉手投降
+        self:setAnimVariable(ANIM .. "Hand", self.hand) -- 會送給別人；動作結束時引擎自己清掉
+        self:setActionAnim(ANIM)
+    else
+        -- 單機開窗簾會讓這一區在一秒內先存一次（IsoCurtain.java:418、IsoChunkMap.java:248）。留個記號，當掉後讀檔時蓋回去（World.lua）
+        M.coverOf(self.cover).peek = true
+    end
     show(self.cover, true)
 end
 
@@ -304,7 +322,7 @@ end
 function Action:update()
     restore()
     local open = self.known ~= nil and not self.closing
-    if self.character:isPlayerMoving() or self:left() or not self:there() or not M.canPeek(self.cover) or self.cover:isCurtainOpen() ~= open then
+    if self:left() or not self:there() or not M.canPeek(self.cover) or self.cover:isCurtainOpen() ~= open then
         self:close()
         self:forceComplete()
         return

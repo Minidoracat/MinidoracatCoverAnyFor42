@@ -65,7 +65,7 @@ def crisp(im):
 
 
 def window_tiles(mat):
-    """一種材料的 112 張窗圖與屬性，加上窺視時撥開的 112 張"""
+    """一種材料的 112 張窗圖與屬性，加上窺視時撥開的 112 張、從外面看西牆那扇無模型旋轉門的 6 張"""
     tiles, props, peeks = [], [], []
     for s, r in enumerate(RECT.values()):
         for v in (0, 1):

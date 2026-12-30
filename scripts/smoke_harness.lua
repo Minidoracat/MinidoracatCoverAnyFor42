@@ -537,7 +537,10 @@ local function world(mode, sandbox, firstPerson)
         W.leaked = 0
         for _, z in ipairs(W.zombies) do if z.useless then W.leaked = W.leaked + 1 end end
         p.late = p.faced and (p.late or 0) + 1
-        if p.turns and p.late and p.late > 1 then p.twist, p.turns = p.turns, math.max(p.turns - 1, 0) end
+        if p.turns and p.late and p.late > 1 then
+            p.twist, p.turns = p.turns, math.max(p.turns - 1, 0)
+            if p.twist > 0 then p.y = p.y + (p.drift or 0) end -- 轉身的動畫自己帶著人移動
+        end
         W.tick()
     end
     SafeHouse = { isSafehouseAllowInteract = function(sq, _) return not sq.private end }
@@ -546,11 +549,18 @@ local function world(mode, sandbox, firstPerson)
     -- 原版動作：只留 complete、isValid、getDuration 的內容（ISRemoveSheetAction.lua、ISDestroyStuffAction.lua:176-227、244-247）
     local Base = {}
     function Base:derive(name) local c = setmetatable({ Type = name }, self); self.__index = self; return c end
-    function Base.new(cls, chr) cls.__index = cls; return setmetatable({ character = chr }, cls) end
+    -- told＝連線時送給隊友的，依序：那一刻站在哪、先前用 setAnimVariable 設了哪隻手（BaseAction.java:233-279）
+    function Base.new(cls, chr)
+        cls.__index = cls
+        return setmetatable({ character = chr, sent = {}, told = {} }, cls)
+    end
     function Base:isStarted() return self.started end
     function Base:forceComplete() self.finished = true end
-    function Base:setAnimVariable(name, v) self.sent = self.sent or {}; self.sent[name] = v end
-    function Base:setActionAnim(name) self.anim, self.hand = name, (self.sent or {})[name .. "Hand"] end -- 跟著動作送給別人的，是這之前設好的變數
+    function Base:setAnimVariable(name, v) self.sent[name] = v; self.character:setVariable(name, v) end
+    function Base:setActionAnim(name)
+        self:setAnimVariable("PerformingAction", name)
+        self.told[#self.told + 1] = { hand = self.sent[name .. "Hand"], x = self.character.x, y = self.character.y }
+    end
     function Base:setOverrideHandModels() end
     function Base:perform() end
     function Base:stop() ISTimedActionQueue.getTimedActionQueue(self.character).queue = {} end
@@ -2317,7 +2327,7 @@ scenario("窺視：正對面的殭屍不會發現，貼近的、從別處看得�
     local climbing = W.zombie(10, 6, { head = W.square(14, 9) }) -- 頭在別處露出來
     W.other[climbing.head] = true
     check(W.begin(action), "開始")
-    same(action.anim, "MinidoracatCoverAny_Peek", "做窺視的姿勢")
+    same(chr.vars.PerformingAction, "MinidoracatCoverAny_Peek", "做窺視的姿勢")
     check(c.open, "自己這邊的布打開")
     W.step(chr)
     check(far.target == nil and W.leaked == 0, "正對面的：沒發現，封包裡沒有不理人")
@@ -2335,7 +2345,7 @@ scenario("窺視：正對面的殭屍不會發現，貼近的、從別處看得�
 end)
 
 scenario("窺視：走動、瞄準、排了別的事就蓋布結束，之後半秒還是不會被發現", function()
-    for _, case in ipairs({ "moving", "pushed", "aiming", "queue", "folded", "gone", "second", "off" }) do
+    for _, case in ipairs({ "moving", "pushed", "fell", "aiming", "queue", "folded", "gone", "second", "off" }) do
         local W, chr, c, action = peeking("sp")
         local far = W.zombie(10, 5)
         W.begin(action)
@@ -2346,6 +2356,7 @@ scenario("窺視：走動、瞄準、排了別的事就蓋布結束，之後半�
         elseif case == "second" then W.players = 2
         elseif case == "off" then W.options.AllowPeek = false
         elseif case == "pushed" then chr.x = 11
+        elseif case == "fell" then chr.z = -1
         else chr[case] = true end
         W.step(chr)
         if case ~= "gone" then check(not c.open, case .. "：布蓋回去") end
@@ -2733,13 +2744,16 @@ scenario("窺視：剛結束又窺視，等上一次收尾完才開始", functio
     local real = W.sees
     W.sees = function(sq) return sq.y < 10 end -- 布蓋了，引擎還當作看得到
     check(again:isValid() and again:waitToStart() and not again.finished, "收尾中：先等")
-    for _, why in ipairs({ "moved", "aiming", "queued" }) do -- 等的時候改變主意
+    for _, why in ipairs({ "walks", "moved", "aiming", "queued" }) do -- 等的時候改變主意
         local other = ISMinidoracatCoverAnyPeekAction:new(chr, c)
         other:waitToStart()
         local line = ISTimedActionQueue.getTimedActionQueue().queue
-        if why == "moved" then chr.x = 11.5 elseif why == "aiming" then chr.aiming = true else line[1], line[2] = {}, {} end
+        if why == "walks" then chr.moving = true
+        elseif why == "moved" then chr.x = 11.5
+        elseif why == "aiming" then chr.aiming = true
+        else line[1], line[2] = {}, {} end
         check(other:waitToStart() and other.finished and not c.open, why .. "：不等了，布沒動")
-        chr.x, chr.aiming, line[1], line[2] = 10.5, nil, nil, nil
+        chr.x, chr.moving, chr.aiming, line[1], line[2] = 10.5, nil, nil, nil, nil
     end
     for _ = 1, 5 do W.wait(50); W.step(chr) end
     check(again:waitToStart() and far.target == nil, "等的時候照樣沒被發現")
@@ -3061,6 +3075,24 @@ scenario("窺視：背對著窗，轉過去了才開始伸手", function()
     end
     same(waited, 5, "還在轉身就等，轉好才開始")
     check(W.begin(action) and c.open, "轉好之後照常窺視")
+    -- 蹲著轉身會被動畫往後帶，跨到隔壁那格；本來就站在格子邊的，一格就跨出去
+    for _, y in ipairs({ 10.85, 10.99 }) do
+        W = world("sp")
+        local w
+        w, chr = W.window(10, 10, "N"), W.player(10, 10, FULL)
+        W.M.hang(chr, w, "card")
+        W.tick(3)
+        chr.y, chr.turns, chr.drift = y, 6, 0.06
+        action = ISMinidoracatCoverAnyPeekAction:new(chr, w:HasCurtains())
+        ISTimedActionQueue.getTimedActionQueue(chr).queue[1] = action
+        waited = 0
+        while action:waitToStart() and not action.finished and waited < 20 do
+            waited = waited + 1
+            W.step(chr)
+        end
+        check(waited > 5 and not action.finished and chr.y == y, "離牆 " .. y - 10 .. " 格，轉身時被動畫帶走：放回原地，照樣開始")
+        check(W.begin(action) and w:HasCurtains().open and math.abs(chr.y - 10.5) < 1e-9, "離牆 " .. y - 10 .. " 格：照樣滑到布邊")
+    end
     return W
 end)
 
@@ -3082,7 +3114,7 @@ scenario("窺視：旋轉門往哪邊看，就用那隻手撥開的模型", func
     return world("sp")
 end)
 
-scenario("窺視：伸手時滑到布邊剛好在手邊的位置，正對著牆；縫開在座標大的那邊，隊友也看到同一隻手", function()
+scenario("窺視：伸手時滑到布邊剛好在手邊的位置，正對著牆；縫開在座標大的那邊", function()
     -- 牆在 (10,10) 的北邊或西邊；人在牆的哪一側 → 站到哪裡、用哪隻手。小窗的布邊在 0.76，寬的在 0.94
     for _, c in ipairs({
         { "N", 10, 10, nil, 10.385, 10.5, "往北看，小窗", "right" }, { "N", 10, 9, nil, 10.385, 9.5, "往南看，小窗", "left" },
@@ -3096,7 +3128,7 @@ scenario("窺視：伸手時滑到布邊剛好在手邊的位置，正對著牆�
         chr.x, chr.y = c[2] + 0.2, c[3] + 0.7
         local action = ISMinidoracatCoverAnyPeekAction:new(chr, w:HasCurtains())
         check(W.grab(action), c[7] .. "：開始")
-        same(action.hand, c[8], c[7] .. "：用哪隻手")
+        same(chr.vars.MinidoracatCoverAny_PeekHand, c[8], c[7] .. "：用哪隻手")
         check(c[1] == "N" and chr.faced[1] == chr.x and chr.faced[2] == 10 or c[1] == "W" and chr.faced[1] == 10 and chr.faced[2] == chr.y, c[7] .. "：正對著牆")
         local wall = chr.dir
         local function off() return math.abs((chr.body - wall + 540) % 360 - 180) end
@@ -3130,6 +3162,67 @@ scenario("窺視：伸手時滑到布邊剛好在手邊的位置，正對著牆�
         check(chr.x == 10.2 and chr.y == 10.5 and chr.faced == "object", why .. "：不挪，面向窗")
     end
     return W
+end)
+
+scenario("窺視：隊友等人滑到位、手碰到布了才看到姿勢，手也是同一隻", function()
+    for _, door in ipairs({ false, true }) do
+        local W, chr, _, action = peeking("client", door)
+        local tag = door and "門" or "窗"
+        chr.x, chr.y = 10.1, 10.9
+        check(W.grab(action), tag .. "：開始")
+        W.frames(chr, 7)
+        check(#action.told == 1 and action.told[1].hand == nil, tag .. "：手還在伸，人還在滑：不說哪隻手，隊友那邊什麼都不播")
+        W.frames(chr, 5)
+        local shown = action.told[2] or { x = 0, y = 0 }
+        check(#action.told == 2 and shown.hand == "right", tag .. "：碰到布：再送一次，這次說了哪隻手")
+        check(math.abs(shown.x - (door and 10.575 or 10.385)) < 0.01 and math.abs(shown.y - 10.5) < 0.01, tag .. "：送的是滑到位之後的位置")
+        check(chr.vars.PerformingAction == "MinidoracatCoverAny_Peek" and chr.vars.MinidoracatCoverAny_PeekHand == "right" and chr.vars.MinidoracatCoverAny_PeekHere == true, tag .. "：自己這邊還是同一個姿勢")
+    end
+    local W, chr, _, action = peeking("client")
+    W.grab(action)
+    W.frames(chr, 3)
+    chr.moving = true
+    W.frames(chr, 8)
+    check(action.finished and #action.told == 1, "手還沒碰到布就走開：隊友從頭到尾沒看到姿勢")
+    W, chr, _, action = peeking("sp")
+    W.begin(action)
+    same(#action.told, 1, "單機：不用再送")
+    return W
+end)
+
+scenario("窺視的動作節點：自己、隊友、隊友還在等的時候，引擎各挑中對的那一個", function()
+    local P, nodes = "MinidoracatCoverAny_Peek", {}
+    for _, name in ipairs({ "", "Left", "Lift", "LiftLeft", "Wait" }) do
+        local file = assert(io.open(MOD .. "/AnimSets/player/actions/" .. P .. name .. ".xml", "rb"))
+        local node = { name = name, body = file:read("*a"), want = {}, n = 0 }
+        file:close()
+        for key, value in node.body:gmatch("<m_Conditions>%s*<m_Name>([^<]+)</m_Name>%s*<m_Type>[^<]+</m_Type>%s*<m_Value>([^<]+)</m_Value>") do
+            node.want[key], node.n = value, node.n + 1
+        end
+        nodes[#nodes + 1] = node
+    end
+    -- 條件都符合的裡面挑條件最多的，一樣多就一起播；一個都沒有會播原版的舉手投降（AnimState.java:40-53、actions/default-fallback.xml）
+    local function picked(hand, here)
+        local vars, most, out = { PerformingAction = P, [P .. "Hand"] = hand, [P .. "Here"] = here }, 0, {}
+        for _, node in ipairs(nodes) do
+            local fits = node.n >= most
+            for key, value in pairs(node.want) do fits = fits and vars[key] == value end
+            if fits then
+                if node.n > most then out = {} end
+                most, out[#out + 1] = node.n, "[" .. node.name .. "]"
+            end
+        end
+        return table.concat(out)
+    end
+    for hand, side in pairs({ right = "", left = "Left" }) do
+        same(picked(hand, "true"), "[Lift" .. side .. "]", hand .. "：自己看到的")
+        same(picked(hand, nil), "[" .. side .. "]", hand .. "：隊友看到的")
+    end
+    same(picked(nil, nil), "[Wait]", "手還沒碰到布，隊友那邊")
+    local wait, covers = nodes[5].body, 0
+    for weight in wait:gmatch("<weight>([%d.]+)</weight>") do covers = covers + tonumber(weight) end
+    check(covers == 0 and select(2, wait:gsub("<boneName>", "")) == select(2, wait:gsub("<weight>", "")), "等的時候一根骨頭也不套：人偶照常走路、轉身")
+    return world("sp")
 end)
 
 scenario("窺視：換看另一扇時等前一扇蓋好；裝了第一人稱 MOD 就不播", function()
