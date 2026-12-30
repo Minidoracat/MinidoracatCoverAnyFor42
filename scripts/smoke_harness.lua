@@ -2278,6 +2278,26 @@ scenario("選單", function()
     M.hang(W.player(20, 10, FULL), slide, "tarp")
     slide.open = true
     same(#W.menu({ slide }).options, 0, "遮好再打開：沒有「遮起來」")
+    -- 遮好的推拉門、車庫門開著：布看不見，「掀開一角」變灰；已經掀著的照樣能蓋回去。旋轉門開著看得到布，不管
+    local gate, swing = W.door(30, 10, "N", "walls_garage_02_51"), W.door(32, 10, "N", GLASS)
+    M.hang(W.player(30, 10, FULL), gate, "tarp")
+    M.hang(W.player(32, 10, FULL), swing, "tarp")
+    W.tick()
+    for _, c in ipairs({ { "推拉門", slide, true }, { "車庫門", gate, true }, { "旋轉門", swing, false } }) do
+        local name, o = c[1], c[2]
+        o.open = true
+        local _, opt = peeks(o)
+        check(opt.name:find("_Fold", 1, true) and opt.notAvailable == c[3] and opt.toolTip.description:find(c[3] and "_ShutFirst" or "_Fold", 1, true), name .. "開著：掀開一角" .. (c[3] and "變灰，寫先關上" or "照常"))
+        o.open = false
+        _, opt = peeks(o)
+        check(opt.name:find("_Fold", 1, true) and not opt.notAvailable and opt.toolTip.description:find("_Fold", 1, true), name .. "關上：掀得了")
+        o.up = true -- 掀著一角
+        for _, open in ipairs({ true, false }) do
+            o.open = open
+            _, opt = peeks(o)
+            check(opt.name:find("_Unfold", 1, true) and not opt.notAvailable, name .. (open and "開著" or "關上") .. "、已經掀著：可以蓋回去")
+        end
+    end
     same(#W.menu({ W.door(22, 10, "N", "fixtures_doors_01_4", { glass = false, open = true }) }).options, 0, "不透明的門開著：沒有選項")
     -- 原本就有窗簾：變灰並寫先拆下來。同一格還有能遮的，就不講
     local corner = W.window(24, 10, "N")

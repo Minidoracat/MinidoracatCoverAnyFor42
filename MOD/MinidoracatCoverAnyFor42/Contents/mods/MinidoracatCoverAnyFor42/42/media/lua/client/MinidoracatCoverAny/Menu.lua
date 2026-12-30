@@ -6,7 +6,7 @@ require "MinidoracatCoverAny/Peek"
 
 local M = MinidoracatCoverAny
 local RED = "<RGB:1,0,0> "
--- 遮不了、但只差一步的提示（M.canHang 的第二個值）
+-- 只差一步的提示：遮不了（M.canHang 的第二個值），或門開著掀不了
 local ALMOST = { open = "Tooltip_MinidoracatCoverAny_ShutFirst", curtain = "Tooltip_MinidoracatCoverAny_CurtainFirst" }
 
 -- 材料直接用遊戲裡的名字，和背包裡看到的一樣
@@ -124,8 +124,9 @@ local function rename(menu)
             if o:isCurtainOpen() then
                 option.onSelect = onUnfold
             else -- 和窺視差在哪（殭屍也看得到你），只寫在這裡
+                option.notAvailable = M.mustShut(o) -- 布這時看不見，掀了要到關上門才發現少擋一角
                 option.toolTip = ISWorldObjectContextMenu.addToolTip()
-                option.toolTip.description = getText("Tooltip_MinidoracatCoverAny_Fold")
+                option.toolTip.description = option.notAvailable and RED .. getText(ALMOST.open) or getText("Tooltip_MinidoracatCoverAny_Fold")
             end
             if not o:isCurtainOpen() and M.canPeek(o) then
                 local peek = menu:insertOptionAfter(option.name, getText("ContextMenu_MinidoracatCoverAny_Peek"), menu, menu.onGetUpAndThen, onPeek, getSpecificPlayer(menu.player), o)

@@ -190,7 +190,8 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [/list]
 [h3]Can I still open a covered door?[/h3]
 [list]
-[*] Yes, it opens and closes as usual.
+[*] Yes, it opens and closes as usual: stand at the door and tap the Interact key (E by default), or left-click the door. Don't hold Shift: on the side with the cover, that lifts the cover instead.
+[*] The fixed glass next to a sliding door never opens. Only the panel with the handle moves.
 [/list]
 [h3]Can I patch a broken window?[/h3]
 [list]

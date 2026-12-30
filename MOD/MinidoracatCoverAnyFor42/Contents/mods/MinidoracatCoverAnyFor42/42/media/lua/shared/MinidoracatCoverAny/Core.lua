@@ -87,6 +87,13 @@ function M.doorKind(door)
     return "Half"
 end
 
+-- 推拉門、車庫門開著：布畫不出來，引擎還把布的內外側算反（IsoDoor.java:586-605、2337-2349、2426-2454），要貼、要掀都得先關上
+function M.mustShut(o)
+    if not instanceof(o, "IsoDoor") or not o:IsOpen() then return false end
+    local kind = M.doorKind(o)
+    return kind == "slide" or kind == "garage"
+end
+
 local function isFrame(o)
     return instanceof(o, "IsoWindowFrame") or (instanceof(o, "IsoThumpable") and o:isWindow())
 end
@@ -141,11 +148,10 @@ end
 
 -- mat 給 nil：只問這裡能不能遮。第二個值＝只差什麼："open" 沒把門關上、"curtain" 原本的窗簾沒拆
 function M.canHang(chr, o, mat)
-    local door, kind = instanceof(o, "IsoDoor"), nil
+    local door = instanceof(o, "IsoDoor")
     if not (door or instanceof(o, "IsoWindow") or isFrame(o)) or o:getObjectIndex() < 0 then return false end
     if door then
-        kind = M.doorKind(o)
-        if not kind then return false end
+        if not M.doorKind(o) then return false end
     elseif instanceof(o, "IsoWindow") then
         if o:isInvincible() then return false end -- 原版不給打不破的窗任何窗簾選項，掛了就拆不下來
     elseif M.openingAt(o:getSquare(), o:isNorth()) ~= o then
@@ -155,8 +161,7 @@ function M.canHang(chr, o, mat)
     if curtain ~= nil then return false, not M.coverOf(curtain) and "curtain" or nil end
     if not stand then return false end
     if door then
-        -- 推拉門、車庫門開著時，引擎把布的內外側算反（IsoDoor.java:586-605、2337-2349、2426-2454）：要先關上
-        if (kind == "slide" or kind == "garage") and o:IsOpen() then return false, "open" end
+        if M.mustShut(o) then return false, "open" end
         -- 門布只能站在它那一格掀或撕，那格被家具佔住就不讓貼，不然貼了拿不下來（ISWorldObjectContextMenu.lua:2117-2125）
         if not stand:isFree(false) then return false end
     end
