@@ -18,12 +18,40 @@ local function nameOf(mat)
     return name
 end
 
+-- 多人：走進門、把門關上了，隊友電腦上的你還差半格沒進來，他的遊戲就替它把門再打開，大家的門都跟著開
+-- （PathFindBehavior2.java:1078-1103；原版的走法也一樣）。門開著不能窺視，推拉門、車庫門不能貼，後面排的會全部取消。
+-- 所以剛走過那扇門就先轉過去站好，看它真的關著才往下做；又開了就等他那邊走完再關，關了三次還是開就算了
+local Shut = ISBaseTimedAction:derive("ISMinidoracatCoverAnyShutAction")
+local QUIET, PASS = 300, 600 -- 毫秒：關著這麼久才算關好；又開了隔這麼久再關，他那邊走完半格約 0.4 秒
+
+function Shut:new(chr, door)
+    local o = ISBaseTimedAction.new(self, chr)
+    o.door, o.tries = door, 0
+    return o
+end
+
+function Shut:isValid() return true end
+
+function Shut:waitToStart()
+    local now, open = getTimestampMs(), self.door:IsOpen()
+    self.character:faceThisObjectAlt(self.door)
+    -- 走路那個動作先開始下一個動作、才把門關回去（WalkToTimedAction.lua:53-64）：剛走過這扇門的話，第一次問時它還開著
+    if open ~= (self.open == true) then self.open, self.at = open, now end
+    if open and now - self.at > PASS then
+        self.tries, self.at = self.tries + 1, now
+        ISWorldObjectContextMenu.restoreDoor(self.character, self.door, false)
+    end
+    if self.tries > 2 or not open and (not self.at or now - self.at > QUIET and not self.character:shouldBeTurning()) then self:forceComplete() end
+    return true
+end
+
 -- 照原版 onAddSheet 的走法，走到 sq；那格被佔住就走到旁邊。不清掉已經排著的動作，才能連著貼好幾片
 local function walkTo(chr, o, sq)
     if not sq or not sq:isFree(false) then return luautils.walkAdjWindowOrDoor(chr, o:getSquare(), o, true) end
-    local walk = ISWalkToTimedAction:new(chr, sq)
-    if instanceof(o, "IsoDoor") then walk:setOnComplete(ISWorldObjectContextMenu.restoreDoor, chr, o, o:IsOpen()) end
+    local walk, door = ISWalkToTimedAction:new(chr, sq), instanceof(o, "IsoDoor")
+    if door then walk:setOnComplete(ISWorldObjectContextMenu.restoreDoor, chr, o, o:IsOpen()) end
     ISTimedActionQueue.add(walk)
+    if door and isClient() and not o:IsOpen() then ISTimedActionQueue.add(Shut:new(chr, o)) end
     return true
 end
 

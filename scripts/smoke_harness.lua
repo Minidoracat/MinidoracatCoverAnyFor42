@@ -366,6 +366,7 @@ local function world(mode, sandbox, firstPerson)
 
     local Door = object("IsoDoor")
     function Door:IsOpen() return self.open == true end
+    function Door:ToggleDoor() self.open, self.toggled = not self.open, (self.toggled or 0) + 1 end
     function Door:isDestroyed() return self.dead == true end
     function Door:canAddCurtain() return self.glass == true end
     function Door:getSpriteModel() return not self.flat and {} or nil end -- flat：沒有 3D 模型的門
@@ -643,7 +644,8 @@ local function world(mode, sandbox, firstPerson)
     end
     ISInventoryPaneContextMenu = { ghs = "<GHC>", bhs = "<BHC>" }
     ISWorldObjectContextMenu = {
-        fetchVars = {}, addToolTip = function() return {} end, setTest = function() W.test = true; return true end, restoreDoor = function() end,
+        fetchVars = {}, addToolTip = function() return {} end, setTest = function() W.test = true; return true end,
+        restoreDoor = function(chr, door, open) if door:IsOpen() ~= open then door:ToggleDoor(chr) end end,
         -- 布那一格有家具就先清掉排著的動作（ISWorldObjectContextMenu.lua:2150-2156、luautils.lua:229-232）
         onOpenCloseCurtain = function(_, o)
             if o:getSquare().full then ISTimedActionQueue.clear() end
@@ -651,7 +653,7 @@ local function world(mode, sandbox, firstPerson)
         end,
         onRemoveCurtain = function() end,
     }
-    ISWalkToTimedAction = { new = function() return { setOnComplete = function() end, walk = true } end }
+    ISWalkToTimedAction = { new = function() return { setOnComplete = function(self, f, ...) local a = { ... }; self.arrive = function() f(table.unpack(a)) end end, walk = true } end }
     local queue = { queue = {} }
     function queue:onCompleted(action) for i, a in ipairs(self.queue) do if a == action then table.remove(self.queue, i) end end end
     ISTimedActionQueue = {
@@ -2816,6 +2818,50 @@ scenario("窺視：走過去做完的那一刻，引擎還說他在走：照樣�
         last = W
     end
     return last
+end)
+
+scenario("多人：走進門、門關上又被隊友的遊戲打開：等他那邊走完再關，關好才往下做", function()
+    local W, d, chr, walk, shut
+    -- 站在門外選「遮起來」；open＝走過去之前門就開著
+    local function enter(mode, open)
+        W = world(mode)
+        d, chr = W.door(10, 10, "N", GLASS, { open = open }), W.player(10, 9, FULL)
+        W.queue = {}
+        W.click(W.menu({ d }):getSubMenu(W.item(W.menu({ d }), "_Cover").subOption).options[1])
+        walk, shut = W.queue[1], W.queue[2]
+        return #W.queue
+    end
+    local function waits(ms) -- 每 50 毫秒問一次，問滿 ms：一直在等
+        for _ = 1, ms / 50 do
+            W.wait(50)
+            if not shut:isValid() or not shut:waitToStart() or shut.finished then return false end
+        end
+        return true
+    end
+    -- 走路做完的當下先問下一個動作，門才關回去
+    local function arrive() d.open = true; check(waits(50), "剛走過來、門還開著：等"); walk.arrive(); check(not d.open, "走到了：門關回去") end
+    same(enter("sp"), 2, "單機：走過去就貼，不多等")
+    same(enter("client", true), 2, "門本來就開著：照原樣留著，不關")
+    same(enter("client"), 3, "多人：走過去之後先確定門關著")
+    check(not waits(50) and not d.toggled, "本來就在屋裡，沒走過那扇門：不等")
+    enter("client"); arrive()
+    check(waits(300) and not waits(100) and d.toggled == 1, "關好了 0.3 秒沒再開：往下做，沒有多關")
+    enter("client"); arrive()
+    chr.twist = 1
+    check(waits(700), "還在轉身：等")
+    chr.twist = 0
+    check(not waits(50), "轉好了：往下做")
+    enter("client"); arrive()
+    check(waits(100), "剛關上")
+    d.open = true -- 隊友的遊戲替還沒進來的人偶打開
+    check(waits(600) and d.open, "又開了：先不關，不然那邊還沒走完，又會打開")
+    check(waits(100) and not d.open, "0.6 秒後關上")
+    check(waits(250) and not waits(100) and d.toggled == 2, "這次關好了：往下做")
+    enter("client"); arrive()
+    local n = 0
+    while n < 200 and not shut.finished do n = n + 1; d.open = true; waits(50) end
+    check(shut.finished and d.toggled == 4 and n < 45, "一直被打開：再關三次就不試了，後面的自己看著辦（" .. n * 50 .. " 毫秒）")
+    return W
 end)
 
 scenario("窺視到一半當掉：讀檔時蓋回去；真的掀開的不動", function()
