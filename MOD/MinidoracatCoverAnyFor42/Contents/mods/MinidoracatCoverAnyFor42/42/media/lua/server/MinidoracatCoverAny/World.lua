@@ -244,13 +244,14 @@ local function check(entry)
     return false
 end
 
--- 照時間算，不照畫面數，畫面快的電腦才不會一直重看：一秒看完一輪（不到 30 片也是一秒看 30 次），一個 tick 最多看三十分之一
-local due, last = 0, 0
+-- 一秒最多看 30 次、每次三十分之一，約一秒看完一輪。照時間算，不然畫面越快的電腦看越多次；
+-- 也不要攤成每格看一兩片，那樣比一次看一批更花時間（coverany-fpsdry4）
+local looked = 0
 local function inspect()
     local now = getTimestampMs()
-    due = math.min(due % 1 + math.max(#hung, 30) * (now - last) / 1000, math.ceil(#hung / 30))
-    last = now
-    for _ = 1, due do
+    if math.abs(now - looked) < 33 then return end
+    looked = now
+    for _ = 1, math.ceil(#hung / 30) do
         if #hung == 0 then return end
         cursor = cursor % #hung + 1
         if not check(hung[cursor]) then

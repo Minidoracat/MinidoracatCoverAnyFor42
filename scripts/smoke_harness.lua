@@ -2084,7 +2084,7 @@ local function counted(doors)
     return asked
 end
 
-scenario("單機一秒畫 500 格：窗布一秒看一輪，有布的門一秒看 30 次，沒布的門不問", function()
+scenario("單機一秒畫 500 格：窗布和有布的門一秒各看 30 次，沒布的門不問", function()
     local W = world("sp")
     local M, seen = W.M, 0
     for i = 1, 40 do M.hang(W.player(i * 2, 10, FULL), W.window(i * 2, 10, "N"), "bag") end
@@ -2098,16 +2098,16 @@ scenario("單機一秒畫 500 格：窗布一秒看一輪，有布的門一秒�
     local asked = counted({ on, off })
     W.sameMs = true -- 時鐘只跟著 tick 走
     W.tick(500, 2)
-    check(seen >= 39 and seen <= 42, "40 片窗布，一秒各看一次：" .. seen)
+    check(seen >= 56 and seen <= 62, "40 片窗布：一秒看 30 次、每次兩片：" .. seen)
     check(asked[on] >= 50 and asked[on] <= 64, "有布的門：一秒看 30 次、每次問兩下：" .. asked[on])
     same(asked[off], 0, "沒掛布的門：一次都不問")
     seen = 0
     W.tick(10, 100)
-    same(seen, 20, "一秒只有 10 格（專用伺服器的步調）：一格最多看三十分之一")
+    same(seen, 20, "一秒只有 10 格（專用伺服器的步調）：每格看三十分之一")
     W.wait(-3600000)
     seen, asked[on] = 0, 0
     W.tick(500, 2)
-    check(seen >= 38 and asked[on] >= 50, "系統時鐘往回調一小時：照樣看，不會停住：" .. seen .. "、" .. asked[on])
+    check(seen >= 56 and asked[on] >= 50, "系統時鐘往回調一小時：照樣看，不會停住：" .. seen .. "、" .. asked[on])
     M.hang(W.player(20, 20, FULL), off, "card")
     check(off:getCurtainSprite().name:find("^MinidoracatCoverAny_swing_"), "沒在盯的門：掛上去當場就鎖好")
     return W
