@@ -138,7 +138,7 @@ Events.OnContainerUpdate.Add(function() stale = true end)
 local SLOTS = 64
 local used = { swing = {}, north = {}, west = {} } -- 槽位 → 鎖在上面的門
 local covered = {}                                 -- 有布（或有過布）的門
-local bare, cursor = {}, 0                         -- 還沒掛過布的門
+local bare, cursor = {}, 0                         -- 多人：還沒掛過布的門
 
 local modId
 local function model(n)
@@ -244,7 +244,8 @@ end
 
 local function track(door)
     if known[door] or not M.doorKind(door) then return end
-    if door:HasCurtains() ~= nil then claim(door) else bare[#bare + 1] = door end
+    if door:HasCurtains() ~= nil then claim(door)
+    elseif isClient() then bare[#bare + 1] = door end -- 單機掛布一定經過 World.lua，當場就叫 M.look，不必盯著
 end
 
 -- 多人拆布：客戶端的 removeSheet(null) 在重算之前就丟例外（IsoDoor.java:2381-2387），照單機補做
@@ -255,8 +256,12 @@ local function refreshRemoved(door)
     door:invalidateRenderChunkLevel(DIRTY)
 end
 
--- 門布到達客戶端沒有 Lua 事件，而且要趕在第一次畫出來之前鎖好，所以每個 tick 都問
+-- 多人的門布送到時沒有 Lua 事件，而且要趕在畫出來之前換好，所以沒有布的門每個 tick 都問；布還在的一秒看 30 次就夠
+local looked = 0
 local function tick()
+    local now = getTimestampMs()
+    local all = math.abs(now - looked) >= 33
+    if all then looked = now end
     if #pending > 0 then
         local list = pending
         pending = {}
@@ -266,7 +271,8 @@ local function tick()
     if stale then fitSheets() end
     for i = #covered, 1, -1 do
         local s = covered[i]
-        if not M.alive(s.door) then
+        if s.has and not all then -- 下次再看
+        elseif not M.alive(s.door) then
             known[s.door] = nil
             if s.at and used[s.group][s.at] == s then used[s.group][s.at] = nil end
             remove(covered, i)

@@ -56,7 +56,8 @@ local function world(mode, sandbox, firstPerson)
         return { Add = function(f) table.insert(ev[k], f) end }
     end })
     function W.fire(k, ...) for _, f in ipairs({ table.unpack(ev[k] or {}) }) do f(...) end end
-    function W.tick(n) for _ = 1, n or 1 do W.fire("OnTick") end end
+    local clock = 0
+    function W.tick(n, ms) for _ = 1, n or 1 do clock = clock + (ms or 34); W.fire("OnTick") end end -- 一個 tick 34 毫秒；ms 給小一點＝畫面很快的電腦
 
     isServer, isClient = function() return mode == "server" end, function() return mode == "client" end
     instanceof = function(o, t) return type(o) == "table" and rawget(o, "is") ~= nil and o.is[t] == true end
@@ -77,7 +78,6 @@ local function world(mode, sandbox, firstPerson)
     end } end
     ItemTag = { TAPE = "Tape", GARBAGE_BAG = "GarbageBag" }
     IsoFlagType = { burntOut = "burntOut", smoke = "smoke" }
-    local clock = 0
     getTimestampMs = function() if not W.sameMs then clock = clock + 1 end return clock end
     function W.wait(ms) clock = clock + ms end
     getNumActivePlayers = function() return W.players or 1 end
@@ -543,7 +543,7 @@ local function world(mode, sandbox, firstPerson)
             p.twist, p.turns = p.turns, math.max(p.turns - 1, 0)
             if p.twist > 0 then p.y = p.y + (p.drift or 0) end -- 轉身的動畫自己帶著人移動
         end
-        W.tick()
+        W.tick(1, 0) -- 這裡的時間由 W.frames、W.wait 管
     end
     SafeHouse = { isSafehouseAllowInteract = function(sq, _) return not sq.private end }
     buildUtil = { setHaveConstruction = function() W.construction = true end }
@@ -2072,6 +2072,67 @@ scenario("多人客戶端：只管長相", function()
     return W
 end)
 
+-- 每個 tick 都做的檢查，成本不能跟著畫面數長：畫面很快的電腦一秒好幾百格
+local function counted(doors)
+    local asked = {}
+    for _, o in ipairs(doors) do
+        asked[o] = 0
+        o.HasCurtains = function(self) asked[self] = asked[self] + 1; return self.sheet and self or nil end
+    end
+    return asked
+end
+
+scenario("單機一秒畫 500 格：窗布一秒看一輪，有布的門一秒看 30 次，沒布的門不問", function()
+    local W = world("sp")
+    local M, seen = W.M, 0
+    for i = 1, 40 do M.hang(W.player(i * 2, 10, FULL), W.window(i * 2, 10, "N"), "bag") end
+    local on, off = W.door(10, 20, "N", GLASS), W.door(20, 20, "N", GLASS)
+    for _, o in ipairs({ on, off }) do W.fire("LoadGridsquare", o.sq) end
+    M.hang(W.player(10, 20, FULL), on, "bag")
+    local openingOf = M.openingOf
+    M.openingOf = function(o) seen = seen + 1; return openingOf(o) end
+    W.tick(100) -- 掛上去的窗布會換成我們的，換下來的舊物件先清掉
+    seen = 0
+    local asked = counted({ on, off })
+    W.sameMs = true -- 時鐘只跟著 tick 走
+    W.tick(500, 2)
+    check(seen >= 39 and seen <= 42, "40 片窗布，一秒各看一次：" .. seen)
+    check(asked[on] >= 50 and asked[on] <= 64, "有布的門：一秒看 30 次、每次問兩下：" .. asked[on])
+    same(asked[off], 0, "沒掛布的門：一次都不問")
+    seen = 0
+    W.tick(10, 100)
+    same(seen, 20, "一秒只有 10 格（專用伺服器的步調）：一格最多看三十分之一")
+    W.wait(-3600000)
+    seen, asked[on] = 0, 0
+    W.tick(500, 2)
+    check(seen >= 38 and asked[on] >= 50, "系統時鐘往回調一小時：照樣看，不會停住：" .. seen .. "、" .. asked[on])
+    M.hang(W.player(20, 20, FULL), off, "card")
+    check(off:getCurtainSprite().name:find("^MinidoracatCoverAny_swing_"), "沒在盯的門：掛上去當場就鎖好")
+    return W
+end)
+
+scenario("多人一秒畫 500 格：沒布的門每格都問；拆掉再掛，布送到的那一格就換好", function()
+    local W = world("client")
+    local d = W.door(12, 10, "N", GLASS)
+    W.fire("LoadGridsquare", d.sq)
+    W.sameMs = true
+    local asked = counted({ d })
+    W.tick(100, 2)
+    same(asked[d], 100, "沒布的門：100 格問 100 次")
+    local function arrive(mat) d.sheet, d.md = true, { MinidoracatCoverAny = { m = mat, n = 2 } } end
+    arrive("bag")
+    W.tick(1, 2)
+    local n = tonumber(d:getCurtainSprite().name:match("^MinidoracatCoverAny_swing_(%d+)$"))
+    check(W.models[n]:find("_bag"), "第一次送到：同一格就換好")
+    d.sheet = false
+    W.tick(20, 2)
+    same(W.sent.vispoly, 1, "別人拆掉：40 毫秒內重算視線")
+    arrive("card")
+    W.tick(1, 2)
+    check(W.models[n]:find("_card"), "拆掉再掛別種：同一格就換好")
+    return W
+end)
+
 scenario("圖包沒載入：照原版窗簾顯示，功能不受影響", function()
     local W = world("sp")
     -- 重新觸發一次載入事件，這次圖塊有定義、但都沒有圖
@@ -3298,11 +3359,11 @@ scenario("窺視：隊友等人滑到位、手碰到布了才看到姿勢，手�
         local tag = "碰到布 " .. c[1] .. " 毫秒後" .. (c[2] == "stays" and "還在看" or "走開") .. (c[2] == "busy" and "，去做別的動作" or c[2] == "walks" and "，走去做別的事" or "")
         local waits = c[2] == "busy" or c[2] == "stays"
         chr.moving = c[2] ~= "stays"
-        W.frames(chr, 38 - c[1] / 50)
+        W.frames(chr, 36 - c[1] / 50) -- 假時鐘每問一次就走 1 毫秒，留點餘裕
         check(#action.told == 2 and action.finished == (c[2] ~= "stays" or nil), tag .. "：還不到兩秒，不急著說")
         if c[2] == "busy" then chr.vars.IsPerformingAnAction = true end
         if c[2] == "walks" then ISTimedActionQueue.getTimedActionQueue().queue[1] = {} end
-        W.frames(chr, 3)
+        W.frames(chr, 5)
         local over = action.told[3]
         check(waits and not over or not waits and over and over.over, tag .. "：兩秒後" .. (waits and "先不" or "") .. "再說一次結束")
         if c[2] == "busy" then

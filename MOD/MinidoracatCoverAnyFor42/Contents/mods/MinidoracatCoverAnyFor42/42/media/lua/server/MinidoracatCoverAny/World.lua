@@ -38,7 +38,7 @@ local function scorched(sq) return sq ~= nil and sq:has(IsoFlagType.burntOut) en
 
 -- 貼上 ----------------------------------------------------------------------------------------------
 
-local hung, cursor = {}, 0 -- 掛在窗上的遮布，每個 tick 輪流檢查幾片
+local hung, cursor = {}, 0 -- 掛在窗上的遮布，輪流檢查
 function M.watch(curtain) hung[#hung + 1] = { curtain = curtain, missing = 0 } end
 
 -- 掛上去，回掛著布的那個物件；引擎沒掛成就回 nil
@@ -234,7 +234,7 @@ local function check(entry)
         entry.missing = 0
         return true
     end
-    -- 換玻璃會先拆舊的再裝新的：連兩輪都沒有才算。一輪最少 1 個 tick，遮布多時約 30 個
+    -- 換玻璃會先拆舊的再裝新的：連兩輪都沒有才算。一輪最少 1 個 tick
     entry.missing = entry.missing + 1
     if not o and entry.missing < 2 then return true end
     local sq, n = curtain:getSquare(), M.refund(curtain)
@@ -244,8 +244,13 @@ local function check(entry)
     return false
 end
 
+-- 照時間算，不照畫面數，畫面快的電腦才不會一直重看：一秒看完一輪（不到 30 片也是一秒看 30 次），一個 tick 最多看三十分之一
+local due, last = 0, 0
 local function inspect()
-    for _ = 1, math.ceil(#hung / 30) do
+    local now = getTimestampMs()
+    due = math.min(due % 1 + math.max(#hung, 30) * (now - last) / 1000, math.ceil(#hung / 30))
+    last = now
+    for _ = 1, due do
         if #hung == 0 then return end
         cursor = cursor % #hung + 1
         if not check(hung[cursor]) then
