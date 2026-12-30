@@ -257,8 +257,9 @@ function Action:waitToStart()
     end
     self:put()
     self:face()
-    -- 上一次的收尾還沒完：那個洞外面還算看得到，現在開始會把那些格子記成「本來就看得到」，整段都不保護
-    if peek and peek.character == self.character then return true end
+    -- 上一次的收尾還沒完：那個洞外面還算看得到，現在開始會把那些格子記成「本來就看得到」，整段都不保護。
+    -- 剛碰到布就換一扇再看的，還要等隊友那邊收乾淨（settle）：不然他會看到人停在上一扇、用著那隻手，或舉手投降
+    if peek and peek.character == self.character or telling and telling.character == self.character then return true end
     return self.asked < 3 or self.character:shouldBeTurning() or not M.liftReady(self.cover)
 end
 
@@ -309,9 +310,9 @@ end
 
 -- 剛碰到布就不看了：隊友那邊先收到結束，帶著手的那次還在等人偶走到位，走到才套用。那一刻人偶正好在轉身就擺不出來，也沒有人收尾，
 -- 他兩手的東西在隊友那邊會一直不見（20 次有 2 次；PlayerActionsState.java:125-147、ModelManager.java:645-648）。
--- 所以等那邊一定套用過了，再說一次結束，多說沒有關係。還在看、或在做別的事就等做完：現在說會把那個動作停掉
+-- 所以等那邊一定套用過了，再說一次結束，多說沒有關係。還在看、或在做別的動作就等做完：現在說會把那個動作停掉。只是在走路就不用等
 local function settle()
-    if not telling or getTimestampMs() - telling.toldAt < SETTLE or #ISTimedActionQueue.getTimedActionQueue(telling.character).queue > 0 then return end
+    if not telling or getTimestampMs() - telling.toldAt < SETTLE or telling.character:isPerformingAnAction() then return end
     telling.action:stopTimedActionAnim()
     telling = nil
 end

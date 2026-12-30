@@ -461,6 +461,7 @@ local function world(mode, sandbox, firstPerson)
     function Player:setX(x) self.x = x end
     function Player:setY(y) self.y = y end
     function Player:setVariable(name, v) self.vars[name] = v end
+    function Player:isPerformingAnAction() return self.vars.IsPerformingAnAction == true end
     function Player:faceThisObjectAlt() self.faced = "object" end
     function Player:canStandAt() return self.blocked ~= true end
     function Player:faceLocationF(x, y) self.faced, self.dir = { x, y }, math.deg(math.atan(y - self.y, x - self.x)) end
@@ -553,7 +554,7 @@ local function world(mode, sandbox, firstPerson)
     function Base.new(cls, chr)
         cls.__index = cls
         local o = setmetatable({ character = chr, sent = {}, told = {} }, cls)
-        o.action = { stopTimedActionAnim = function() o.told[#o.told + 1] = { over = true } end }
+        o.action = { stopTimedActionAnim = function() o.told[#o.told + 1] = { over = true }; chr:setVariable("IsPerformingAnAction", false) end }
         return o
     end
     function Base:isStarted() return self.started end
@@ -561,11 +562,12 @@ local function world(mode, sandbox, firstPerson)
     function Base:setAnimVariable(name, v) self.sent[name] = v; self.character:setVariable(name, v) end
     function Base:setActionAnim(name)
         self:setAnimVariable("PerformingAction", name)
+        self.character:setVariable("IsPerformingAnAction", true)
         self.told[#self.told + 1] = { hand = self.sent[name .. "Hand"], x = self.character.x, y = self.character.y }
     end
     function Base:setOverrideHandModels() end
-    function Base:perform() end
-    function Base:stop() ISTimedActionQueue.getTimedActionQueue(self.character).queue = {} end
+    function Base:perform() self.character:setVariable("IsPerformingAnAction", false) end
+    function Base:stop() self:perform(); ISTimedActionQueue.getTimedActionQueue(self.character).queue = {} end
     ISBaseTimedAction = Base
     ISOpenCloseCurtain = Base:derive("ISOpenCloseCurtain")
     function ISOpenCloseCurtain:new(chr, item) local o = Base.new(self, chr); o.item = item; return o end
@@ -687,6 +689,7 @@ local function world(mode, sandbox, firstPerson)
     function W.frames(p, n) for _ = 1, n do clock = clock + 50; W.step(p) end end
     function W.begin(action) return W.grab(action) and (W.frames(action.character, 8) or true) end -- 380 毫秒後手碰到布邊，這時才看得到外面
     function W.lower(p) W.frames(p, 16) end -- 手扶著布放下，最久約 0.5 秒
+    function W.rest(p) W.frames(p, 42) end -- 碰到布滿兩秒，隊友那邊也收乾淨了，才會開始下一次窺視
     function W.menu(objects, test) -- fetchVars：原版把點到的那一格上的東西各記一個（ISWorldObjectContextMenuLogic.java:117-355）
         local top, seen = ISContextMenu:getNew(), {}
         for _, picked in ipairs(objects) do
@@ -2559,7 +2562,7 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
         W.facing = d
         local function start()
             W.key, W.shift, W.typing, W.used, chr.moving = nil, nil, nil, nil, true -- 上一次還在看的話，走開就收
-            for _ = 1, 12 do W.wait(50); W.step(chr) end
+            W.rest(chr)
             chr.moving = nil
             local action = ISMinidoracatCoverAnyPeekAction:new(chr, d)
             check(W.begin(action) and d.up, mode .. "：開始窺視")
@@ -2606,7 +2609,7 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
         W.key, W.shift = "Interact", true
         W.step(chr)
         W.lower(chr)
-        for _ = 1, 11 do W.wait(50); W.step(chr) end
+        W.rest(chr)
         local again = ISMinidoracatCoverAnyPeekAction:new(chr, d)
         check(action.finished and not d.up and W.begin(again) and d.up, mode .. "：按著不放，布放下之後又從選單窺視：照常開始")
         for _ = 1, 12 do W.wait(50); W.step(chr) end
@@ -2703,7 +2706,7 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
     check(d.up and W.commands == nil, "隊友真的掀開的：留著，什麼都不送")
     -- 半秒在窺視開始前就到：那一下是玩家自己真的掀開。伺服器的回音還沒到，窺視照樣會開始，可是同一次按壓不再切第二次
     d.up = false
-    for _ = 1, 12 do W.wait(50); W.step(chr) end
+    W.rest(chr)
     W.key, W.shift, W.used, W.commands = "Interact", true, nil, nil
     while not W.used do W.wait(50); W.step(chr) end
     check(W.commands[1][3].open and not d.up, "窺視開始前就按滿半秒：請伺服器掀開，回音還沒到")
@@ -2717,7 +2720,7 @@ scenario("窺視：哪些按法算「不看了」，哪些照舊交給引擎", f
     -- 按著的時候死掉、換了新角色：旗標不留在舊的身上，新的照常
     action = ISMinidoracatCoverAnyPeekAction:new(chr, d)
     d.up = false
-    for _ = 1, 12 do W.wait(50); W.step(chr) end
+    W.rest(chr)
     W.begin(action)
     W.key, W.shift = "Interact", true
     W.step(chr)
@@ -3241,23 +3244,47 @@ scenario("窺視：隊友等人滑到位、手碰到布了才看到姿勢，手�
     chr.moving = true
     W.frames(chr, 50)
     same(#action.told, 1, "單機：不用再送")
-    -- 碰到布之後幾毫秒走開；兩秒後還在做別的事（busy）、還在看（stays），就等做完、看完
-    for _, c in ipairs({ { 0 }, { 300 }, { 1500 }, { 300, "busy" }, { 0, "stays" } }) do
+    -- 碰到布之後幾毫秒走開；兩秒後還在做別的動作（busy）、還在看（stays），就等做完、看完。後面排著、正在走過去的（walks）不用等
+    for _, c in ipairs({ { 0 }, { 300 }, { 1500 }, { 300, "busy" }, { 0, "stays" }, { 300, "walks" } }) do
         W, chr, _, action = peeking("client")
         W.begin(action)
         W.frames(chr, c[1] / 50)
-        local tag = "碰到布 " .. c[1] .. " 毫秒後" .. (c[2] == "stays" and "還在看" or "走開") .. (c[2] == "busy" and "，去做別的事" or "")
+        local tag = "碰到布 " .. c[1] .. " 毫秒後" .. (c[2] == "stays" and "還在看" or "走開") .. (c[2] == "busy" and "，去做別的動作" or c[2] == "walks" and "，走去做別的事" or "")
+        local waits = c[2] == "busy" or c[2] == "stays"
         chr.moving = c[2] ~= "stays"
         W.frames(chr, 38 - c[1] / 50)
         check(#action.told == 2 and action.finished == (c[2] ~= "stays" or nil), tag .. "：還不到兩秒，不急著說")
-        if c[2] == "busy" then ISTimedActionQueue.getTimedActionQueue().queue[1] = {} end
+        if c[2] == "busy" then chr.vars.IsPerformingAnAction = true end
+        if c[2] == "walks" then ISTimedActionQueue.getTimedActionQueue().queue[1] = {} end
         W.frames(chr, 3)
         local over = action.told[3]
-        check(c[2] and not over or not c[2] and over and over.over, tag .. "：兩秒後" .. (c[2] and "先不" or "") .. "再說一次結束")
-        if c[2] == "busy" then ISTimedActionQueue.getTimedActionQueue().queue[1] = nil end
+        check(waits and not over or not waits and over and over.over, tag .. "：兩秒後" .. (waits and "先不" or "") .. "再說一次結束")
+        if c[2] == "busy" then
+            check(chr:isPerformingAnAction(), tag .. "：那個動作沒有被停掉")
+            chr.vars.IsPerformingAnAction = false
+        end
+        if c[2] == "walks" then ISTimedActionQueue.getTimedActionQueue().queue[1] = nil end
         chr.moving = true
         W.frames(chr, 60)
         same(#action.told, 3, tag .. "：做完了，只說一次")
+    end
+    -- 剛碰到布就換一扇再看：等隊友那邊收乾淨才開始（多人一共兩秒）。早就碰過布的、單機、換了新角色的都不用等，收好布就能看
+    for _, c in ipairs({ { "client", 100, true }, { "client", 3000, false }, { "sp", 100, false }, { "client", 100, false, "new" } }) do
+        W, chr, _, action = peeking(c[1])
+        W.begin(action)
+        W.frames(chr, c[2] / 50)
+        action:stop()
+        local who, waited = c[4] and W.player(10, 10, FULL) or chr, 0
+        chr.vars.IsPerformingAnAction = c[4] ~= nil -- 死的時候旗標可能還留著
+        local again = ISMinidoracatCoverAnyPeekAction:new(who, W.w:HasCurtains())
+        ISTimedActionQueue.getTimedActionQueue().queue[1] = again
+        while again:waitToStart() and waited < 5000 do
+            waited = waited + 50
+            W.frames(who, 1)
+        end
+        local tag = (c[1] == "sp" and "單機" or "多人") .. "：碰到布 " .. c[2] .. " 毫秒後不看了，" .. (c[4] and "換了新角色" or "馬上") .. "再看：等 " .. waited .. " 毫秒"
+        if c[3] then check(not again.finished and waited > 1700 and waited < 2000 and action.told[3] and action.told[3].over, tag .. "，隊友那邊說過結束了才開始")
+        else check(not again.finished and waited < 700, tag .. "，收好就開始") end
     end
     return W
 end)
