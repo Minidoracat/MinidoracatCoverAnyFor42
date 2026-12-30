@@ -245,7 +245,18 @@ end
 local function track(door)
     if known[door] or not M.doorKind(door) then return end
     if door:HasCurtains() ~= nil then claim(door)
-    elseif isClient() then bare[#bare + 1] = door end -- 單機掛布一定經過 World.lua，當場就叫 M.look，不必盯著
+    elseif isClient() then bare[#bare + 1] = door end
+end
+
+-- 單機的門布一定經過 addSheet（IsoDoor.java:2352-2379），別的 MOD 掛的也是：包住它，在畫出來之前鎖好，就不必每格問遍沒布的門。
+-- 多人客戶端是引擎收到封包自己掛的，包不到，由 tick 盯著 bare
+if not isClient() then
+    local methods = __classmetatables[IsoDoor.class].__index
+    local add = methods.addSheet
+    function methods.addSheet(door, ...)
+        add(door, ...)
+        if not M.coverOf(door) then M.look(door) end -- 自己貼的由 M.hang 叫，扣完料才換圖
+    end
 end
 
 -- 多人拆布：客戶端的 removeSheet(null) 在重算之前就丟例外（IsoDoor.java:2381-2387），照單機補做

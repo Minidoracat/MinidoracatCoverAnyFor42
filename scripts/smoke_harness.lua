@@ -399,7 +399,9 @@ local function world(mode, sandbox, firstPerson)
     local function garage(o, step)
         for _, d in ipairs(squareAt(o.sq.x + step, o.sq.y, o.sq.z).objs) do if d.is.IsoDoor and d.spr.name:find("garage") then return d end end
     end
+    __classmetatables = { IsoDoor = { __index = Door } }
     IsoDoor = {
+        class = "IsoDoor",
         getGarageDoorFirst = function(o) while garage(o, -1) do o = garage(o, -1) end return o end,
         getGarageDoorNext = function(o) return garage(o, 1) end,
     }
@@ -2108,6 +2110,21 @@ scenario("單機一秒畫 500 格：窗布一秒看一輪，有布的門一秒�
     check(seen >= 38 and asked[on] >= 50, "系統時鐘往回調一小時：照樣看，不會停住：" .. seen .. "、" .. asked[on])
     M.hang(W.player(20, 20, FULL), off, "card")
     check(off:getCurtainSprite().name:find("^MinidoracatCoverAny_swing_"), "沒在盯的門：掛上去當場就鎖好")
+    return W
+end)
+
+scenario("單機：別的 MOD 直接叫引擎掛門布，也要在畫出來之前鎖好", function()
+    local W = world("sp")
+    local d, chr = W.door(10, 10, "N", GLASS), W.player(10, 10, FULL)
+    W.fire("LoadGridsquare", d.sq)
+    d:addSheet(chr)
+    local n = tonumber(d:getCurtainSprite().name:match("^MinidoracatCoverAny_swing_(%d+)$")) -- 這一問就等於畫了第一次
+    check(n, "第一次畫的就是我們的槽位")
+    d:removeSheet(chr)
+    W.tick()
+    check(W.M.hang(chr, d, "bag"), "拆掉再貼垃圾袋：貼得上")
+    W.tick()
+    check(n and W.models[n]:find("_bag"), "拆掉再貼垃圾袋：看起來是垃圾袋")
     return W
 end)
 
