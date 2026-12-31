@@ -58,9 +58,10 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [h3]How to make a Biohazard Tarp[/h3]
 [list]
 [*] [b]Materials[/b]: 1 tarp, 1 empty garbage bag and 1 use of duct tape. Other tape doesn't work.
-[*] [b]Tool[/b]: sharp scissors or a sharp knife. You keep it, but it slowly gets blunt or wears out.
-[*] [b]How[/b]: stand next to a table or another work surface and pick "Make Biohazard Tarp" under "Tailoring" in the crafting menu. No skill needed and nothing to learn first.
+[*] [b]Tool[/b]: sharp scissors or a sharp knife. You keep it, but it slowly gets blunt or wears out. One marked as favorite works too.
+[*] [b]How[/b]: stand next to a table or another work surface, not in the dark, and pick "Make Biohazard Tarp" under "Tailoring" in the crafting menu. No skill needed and nothing to learn first.
 [*] [b]Turning it back[/b]: pick "Disassemble Biohazard Tarp" to get 1 tarp back. The garbage bag and the tape are gone.
+[*] [b]If your bag is nearly full[/b]: the tarp you make or get back may land at your feet.
 [/list]
 [h3]1 or 2 newspapers, cardboard boxes or garbage bags?[/h3]
 [table]
@@ -79,7 +80,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 Empty window frames on the map go by the size of the hole, just like windows. On the three-tile-wide windows from Newburbs Tiles, the two ends take 1 each and the middle takes 2; on the tall ones, every piece takes 2. If you are not sure, check the menu: x2 after a material means 2.
 {{img:menu-en.jpg}}
 [i]Top: the x2 after a material means this piece takes 2. Bottom: once covered, peek, lift the cover or take it down under "Window".[/i]
-[h3]What gets used from your inventory[/h3]
+[h3]What gets used when you put up a cover[/h3]
 [list]
 [*] [b]Bags count too[/b]: materials and tape in your backpack are used without taking them out.
 [*] [b]Favorites are safe[/b]: items you marked as favorite are never used.
