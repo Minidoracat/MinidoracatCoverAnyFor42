@@ -233,6 +233,9 @@ local function world(mode, sandbox, firstPerson, before)
     function Item:getCurrentUses() return self.uses end
     function Item:getMaxUses() return self.max end
     function Item:getActualWeight() return WEIGHT[self.type] or 0.1 end
+    function Item:getConditionMax() return self.full or 10 end
+    function Item:getCondition() return self.cond or self:getConditionMax() end
+    function Item:setCondition(n) assert(math.type(n) == "integer"); self.cond = math.max(0, math.min(n, self:getConditionMax())) end
     function Item:UseAndSync() self.uses = self.uses - 1; if self.uses <= 0 then self.box:Remove(self) end end
     function Inv:isEmpty() return #self.list == 0 end
     function Inv:getItems() return jlist(self.list) end
@@ -487,6 +490,16 @@ local function world(mode, sandbox, firstPerson, before)
         W.fire("OnWorldSound", self.sq.x, self.sq.y, self.sq.z, 20, 20, z)
     end
     function Board:addPlank() self.planks[self:getNumPlanks() + 1] = 1000; self:choose() end
+    function Board:removeMetalBar() -- 引擎寫反的那一段（IsoBarricade.java:173-190）。W.mended＝它或別的 MOD 已經改好，還這麼多
+        if not self:isMetalBar() then return nil end
+        local left = self.bar
+        self.bar = 0
+        self.sq:transmitRemoveItemFromSquare(self)
+        local bar = instanceItem("Base.MetalBar")
+        bar.full = 8
+        bar:setCondition(W.mended or math.floor(math.min(8 * math.min(left / 3000, 1), 1)))
+        return bar
+    end
     function Board:sendObjectChange(what) assert(mode == "server" and what == "STATE"); sent("state") end
     function Board:getBarricadedObject() -- 引擎的找法：西、北往前找最近的，東、南拿隔壁那格最後一件方向一樣的，木箱也算
         local far = self.dir == "E" or self.dir == "S"
@@ -499,7 +512,8 @@ local function world(mode, sandbox, firstPerson, before)
     local function garage(o, step)
         for _, d in ipairs(squareAt(o.sq.x + step, o.sq.y, o.sq.z).objs) do if d.is.IsoDoor and d.spr.name:find("garage") then return d end end
     end
-    __classmetatables = { IsoDoor = { __index = Door } }
+    __classmetatables = { IsoDoor = { __index = Door }, IsoBarricade = { __index = Board } }
+    IsoBarricade = { class = "IsoBarricade" }
     IsoDoor = {
         class = "IsoDoor",
         getGarageDoorFirst = function(o) while garage(o, -1) do o = garage(o, -1) end return o end,
@@ -3972,6 +3986,26 @@ scenario("木板：圖沒載入就維持原版", function()
     W.tick(5)
     same(b.spr.name, "carpentry_01_9", "不換")
     check(table.concat(W.logs, "\n"):find("barricades will look vanilla", 1, true), "log 有寫")
+    return W
+end)
+
+scenario("拆下鐵條：照拆之前還剩多少還耐久", function()
+    local W
+    local function take(left)
+        W.window(10, 10, "N")
+        local bar = W.board(10, 10, "N", { bar = left }):removeMetalBar(nil)
+        return bar and bar:getCondition()
+    end
+    for _, mode in ipairs({ "sp", "server" }) do
+        W = world(mode)
+        for _, row in ipairs({
+            { 5000, 8, "全新的" }, { 7500, 8, "金工 10 級釘的，不會超過滿格" }, { 3125, 5, "用 5 點的釘，不會變回新的" }, { 3000, 4, "房子裡本來就有的" },
+            { 2500, 4, "打到一半" }, { 1249, 1, "不到 2 點算 1 點" }, { 100, 1, "快斷了：不會是壞的" },
+        }) do same(take(row[1]), row[2], mode .. "：" .. row[3]) end
+        same(take(0), nil, mode .. "：沒有鐵條就沒有東西")
+        W.mended = 6
+        same(take(2500), 6, mode .. "：引擎或別的 MOD 已經還超過 1 點，就照它的")
+    end
     return W
 end)
 

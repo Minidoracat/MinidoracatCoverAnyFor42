@@ -1,4 +1,4 @@
--- 誰說了算的那一端（單機、伺服器）：貼上、撕下、打壞退料、沒了支撐就掉、窺視完重送布的狀態
+-- 誰說了算的那一端（單機、伺服器）：貼上、撕下、打壞退料、沒了支撐就掉、窺視完重送布的狀態；拆下鐵條還幾點耐久
 if isClient() then return end -- 多人客戶端也會載入 media/lua/server
 require "MinidoracatCoverAny/Core"
 require "TimedActions/ISAddSheetAction"
@@ -259,6 +259,21 @@ local function inspect()
             hung[#hung] = nil
         end
     end
+end
+
+-- 拆下鐵條 ------------------------------------------------------------------------------------------
+-- 引擎把 max 寫成 min（IsoBarricade.java:180；木板 :114、鐵板 :222 是對的），拆回來三根都只剩 1 點耐久，傷重的還是 0 點。滿血也拿
+-- 3,000 來除，釘上去算的是 5,000（:159）。照木板、鐵板的算法還；第二、三根是原版照第一根抄的（ISUnbarricadeAction.lua:120-131）。
+-- 引擎給超過 1 點就不動：它自己修好了，或別的 MOD 改過了（修正模組用同一個算法）
+local boards = __classmetatables[IsoBarricade.class].__index
+local vanillaBars = boards.removeMetalBar
+function boards.removeMetalBar(b, ...)
+    local left = b:getHealth() -- 拆掉就問不到了
+    local bar = vanillaBars(b, ...)
+    if bar and bar:getCondition() <= 1 then
+        bar:setCondition(math.floor(math.max(bar:getConditionMax() * math.min(left / 5000, 1), 1)))
+    end
+    return bar
 end
 
 -- 窺視 ----------------------------------------------------------------------------------------------
