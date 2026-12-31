@@ -345,20 +345,13 @@ end
 
 -- 木板 ----------------------------------------------------------------------------------------------
 
--- 最外面那片還剩幾點，鐵板、鐵條就是整塊。引擎只給幾成，乘回來會多一點點小數，要四捨五入：剩 3 點不能算成 3.00000003，多捶一下
+-- 最外面那片還剩幾點，超過 1,000 的只說 1,000；鐵板、鐵條就是整塊。木板引擎只給幾成，乘回來會多一點點小數，要四捨五入：
+-- 剩 3 點不能算成 3.00000003，多捶一下
 function M.boardLeft(b)
-    return math.floor(b:getThumpCondition() * (b:isMetal() and 5000 or b:isMetalBar() and 3000 or 1000) + 0.5)
+    return b:getNumPlanks() == 0 and b:getHealth() or math.floor(b:getThumpCondition() * 1000 + 0.5)
 end
 
--- 連線時，殭屍打木板的傷要不要由伺服器統一扣。伺服器（BoardDamage.lua）和每台電腦（BoardGuard.lua）都問這裡，答案要一樣。
--- 原版每台電腦各扣各的，伺服器那份沒人扣（ThumpState.java:110）：大家看到的不一樣，走遠再回來又像新的。
--- 只在核對過的遊戲版本做：原版哪天自己修好了，兩邊一起扣會快一倍。遊戲更新後照知識庫 api-sources.md「木板」重新核對，再改這個數字。
--- 伺服器開了 SHUFFLE 這個選項也不做：殭屍一直換人管，還不記是誰（NetworkZombieManager.java:62-80），伺服器分不出該聽誰的
+-- 連線時，殭屍打木板的傷由伺服器統一扣（BoardDamage.lua、BoardGuard.lua）。原版每台電腦各扣各的，伺服器那份沒人扣（ThumpState.java:110）：
+-- 大家看到的不一樣，走遠再回來又像新的。只在核對過的遊戲版本做：原版哪天自己修好了，兩邊一起扣會快一倍。遊戲更新後照知識庫 api-sources.md
+-- 「木板」重新核對，再改這個數字
 M.GAME = "42.23.0"
-M.SHUFFLE = "SwitchZombiesOwnershipEachUpdate"
-function M.sharesDamage()
-    if not (isClient() or isServer()) or getCore():getVersionNumber() ~= M.GAME or getServerOptions():getBoolean(M.SHUFFLE)
-        or not getSandboxOptions():getOptionByName("MinidoracatCoverAny.ShareBarricadeDamage"):getValue() then return false end
-    MinidoracatBoardDamage = MinidoracatBoardDamage or M.KEY -- 別的 MOD 也要做的話，先登記的那個做，不能兩個一起扣
-    return MinidoracatBoardDamage == M.KEY
-end

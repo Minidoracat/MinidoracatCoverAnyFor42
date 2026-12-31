@@ -10,18 +10,28 @@ local M = MinidoracatCoverAny
 local KEEP = 200  -- 點：捶的時候至少墊到這麼多。捶一下最多扣 5 點，每捶一下又會再補
 local SEND = 1500 -- 毫秒：第一下之後多久回報。伺服器每收一次會在紀錄檔寫一行（GameServer.java:2194），不要太密；它收到後還會放半秒才算
 
+local asked = false -- 問過伺服器有沒有在做了
 local acting = nil -- 這一刻正在動的殭屍。捶到東西會發聲音，別台電腦的聲音也會轉送過來，只有牠自己發的才是這台捶到的
 local aim = nil    -- 牠的下一下會打到什麼。要在打之前問：打破玻璃的那一下，等聲音發出來玻璃已經不在（IsoWindow.java:439-440），再問就變成屋裡的木板
 local real = {}    -- 木板 → 這一格動手之前剩幾點，就是伺服器上次說的
 local hits, first = {}, 0 -- 還沒回報的，一筆是一隻殭屍打一塊；第一下的時間
 local rows = {}    -- 木板 → 殭屍編號 → 上面的哪一筆
 
+-- 最外面那片真正剩幾點。木工等級高的人釘的最多 1,500 點（IsoGameCharacter.java:4423-4446），引擎只說得出 1,000 以內的：先扣 500 再問
+local function points(b)
+    local left = M.boardLeft(b)
+    if left ~= 1000 then return left end
+    b:Damage(500)
+    left = M.boardLeft(b) + 500
+    b:Damage(-500) -- 扣負的＝補回去，只動最外面那片；setHealth 會連裡面幾片一起改
+    return left
+end
+
 local function keep(b)
     if not b then return end
-    local left = M.boardLeft(b)
-    real[b] = real[b] or left
-    local short = math.max(real[b], KEEP) - left
-    if short > 0 then b:Damage(-short) end -- 扣負的＝補回去，只動最外面那片；setHealth 會連裡面幾片一起改
+    real[b] = real[b] or points(b)
+    local short = KEEP - M.boardLeft(b)
+    if short > 0 then b:Damage(-short) end
 end
 
 -- 這個事件在殭屍這一格的動作之前發（IsoZombie.java:3311、3336）。打的是門、窗或空窗框時兩面都墊：玻璃可能這一下就破，換木板挨打
@@ -57,16 +67,18 @@ end
 local function finish()
     if acting ~= nil then
         acting = nil
-        for b, left in pairs(real) do b:Damage(M.boardLeft(b) - left) end
+        for b, left in pairs(real) do b:Damage(points(b) - left) end
         real = {}
     end
-    if #hits == 0 or math.abs(getTimestampMs() - first) < SEND then return end
+    -- 進遊戲第一格先送一份空的，問伺服器有沒有在做。不能看自己的沙盒：管理員玩到一半改過的話，要等重新啟動才算數
+    if asked and (#hits == 0 or math.abs(getTimestampMs() - first) < SEND) then return end
+    asked = true
     sendClientCommand(M.KEY, "thumps", hits)
     hits, rows = {}, {}
 end
 
 Events.OnGameStart.Add(function()
-    if not M.sharesDamage() then return end
+    if getCore():getVersionNumber() ~= M.GAME then return end
     Events.OnZombieUpdate.Add(guard)
     Events.OnWorldSound.Add(thumped)
     Events.OnTick.Add(finish)
