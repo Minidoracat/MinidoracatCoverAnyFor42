@@ -1,6 +1,6 @@
 [b]Cover glass doors, sliding doors and garage doors, not just windows, so zombies can't see you inside.[/b]
 
-[img]https://images.steamusercontent.com/ugc/17938498694476240425/B7B35ADA0D8D4EB8A60E4C7B48E3C9CE9AEAEFEF/[/img]
+{{img:cover-up.gif}}
 [i]A row of zombies stands outside. Cover the glass pane by pane and they can no longer see you.[/i]
 
 Required: no other mods | Single player and multiplayer (both the server and the players need it) | Can be added or removed mid-save
@@ -8,18 +8,18 @@ Required: no other mods | Single player and multiplayer (both the server and the
 
 [h2]✨ Highlights[/h2]
 [h3]Doors as well as windows[/h3]
-[img]https://images.steamusercontent.com/ugc/16729293908977879375/1E7920B029A8A7B2E6DC7843684B33D547F7CB1C/[/img]
+{{img:whole-row.gif}}
 Cover windows, empty window frames (player-built ones too), doors with glass, sliding doors and the fixed panes beside them, and garage doors you can see through. One right-click does a whole garage door or a whole row of sliding doors.
 
 [h3]Eight materials, use whatever you find[/h3]
 Newspaper, cardboard boxes, garbage bags, sheets, tarps and three of the game's own flags all block sight equally well. No skills or tools needed. Newspaper can't be reused once you take it down; everything else you get back.
 
 [h3]Peek outside without being seen[/h3]
-[img]https://images.steamusercontent.com/ugc/9604696646493474600/4E90A91795283A25CF7C598BC5CD886336C84AE8/[/img]
+{{img:peek.gif}}
 Pick "Peek Outside" and your character leans in, pulls the edge aside and looks out through a narrow gap; walk away and it closes by itself. Zombies within 2 tiles of the opening may still notice you. "Lift Cover" keeps it open until you close it, and then zombies can see you too.
 
 [h3]Works in first person (Project Viewpoint)[/h3]
-[img]https://images.steamusercontent.com/ugc/17318303137468128728/1D86908DCD631C8720AB17F139903A4F0095B1F2/[/img]
+{{img:viewpoint.jpg}}
 In its camera views you can see the covers on windows and empty frames, and look out under the lifted corner. Covers on glass doors look like plain sheets and those on sliding and garage doors can't be seen, but they all block sight. Tested in single player. You don't need Project Viewpoint to use this mod.
 
 [h2]🚀 Getting started[/h2]
@@ -35,7 +35,6 @@ In its camera views you can see the covers on windows and empty frames, and look
 [b]Why can't I cover this window?[/b] Hover over the greyed-out "Cover Up" to see why. It most likely has curtains already, as many houses do. Take those down first. Fence gates and solid doors can't be covered.
 [b]Can I still open a covered door?[/b] Yes. On sliding doors and garage doors the cover is hidden while the door is open and comes back when you close it.
 [b]Do I lose the materials if a door or window is destroyed?[/b] Newspaper is lost. Everything else drops on the ground, unless it burns. If only the glass breaks, everything but newspaper stays up, and those materials can cover an already broken window too.
-[b]Why won't the cover go back down when I click it?[/b] Click the part that is still covered. A click in the hole hits the window behind it. The right-click menu always works.
 [b]Does it work with other mods?[/b] Fitted Sheets, Fitted Barricades and Fence Sheets were tested alongside it and work fine. With Floppy Fabrics covers still block sight, but once a window is broken cardboard sways like cloth too, and covers on open glass doors look like plain sheets.
 
 [h2]➕ Also included[/h2]

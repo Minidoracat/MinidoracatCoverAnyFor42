@@ -36,7 +36,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [h3]Doesn't work on[/h3]
 [list]
 [*] [b]Windows and doors that already have curtains or a sheet[/b]: "Cover Up" is greyed out. Take those down first. Many house windows come with curtains.
-[*] [b]Open sliding doors and garage doors[/b]: close them first.
+[*] [b]Open sliding doors and garage doors[/b]: close them first. Once covered, they open and close as usual.
 [*] [b]Doors with furniture in front[/b]: you must be able to stand on the tile in front of the door. Move the furniture and it works.
 [*] [b]Solid doors[/b]: nothing can see through them when they are closed, so they don't need a cover.
 [*] [b]Fence gates, large double gates, unbreakable windows and garage doors from map mods[/b]: not supported.
@@ -44,7 +44,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [/list]
 === 🧰 Materials and Amounts
 {{img:materials-en.jpg}}
-[i]Newspaper, cardboard, garbage bags, a sheet, a tarp and flags with a corner lifted. They all block sight equally well.[/i]
+[i]Newspaper, cardboard, garbage bags, a sheet, a tarp and flags once they are up. They all block sight equally well.[/i]
 [table]
 [tr][th]Material[/th][th]Per piece[/th][th]When you take it down[/th][th]Notes[/th][/tr]
 [tr][td]Newspaper[/td][td]1 or 2, plus 1 use of tape[/td][td]Lost[/td][td]Any kind of newspaper; the menu calls it "Old Newspaper". Doesn't go on empty window frames, broken windows or barred doors[/td][/tr]
@@ -70,7 +70,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [/table]
 Empty window frames on the map go by the size of the hole, just like windows. On the three-tile-wide windows from Newburbs Tiles, the two ends take 1 each and the middle takes 2; on the tall ones, every piece takes 2. If you are not sure, check the menu: x2 after a material means 2.
 {{img:menu-en.jpg}}
-[i]Top: the x2 after a material means this piece takes 2. Bottom: once covered, lift the cover or take it down under "Window".[/i]
+[i]Top: the x2 after a material means this piece takes 2. Bottom: once covered, peek, lift the cover or take it down under "Window".[/i]
 [h3]What gets used from your inventory[/h3]
 [list]
 [*] [b]Bags count too[/b]: materials and tape in your backpack are used without taking them out.
@@ -107,9 +107,9 @@ Both are in the right-click menu under "Window" or "Door". For empty window fram
 [/list]
 [h3]Lifting and lowering without the menu[/h3]
 [list]
-[*] [b]Keyboard[/b]: stand on the side with the cover, face the door or window and press Shift + the Interact key (E by default).
+[*] [b]Keyboard[/b]: stand on the side with the cover, face the door or window and press Shift + the Interact key (E by default). On the other side of a door, it opens or closes the door instead.
 [*] [b]Mouse, windows[/b]: left-click the cover to lift or lower it. To lower it, click a part that is still covered; a click in the hole hits the window behind it.
-[*] [b]Mouse, doors[/b]: stand on the side with the cover, hold left Shift and click the door.
+[*] [b]Mouse, doors[/b]: stand on the side with the cover, hold left Shift and click the door. On the other side of a door, it opens or closes the door instead.
 [/list]
 === 🧰 Ordinary Sheets Fill the Opening Too
 Sheets you hang the game's own way are now drawn as large as the whole pane instead of a small patch in the middle.
@@ -122,7 +122,7 @@ Sheets you hang the game's own way are now drawn as large as the whole pane inst
 === 🧰 Taking Covers Down and Damage
 [list]
 [*] [b]How[/b]: right-click the covered door or window and pick "Take Down: ..." under "Window" or "Door". For empty window frames it is under "Curtain".
-[*] [b]Same side[/b]: a cover hangs on the side you stood on when you put it up. If you covered a window from indoors, "Peek Outside", "Lift Cover" and "Take Down: ..." only show up while you are indoors.
+[*] [b]Same side[/b]: a cover hangs on the side you stood on when you put it up. If you covered a window from indoors, "Peek Outside", "Lift Cover" and "Take Down: ..." only show up while you are indoors. Doors show them on both sides.
 [*] [b]Too heavy to carry[/b]: "Take Down: ..." is greyed out. If you queue several and become too encumbered partway, the materials drop at your feet.
 [*] [b]Multiplayer[/b]: any player can lift the cover or take it down, no matter who put it up. Whoever takes it down gets the materials.
 [/list]

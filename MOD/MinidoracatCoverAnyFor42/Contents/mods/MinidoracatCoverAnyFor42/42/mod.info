@@ -4,5 +4,5 @@ description=[B42]用報紙、紙板箱、垃圾袋、床單、篷布或旗子遮
 poster=poster.png
 pack=MinidoracatCoverAny
 tiledef=MinidoracatCoverAny_tiles 7432
-modversion=42.23.0-0.2.0
+modversion=42.23.0-0.3.0
 versionMin=42.23.0
