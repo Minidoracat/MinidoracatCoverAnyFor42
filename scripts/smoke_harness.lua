@@ -2851,8 +2851,12 @@ scenario("每一張圖塊都指定了深度圖，方向也對；深度圖自己�
     for _, group in ipairs({ "swing", "north", "west" }) do -- 門的槽位也畫真的床單，8 張都要
         for i = 0, 511 do want["MinidoracatCoverAny_" .. group .. "_" .. i] = i % 4 end
     end
-    for i = 0, 431 do want["MinidoracatCoverAny_wood_" .. i] = i // 12 % 4 + 4 end -- 木板釘在布前面，另外 4 張
-    for i = 0, 215 do want["MinidoracatCoverAny_metal_" .. i] = i // 6 % 4 + 4 end
+    for name, each in pairs({ wood = 12, metal = 6 }) do -- 西、北的木板釘在布前面，旋轉門（第 8 種開口）的再近一點，另外 4 張
+        for i = 0, each * 36 - 1 do
+            local face = i // each % 4
+            want["MinidoracatCoverAny_" .. name .. "_" .. i] = face % 2 == 1 and face or face + 4 + (i // each // 4 == 7 and 1 or 0)
+        end
+    end
     for line in io.lines(DEPTH) do
         local tile, other = line:match("^%s*(%S+)%s*=%s*(%S-),?%s*$")
         if tile and tile ~= "VERSION" then
@@ -4594,6 +4598,13 @@ scenario("連線：這台負責的殭屍捶到木板才回報", function()
     W.tick(30, 100)
     n, rows = reported()
     check(n == 300 and rows == 300, "三百隻一起捶：一隻都不漏")
+    z.thumps = w
+    swing(W, z, 5)
+    outside.sq:transmitRemoveItemFromSquare(outside)
+    W.board(10, 9, "S")
+    swing(W, z)
+    W.tick(30, 100)
+    same(reported(), 1, "送出前那塊拆掉、換了新的：只報打在新的上面的 1 下")
     -- 伺服器說它不做
     swing(W, z)
     W.fire("OnServerCommand", "Other", "unshared", {}); W.fire("OnServerCommand", "MinidoracatCoverAny", "other", {})
@@ -4658,8 +4669,12 @@ scenario("連線：殭屍打木板的傷由伺服器扣", function()
     thumps(W, owner, row(2), "peeked"); W.fire("OnClientCommand", "Other", "thumps", owner, row(2))
     for _, args in ipairs({ {}, { 5 }, { { id = z.id } } }) do thumps(W, owner, args) end
     thumps(W, owner, nil)
-    for _, f in ipairs({ { id = "1" }, { id = 99 }, { x = 0 / 0 }, { x = 1 / 0 }, { x = 10.5 }, { y = 8 }, { z = 2 }, { dir = "N" }, { dir = 5 },
-        { n = 0 }, { n = -3 }, { n = 1.5 }, { n = 0 / 0 }, { n = "2" } }) do thumps(W, owner, row(1, f)) end
+    settle(W)
+    for i, f in ipairs({ { id = "1" }, { id = 99 }, { x = 0 / 0 }, { x = 1 / 0 }, { x = 10.5 }, { y = 8 }, { z = 2 }, { dir = "N" }, { dir = 5 },
+        { n = 0 }, { n = -3 }, { n = 1.5 }, { n = 0 / 0 }, { n = "2" } }) do
+        thumps(W, owner, row(1, f))
+        if i % 5 == 0 then settle(W) end -- 分批送：一起送的，第 9 份起是被份數上限擋掉的，不是因為寫錯
+    end
     settle(W)
     same(b.hits, 6, "別的指令、亂寫的、那裡沒有木板：都不算，也不出錯")
     local far = W.board(20, 9, "S")

@@ -73,6 +73,11 @@ local function finish()
     -- 進遊戲第一格先送一份空的，問伺服器有沒有在做。不能看自己的沙盒：管理員玩到一半改過的話，要等重新啟動才算數
     if asked and (#hits == 0 or math.abs(getTimestampMs() - first) < SEND) then return end
     asked = true
+    for b, list in pairs(rows) do -- 送出前就拆掉或打光的不報，不然同一個位置新釘的會替它挨打
+        if b:getObjectIndex() < 0 then
+            for _, row in pairs(list) do row.n = 0 end
+        end
+    end
     sendClientCommand(M.KEY, "thumps", hits)
     hits, rows = {}, {}
 end

@@ -49,7 +49,10 @@ SLOTS = 64                                       # 每種門同時能換圖的�
 # 斜 1.75 階，減掉一格本來就差的 63.75 剛好是整數，每個像素都差一樣多（東、南不排深度，不用斜）。
 # 西、北還要比護牆板近至少 1 階（walls_detailing_01_80、81，它比牆面近 9 階），一樣近的話布的下緣會一點一點露出牆板：西邊從量到的 24.95 再近 1 階
 PLANES = ((23.95, 25.7, 1), (-126.9, -126.9, 1), (191.5, 193.25, -1), (40.7, 40.7, -1))
-PLANES += tuple((a - 8 * (k % 2 == 0), b - 8 * (k % 2 == 0), way) for k, (a, b, way) in enumerate(PLANES))     # 西、北的木板釘在布的前面，近 8 階
+# 西、北的木板釘在布的前面，近 8 階。旋轉門的布是模型、有厚度，同一面有木板時引擎還會把它往屋裡推 0.07 格（IsoDoor.java:529-532），所以門的木板近 20 階：
+# 蓋著的布整塊在木板後面，掀開收成一束的只露一點；近 24 階時人貼著門站也還沒被木板蓋住（coverany-pd1near、pd2near）。
+# 順序：西、西邊的門、北、北邊的門；東、南的木板不排深度，用布的那兩張
+PLANES += tuple((a - near, b - near, way) for a, b, way in PLANES[::2] for near in (8, 20))
 # 報紙透一點暖光；床單和旗子不寫，用引擎給窗簾的預設；其他全黑（LightingJNI.java:672-701）
 LIGHT = dict(**dict.fromkeys(("news", "newsb", "newsc"), dict(LightFilterIntensity="55", LightFilterR="210", LightFilterG="190", LightFilterB="150")),
              **dict.fromkeys(("card", "cardb", "cardc", "cardlarge", "cardtorn", "cardtornb", "bag", "tarp", "tarpbio"), dict(LightFilterIntensity="0")), sheet={}, flagus={}, flagky={}, fit={})
@@ -135,6 +138,12 @@ def trim(name, im, ox, oy):
     return name, im.crop(box), ox + box[0], oy + box[1], im.size
 
 
+def board_plane(side):
+    """第幾個開口的哪一面（圖塊裡的順序）→ 木板用哪一張深度圖"""
+    hole, face = divmod(side, 4)
+    return face if face % 2 else face + 4 + (list(BOARDS)[hole] == "door")
+
+
 def depth_sheet():
     y, x = np.mgrid[0:256, 0:128] + .5
     d = np.hstack([a + (b - a) * way * (64 - x) / 64 + way * x * 170 / 128 + y * 170 / 256 for a, b, way in PLANES]).clip(1, 255).astype("uint8")
@@ -206,7 +215,7 @@ def build():
         f"        tile\n        {{\n            xy = {i % 8}x{i // 8},\n\n            properties\n            {{\n                {('OpaquePixelsOnly', 'Translucent')[i // k % 2]} = true,\n            }}\n        }}\n" for i in range(c))) for m, c, k in shown) + "}\n")
     os.makedirs(COMMON + "/depthmaps", exist_ok=True); depth_sheet().save(f"{COMMON}/depthmaps/DEPTH_{NAME}_depth.png", optimize=True)
     # 槽位 8 張都要：別的 MOD 的推拉門打開時，原版會改畫另一個方向的床單（IsoDoor.java:303-477）
-    depth = [f"    {NAME}_{m}_{i} = {NAME}_depth_{i // k % 4 + (4 if m in boards else 0)},\n" for m, c, k in (*shown, *((k, n, 1) for k in ("swing", "north", "west"))) for i in range(c)]
+    depth = [f"    {NAME}_{m}_{i} = {NAME}_depth_{board_plane(i // k) if m in boards else i // k % 4},\n" for m, c, k in (*shown, *((k, n, 1) for k in ("swing", "north", "west"))) for i in range(c)]
     text(COMMON + "/tileDepthTextureAssignments.txt", "tileDepthTextureAssignments\n{\n    VERSION = 1,\n\n" + "".join(depth) + "}\n")
     # 槽位平常是原版床單的模型；位置、角度、大小照原版 fixtures_windows_curtains_01_16～23
     text(COMMON + "/spriteModels.txt", "spriteModel\n{\n    VERSION = 1,\n\n" + tileset_block(f"{NAME}_swing", (
