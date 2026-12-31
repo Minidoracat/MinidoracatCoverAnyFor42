@@ -102,6 +102,7 @@ local function sweep(now)
             M.board(o:getBarricadeOnOppositeSquare())
         else
             remove(openings, cursor)
+            cursor = cursor - 1 -- 最後一扇搬到這個位置了，接著就問它
         end
     end
 end

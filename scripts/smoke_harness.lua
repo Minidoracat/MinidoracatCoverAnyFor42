@@ -3880,6 +3880,16 @@ scenario("木板：單機自己釘的當場換；引擎偷偷釘的（避難屋�
     local c = W.board(10, 10, "N")
     W.tick(90, 33)
     same(c.spr.name, nailed("small", "N", 1, 0), "一秒只畫 30 格的電腦也是 3 秒內")
+    local slow = 0
+    for round = 1, 4 do -- 輪到第幾扇的時候卸掉，每次不一樣
+        local far, late = {}, {}
+        for i = 1, 100 do far[i] = W.window(round * 1000 + i, 10, "N").sq; load(W, round * 1000 + i, 10) end
+        for i = 1, 20 do W.window(round * 1000 + 200 + i, 10, "N"); load(W, round * 1000 + 200 + i, 10); late[i] = W.board(round * 1000 + 200 + i, 10, "N") end
+        for _, s in ipairs(far) do s.gone = true end
+        W.tick(30, 100)
+        for _, o in ipairs(late) do if o.spr.name ~= nailed("small", "N", 1, 0) then slow = slow + 1 end end
+    end
+    same(slow, 0, "走遠了，一次卸掉 100 扇門窗：剩下的還是 3 秒內輪到")
     w.sq.gone, d.sq.gone = true, true
     W.tick(400, 16)
     d.getBarricadeOnSameSquare = function() error("還在問已經卸載的門") end
@@ -4154,7 +4164,7 @@ scenario("連線：殭屍打木板的傷由伺服器扣", function()
     local weak = setmetatable({ W.zombie(10, 9, { owner = owner }) }, { __mode = "v" })
     bang(W, weak[1], b)
     table.remove(W.zombies) -- 世界上沒有牠了
-    W.tick(110, 100)
+    W.tick(120, 100)
     collectgarbage()
     same(weak[1], nil, "忘了就是真的放掉，不然伺服器開越久佔越多")
     bang(W, z, b); send(row(1))
@@ -4186,9 +4196,10 @@ scenario("連線：伺服器只認負責那隻殭屍的人，一隻一秒最多�
     local owner, mate, stranger = W.player(10, 5), W.player(10, 5), W.player(10, 5)
     owner.online, mate.online, stranger.online = 8, 11, 12 -- 第三條連線的第一、第四個人，第四條連線
     local z = W.zombie(10, 9, { owner = owner })
+    local called -- 回報裡寫的編號，和那隻現在的不一樣才給
     local function took(who, ...) -- 這個人說捶了幾下（一筆一個數），半秒後扣了幾下
         local rows = {}
-        for i, n in ipairs({ ... }) do rows[i] = { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = n } end
+        for i, n in ipairs({ ... }) do rows[i] = { id = called or z.id, x = 10, y = 9, z = 0, dir = "S", n = n } end
         b.metal, b.hits = 5000, 0
         thumps(W, who, rows)
         settle(W)
@@ -4201,10 +4212,16 @@ scenario("連線：伺服器只認負責那隻殭屍的人，一隻一秒最多�
     same(took(mate, 1), 1, "分割畫面：同一條連線的另一個人代送，也算")
     W.tick(60, 100)
     local n = took(owner, 5000)
-    check(n >= 8 and n <= 10, "一次說 5000 下：最多算前 5 秒的份，10 下（算了 " .. n .. " 下）")
+    check(n >= 9 and n <= 10, "一次說 5000 下：最多算前 5 秒的份，10 下（算了 " .. n .. " 下）")
     for _ = 1, 300 do bang(W, z, b) end
     same(took(owner, 5000), 1, "再送、灌 300 個假的聲音：只有剛過去那半秒的 1 下")
     same(took(owner, -5000, 5000), 1, "先報負的，想把用掉的要回來：沒有用")
+    W.speed = -1
+    W.tick(40, 100)
+    W.speed = math.huge
+    W.tick(1)
+    W.speed = nil
+    same(took(owner, 5000), 1, "主機的時鐘往回調，引擎算出負的、接著無限大的時間：當作沒過")
     n = 0
     for _ = 1, 40 do n = n + took(owner, 5000) end
     same(n, 40, "一直這樣送 20 秒：就是一秒 2 下")
@@ -4213,13 +4230,30 @@ scenario("連線：伺服器只認負責那隻殭屍的人，一隻一秒最多�
     check(n >= 99 and n <= 101, "大家都睡著、時間快轉 100 倍：半秒可以算 100 下（算了 " .. n .. " 下）")
     W.speed = nil
     same(took(owner, 5000), 1, "快轉完，回到一秒 2 下")
-    -- 連線卡住：10 秒的回報擠在一起到，照自然的速度（一秒 0.7 下）捶的都要算
+    W.tick(60, 100)
+    W.speed = 100
+    bang(W, z, b)
+    W.tick(20, 100)
+    W.speed = nil
+    W.tick(10, 100)
+    same(took(owner, 300), 300, "快轉時捶的 300 下，醒來一秒後才報到：照算")
+    n = 0
+    for i = 1, 8 do -- 伺服器忙，一格不是剛好 0.1 秒
+        W.tick(40 + i, 140)
+        bang(W, z, b)
+        b.hits = 0
+        thumps(W, owner, { { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = 5000 } })
+        W.tick(4, 140)
+        n = math.max(n, b.hits)
+    end
+    check(n >= 9 and n <= 10, "醒來超過 5 秒、伺服器一格 0.14 秒：一樣最多 10 下（算了 " .. n .. " 下）")
+    -- 連線卡住：10 秒的回報擠在一起到，照最快的捶法（一秒 0.8 下）捶的都要算
     W.tick(100, 100)
     bang(W, z, b)
     b.hits = 0
-    for _ = 1, 7 do thumps(W, owner, { { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = 1 } }) end
+    for _ = 1, 8 do thumps(W, owner, { { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = 1 } }) end
     settle(W)
-    same(b.hits, 7, "10 秒份擠在一起到：一下都沒少")
+    same(b.hits, 8, "10 秒份擠在一起到：一下都沒少")
     -- 換人負責
     W.tick(60, 100)
     z.owner = stranger
@@ -4247,6 +4281,35 @@ scenario("連線：伺服器只認負責那隻殭屍的人，一隻一秒最多�
     bang(W, z, b)
     same(took(newcomer, 1), 0, "編號給了另一隻：以前是誰負責的不算")
     same(took(owner, 1), 1, "照現在這隻的算")
+    -- 剛被打死，最後那份回報才到：編號已經沒了
+    local function heard() -- 新的一隻，捶了一下
+        z = W.zombie(10, 9, { owner = owner })
+        called = z.id
+        bang(W, z, b)
+    end
+    heard()
+    z.dead, z.id = true, -1
+    same(took(owner, 2), 2, "死前捶的兩下：照算")
+    called = -1
+    same(took(owner, 1), 0, "說的是沒有編號的那隻：不算")
+    heard()
+    z.dead, z.id = true, -1
+    W.tick(50, 100)
+    same(took(owner, 2), 0, "死了超過 5 秒：物件可能已經是別隻了，不算")
+    heard()
+    z.id = 9999
+    same(took(owner, 2), 0, "離開地圖，物件馬上變成旁邊的另一隻：不能拿舊編號來報")
+    bang(W, z, b)
+    called = nil
+    same(took(owner, 2), 2, "照牠現在的編號報才算")
+    n = 0
+    for _ = 1, 10 do -- 清掉舊紀錄的時間每次都不一樣
+        heard()
+        W.tick(98, 100)
+        n = n + took(owner, 1)
+        W.tick(1, 100)
+    end
+    same(n, 10, "最後一聲之後 9.8 秒才收到：等那半秒的時候不能先把牠忘了")
     return W
 end)
 
@@ -4284,13 +4347,13 @@ scenario("連線：好幾隻一起打，結果和一下一下打完全一樣", f
     local seed = 7
     local function rand(n) seed = (seed * 1103515245 + 12345) % 2147483648; return seed // 65536 % n + 1 end
     local W
-    for strength = 1, 5 do -- 第五種：開機時選「弱」，玩到一半改成「強」，已經在場的還是 1 點
+    for strength = 1, 6 do -- 第五種：開機時選「弱」，玩到一半改成「強」，已經在場的還是 1 點。第六種：改成「強」，還沒人回報又改回來
         W = world("server")
         W.sameMs, W.speed = true, 1000
-        SandboxVars.ZombieLore.Strength = math.min(strength, 3)
-        if strength == 4 then SandboxVars.ZombieLore.Strength = 4 end
-        W.fire("OnServerStarted")
-        if strength == 5 then SandboxVars.ZombieLore.Strength = 1 end
+        for _, option in ipairs(({ { 1 }, { 2 }, { 3 }, { 4 }, { 3, 1 }, { 3, 1, 3 } })[strength]) do
+            SandboxVars.ZombieLore.Strength = option
+            W.tick()
+        end
         local owner, wrong = W.player(10, 5), {}
         for case = 1, 60 do
             local x = case * 10
@@ -4303,7 +4366,7 @@ scenario("連線：好幾隻一起打，結果和一下一下打完全一樣", f
             local rows = {}
             for i = 1, 3 do
                 local z = W.zombie(x, 9, { owner = owner })
-                z.strength = ({ 5, 3, 1, rand(4), i == 1 and 1 or 5 })[strength]
+                z.strength = ({ 5, 3, 1, rand(4), i == 1 and 1 or 5, i == 2 and 5 or 1 })[strength]
                 local n = rand(12)
                 rows[i] = { id = z.id, x = x, y = 9, z = 0, dir = "S", n = n }
                 bang(W, z, b)
