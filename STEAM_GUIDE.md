@@ -211,6 +211,12 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [*] 和 Fitted Sheets、Fitted Barricades、Fence Sheets 一起裝，單人和多人都測過，都正常。
 [*] Project Viewpoint 和 Floppy Fabrics 見〈已知限制〉。
 [/list]
+[h3]會不會變慢？[/h3]
+[list]
+[*] 單人遊戲測過：附近貼了 560 片遮布，每秒畫面數和不裝這個 MOD 量不出差別。
+[*] 連線多人還沒有量過。
+[*] 這是在 AMD 9950X3D 加 RTX 4090 上量的，換一台電腦數字會不同。
+[/list]
 [h3]移除 MOD 會怎樣？[/h3]
 [list]
 [*] 遮布會變成遊戲原本的窗簾和床單，照樣擋視線，但拆下來只剩一張床單。想拿回材料，移除前先撕下來。

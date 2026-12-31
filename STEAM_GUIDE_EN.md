@@ -211,6 +211,12 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [*] Fitted Sheets, Fitted Barricades and Fence Sheets were tested alongside it in single player and multiplayer, and all work fine.
 [*] For Project Viewpoint and Floppy Fabrics, see "Known Limits".
 [/list]
+[h3]Will it slow my game down?[/h3]
+[list]
+[*] Tested in single player: with 560 covers up nearby, I couldn't measure any difference in frame rate compared to playing without this mod.
+[*] I haven't measured multiplayer yet.
+[*] That was on an AMD 9950X3D and an RTX 4090. Your numbers will be different on another PC.
+[/list]
 [h3]What happens if I remove the mod?[/h3]
 [list]
 [*] Covers turn into the game's own curtains and sheets. They still block sight, but you only get one sheet when you take one down. To get your materials back, take the covers down before you remove the mod.
