@@ -24,7 +24,7 @@ local STEPS = 2 -- 撥開有幾格（scripts/covers/gap.py）
 
 -- 花樣照位置算，不寫進存檔：每個人看到的一樣，重進遊戲也不變。回傳哪一套圖、那一套的哪一款（0、1）。
 -- 款式分兩堆（1、3、5 與 2、4、6），沿著牆輪流各出一堆，出之前先洗牌：六款的往後三扇都不同款，四款的往後兩扇，只有兩款的就是輪流。
--- 西牆、樓上各挪兩扇，牆角兩邊、上下兩扇才不會剛好同款
+-- 西牆、樓上各挪兩扇，牆角兩邊、上下兩扇才不會剛好同款；只有兩款的照舊版，還是會同款
 local FIT = { art = "fit" }
 local function mod(a, b) return a - math.floor(a / b) * b end -- Kahlua 的 % 遇到負數會回負的（KahluaThread.java:1044-1050），地圖往西、往北可以是負的
 local function pick(info, o)
@@ -43,7 +43,7 @@ end
 -- 存檔只寫圖塊編號（IsoObject.java:1105-1114、IsoCurtain.java:146-151）。讓我們的圖塊「對外報」原版窗簾的編號，
 -- 單機存進去的就是原版窗簾，拿掉 MOD 也讀得回來；查編號時仍然對到原版那張
 Events.OnLoadedTileDefinitions.Add(function(manager)
-    local map, ok = IsoSpriteManager.instance:getNamedMap(), true
+    local map, ok = IsoSpriteManager.instance:getNamedMap(), getTexture(TILE .. "blank") ~= nil -- 圖包是舊的就沒有這張，門等讀圖時沒東西可畫，右鍵選單會斷掉
     local function report(name, n) -- 有一張沒對到就都不換圖：寫進存檔的會是我們的編號，拿掉 MOD 讀不回來
         if not ok then return end
         local ours, vanilla = getSprite(name), getSprite(M.CURTAIN .. n)

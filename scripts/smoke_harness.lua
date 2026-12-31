@@ -205,7 +205,7 @@ local function world(mode, sandbox, firstPerson, before)
     } end }
     -- 圖包裡的圖第一次問才開始讀；W.slow＝還沒讀好的有哪些（比對名字）
     getTexture = function(n)
-        if W.noArt then return nil end
+        if W.noArt or n == W.lost then return nil end
         return { splitIcon = function() return "icon:" .. n end, isReady = function() return not (W.slow and n:find(W.slow)) end, isFailure = function() return false end }
     end
     W.preloaded = {}
@@ -2347,6 +2347,20 @@ scenario("長相：門的槽位", function()
     W.slow = nil
     W.tick()
     check(late:getCurtainSprite().art:find("^MinidoracatCoverAny_door_tarp_") and W.sent.redraw > drawn, "讀好就換")
+    M.lift(late, 1)
+    check(late:getCurtainSprite().art:find("^MinidoracatCoverAny_door_tarp_%d+_1$"), "窺視：撥開的那張")
+    tear(W.player(22, 10, FULL), late)
+    W.slow = "door_news"
+    M.hang(W.player(22, 10, FULL), late, "news")
+    W.tick()
+    drawn = W.sent.redraw
+    W.tick(3)
+    check(late:getCurtainSprite().art == "MinidoracatCoverAny_blank" and W.sent.redraw == drawn, "還在撥開就換成有好幾款的報紙，圖還沒讀：一樣先空著")
+    W.slow = nil
+    W.tick()
+    check(late:getCurtainSprite().art:find("^MinidoracatCoverAny_door_news[bc]?_%d+_1$"), "讀好就換，還是撥開的")
+    M.lift(late, nil)
+    check(late:getCurtainSprite().art:find("^MinidoracatCoverAny_door_news[bc]?_%d+$"), "看完蓋回去")
     -- 原版的門先掛原版床單，走進來時也要先鎖好
     local old = W.door(18, 10, "N", GLASS, { sheet = true })
     W.fire("LoadGridsquare", old.sq)
@@ -2883,6 +2897,14 @@ scenario("圖塊編號沒對好：一張都不換圖", function()
     W.tick(3)
     same(w:HasCurtains().spr.name, CURTAIN .. "40", "看起來是原版窗簾")
     check(table.concat(W.logs, "\n"):find("tiles are missing", 1, true), "log 有寫")
+
+    W = world("sp")
+    W.lost = "MinidoracatCoverAny_blank"
+    W.fire("OnLoadedTileDefinitions", {})
+    w = W.window(10, 10, "W")
+    check(W.M.hang(W.player(10, 10, FULL), w, "card"), "貼得上")
+    W.tick(3)
+    same(w:HasCurtains().spr.name, CURTAIN .. "40", "圖包少了空白那張：也不換圖")
     return W
 end)
 
@@ -4334,6 +4356,45 @@ scenario("木板：單機自己釘的當場換；引擎偷偷釘的（避難屋�
     return W
 end)
 
+scenario("木板：同一扇又貼布，各畫各的", function()
+    local W = world("sp")
+    local M = W.M
+    for i, o in ipairs({ W.window(10, 10, "N"), W.door(20, 10, "N", GLASS) }) do
+        local x, hole, chr = i * 10, i == 1 and "small" or "door", W.player(i * 10, 10, FULL)
+        local function cloth()
+            local c = i == 1 and o:HasCurtains() or o
+            return c, i == 1 and c.spr.name or W.models[tonumber(o:getCurtainSprite().name:match("(%d+)$"))]
+        end
+        check(M.hang(chr, o, "news"), "先貼布")
+        local b = W.board(x, 10, "N", { planks = { 1000, 700 } })
+        load(W, x, 10)
+        W.tick()
+        local c, plain = cloth()
+        check(plain:find("_news[bc]?_?%d+$"), "布是報紙：" .. plain)
+        same(b.spr.name, nailed(hole, "N", 2, 1), "木板是裂了的兩片")
+        M.lift(c, 1)
+        check(select(2, cloth()) ~= plain, "窺視：布撥開")
+        same(b.spr.name, nailed(hole, "N", 2, 1), "木板沒變")
+        M.lift(c, nil)
+        same(select(2, cloth()), plain, "蓋回去")
+        b:Damage(700)
+        W.tick(1, 1)
+        same(b.spr.name, nailed(hole, "N", 1, 0), "打掉一片")
+        b.sq:transmitRemoveItemFromSquare(b)
+        W.tick(4)
+        same(select(2, cloth()), plain, "木板打光了，布還是原樣")
+        b = W.board(x, 10, "N")
+        load(W, x, 10)
+        tear(chr, (cloth()))
+        W.tick()
+        same(b.spr.name, nailed(hole, "N", 1, 0), "撕掉布，木板還在")
+        check(M.hang(chr, o, "card"), "有木板也貼得上")
+        W.tick()
+        check(select(2, cloth()):find("_card[bc]?_?%d+$") and b.spr.name == nailed(hole, "N", 1, 0), "後貼的布也是對的那張")
+    end
+    return W
+end)
+
 scenario("木板：不歸我們畫的不動", function()
     local W = world("sp")
     W.door(10, 10, "N", "fixtures_doors_fences_01_4")
@@ -4601,9 +4662,9 @@ scenario("連線：殭屍打木板的傷由伺服器扣", function()
         { n = 0 }, { n = -3 }, { n = 1.5 }, { n = 0 / 0 }, { n = "2" } }) do thumps(W, owner, row(1, f)) end
     settle(W)
     same(b.hits, 6, "別的指令、亂寫的、那裡沒有木板：都不算，也不出錯")
-    W.board(20, 9, "S")
+    local far = W.board(20, 9, "S")
     send(row(1, { x = 20 }))
-    same(b.hits, 6, "牠離那塊木板 10 格：不算")
+    check(b.hits == 6 and not far.hits, "牠離那塊木板 10 格：不算")
     z.x, z.y = 12, 7.5
     send(row(1))
     same(b.hits, 7, "伺服器知道的位置慢了一點：照算")
@@ -4654,6 +4715,14 @@ scenario("連線：殭屍打木板的傷由伺服器扣", function()
     bang(W, z, b)
     send(row(3))
     check(one.hits == 3 and not two.hits, "同一邊有兩塊：打第一塊")
+    -- 回報收到以後、還沒算的半秒裡，那塊被拆掉換了新的
+    thumps(W, owner, row(5))
+    W.tick(2, 100)
+    one.sq:transmitRemoveItemFromSquare(one)
+    settle(W)
+    check(one.hits == 3 and not two.hits, "打的那塊已經拆掉：不算到另一塊上")
+    send(row(2))
+    same(two.hits, 2, "之後打的才算")
     return W
 end)
 
@@ -4685,7 +4754,7 @@ scenario("連線：伺服器只認負責那隻殭屍的人，一隻一秒最多�
     same(took(owner, 5000), 1, "再送、灌 300 個假的聲音：只有剛過去那半秒的 1 下")
     same(took(owner, -5000, 5000), 1, "先報負的，想把用掉的要回來：沒有用")
     local n = 0
-    for _ = 1, 40 do n = n + took(owner, 5000) end
+    for _ = 1, 40 do bang(W, z, b); n = n + took(owner, 5000) end
     same(n, 40, "一直這樣送 20 秒：就是一秒 2 下")
     -- 主機的時鐘被往回調：引擎估的畫面快慢會先變負的，再經過零、變得很大
     W.adjust(-60000)
@@ -4731,6 +4800,23 @@ scenario("連線：伺服器只認負責那隻殭屍的人，一隻一秒最多�
     for _ = 1, 8 do thumps(W, owner, { { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = 1 } }) end
     settle(W)
     same(b.hits, 8, "10 秒份擠在一起到：一下都沒少")
+    -- 灌一大堆回報：同一條連線最多等 8 份，不擋別人的
+    W.speed = 3
+    W.tick(1, 100)
+    b.hits = 0
+    for _ = 1, 300 do thumps(W, owner, { { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = 1 } }) end
+    local theirs = W.zombie(10, 9, { owner = stranger })
+    bang(W, theirs, b)
+    thumps(W, stranger, { { id = theirs.id, x = 10, y = 9, z = 0, dir = "S", n = 100 } })
+    settle(W)
+    same(b.hits, 108, "半秒灌 300 份：只看 8 份，別人的照算")
+    W.speed = nil
+    W.tick(100, 100)
+    bang(W, z, b)
+    b.hits = 0
+    for _ = 1, 4 do W.tick(40, 100); thumps(W, owner, { { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = 1 } }); settle(W) end
+    same(b.hits, 2, "只聽到牠捶一次就一直報：10 秒後不算。伺服器自己扣的那幾下不能當成又聽到")
+    bang(W, z, b)
     -- 換人負責
     W.tick(60, 100)
     z.owner = stranger

@@ -18,10 +18,12 @@ local SETTLE = 5000  -- 毫秒：停手這麼久以後，把木板原樣再送�
 local BODY = 5000    -- 毫秒：殭屍被打死以後，引擎隔這麼久才把牠的物件拿去當別隻用（VirtualZombieManager.java:141）
 local HARDEST = 5    -- 點：捶一下最多扣這麼多，沙盒的殭屍力氣選「強」的時候
 local RANDOM = 4     -- 沙盒的殭屍力氣選「隨機」：每隻是 1～4 點
+local QUEUE = 8      -- 一台電腦最多幾份回報在等。正常 1.5 秒一份、半秒就算掉；卡住再一起送到的，超過 SPAN 的本來就不算
 
 local on = false     -- 這一場有沒有在做
 local heard = {}     -- 殭屍編號 → { z = 那隻, at = 上次聽到的時間, by = { 玩家 → 那隻歸他管時，上次聽到的時間 }, paid = 算到什麼時候, died = 被打死的時間 }
 local waiting = {}   -- 收到、還沒算的回報
+local striking = false -- 正在扣：這時的聲音是引擎替伺服器自己這幾下發的（IsoBarricade.java:378），不能當成聽到牠在捶
 local struck = {}    -- 木板 → 上次扣的時間
 local rushed         -- 上次在快轉的時間
 local born, mixed    -- 開機時的殭屍力氣；每隻力氣可能不一樣＝true
@@ -29,9 +31,8 @@ local born, mixed    -- 開機時的殭屍力氣；每隻力氣可能不一樣�
 -- 回報裡只有殭屍的編號。每捶一下，電腦還會送來一個原版的聲音，裡面就有那隻殭屍（IsoBarricade.java:378、WorldSoundManager.java:191-197）。
 -- 聲音只拿來認是哪隻、歸誰管，不能拿來數幾下：看得到的電腦都會送，一下會聽到好幾聲，伺服器也不驗真假（WorldSoundPacket.java:111-114）
 Events.OnWorldSound.Add(function(_, _, _, radius, volume, source)
-    if not on or radius ~= 20 or volume ~= 20 or not instanceof(source, "IsoZombie") then return end
+    if not on or striking or radius ~= 20 or volume ~= 20 or not instanceof(source, "IsoZombie") then return end
     local id, now, owner = source:getOnlineID(), clock(), source:getOwnerPlayer()
-    if id == -1 then return end -- 已經死了：補扣牠最後那幾下的時候，引擎自己發的
     local h = heard[id]
     if not h or h.z ~= source then -- 死了的編號會給別隻用
         h = { z = source, by = {}, paid = now - SPAN }
@@ -104,14 +105,12 @@ end
 -- 負責的人還是可以把捶別的東西的下數改算到旁邊的木板上
 local function take(report)
     local now, blows = clock(), {}
-    for i = 1, MOST do
-        local hit = report.hits[i]
-        if type(hit) ~= "table" then break end
-        local h = M.whole(hit, "id", "x", "y", "z", "n") and heard[hit.id]
+    for _, hit in ipairs(report.hits) do
+        local b = hit.board
+        local h = M.alive(b) and heard[hit.id]
         if h and hit.n > 0 and owned(h, hit.id, report, now)
             and math.abs(h.z:getX() - hit.x - 0.5) <= REACH and math.abs(h.z:getY() - hit.y - 0.5) <= REACH and math.abs(h.z:getZ() - hit.z) <= 1 then
-            local b = boardAt(hit)
-            local n = b and afford(h, hit.n, now) or 0
+            local n = afford(h, hit.n, now)
             if n > 0 then
                 local list = blows[b] or {}
                 blows[b] = list
@@ -134,8 +133,21 @@ Events.OnClientCommand.Add(function(module, command, player, args)
     -- 分割畫面最多四個人共用一條連線，編號連在一起（GameServer.java:2596、2608）。記人、不記編號：有人離線，編號馬上會給下一個進來的
     local first, from = player:getOnlineID(), {}
     first = first - first % 4
+    local queued = 0
+    for _, report in ipairs(waiting) do
+        if report.first == first then queued = queued + 1 end
+    end
+    if queued >= QUEUE then return end
     for id = first, first + 3 do from[#from + 1] = getPlayerByOnlineID(id) end
-    waiting[#waiting + 1] = { at = clock(), from = from, hits = args }
+    -- 是哪一塊收到就認好：等著算的半秒裡可能拆了又釘，不能算到新的那塊上
+    local hits = {}
+    for i = 1, MOST do
+        local hit = args[i]
+        if type(hit) ~= "table" then break end
+        hit.board = M.whole(hit, "id", "x", "y", "z", "n") and boardAt(hit) or nil
+        if hit.board then hits[#hits + 1] = hit end
+    end
+    waiting[#waiting + 1] = { at = clock(), first = first, from = from, hits = hits }
 end)
 
 -- 做不做在開機時決定，管理員玩到一半改開關，要重新啟動才算數。不做的時候各扣各的，有人的畫面上可能已經少了幾塊木板，這時換成由伺服器叫大家刪，
@@ -158,7 +170,9 @@ Events.OnTick.Add(function()
     if time:getTimeDelta() * 60 / time:getUnmoddedMultiplier() > 1.01 then rushed = now end
     born = born or power
     mixed = mixed or power == RANDOM or power ~= born -- 開機後改過，改回來也一樣：每隻的力氣在出現時就定了（IsoZombie.java:3839-3852）
+    striking = true
     while waiting[1] and now - waiting[1].at >= WAIT do take(table.remove(waiting, 1)) end
+    striking = false
     if now - looked < 1000 then return end
     looked = now
     local recent, fresh = {}, {}

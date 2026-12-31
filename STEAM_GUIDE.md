@@ -1,7 +1,7 @@
 <!-- 指南網址：https://steamcommunity.com/sharedfiles/filedetails/?id=3864397184 -->
 <!-- Steam 指南稿源（繁中）：MOD 的完整說明以本指南為準，簡介只放摘要。格式、版面與同步方式見 pz-family-docs/release.md「完整說明：Steam 指南」 -->
 <!-- 標題：📖 Minidoracat Cover Any Door & Window MOD 完整說明：材料、操作與設定 -->
-<!-- 摘要：用報紙、紙箱、垃圾袋、床單、篷布或旗子遮住門和窗，殭屍看不到裡面的你。這份圖文說明寫了哪些門窗能遮、各要幾份材料、生化警示篷布怎麼做、怎麼一次貼完整排、怎麼偷看外面不被發現、撕下或被打壞時拿回什麼，還有沙盒選項與預設值、已知限制。 -->
+<!-- 摘要：用報紙、紙箱、垃圾袋、床單、篷布或旗子遮住門和窗，殭屍看不到裡面的你。這份圖文說明寫了哪些門窗能遮、各要幾份材料、生化警示篷布怎麼做、怎麼一次貼完整排、怎麼偷看外面不被發現、撕下或被打壞時拿回什麼、釘上去的木板怎麼看出快破了，還有沙盒選項與預設值、已知限制。 -->
 === 🚀 快速上手
 [b]English version:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864397209]Minidoracat Cover Any Door & Window Mod Guide[/url]
 
@@ -44,7 +44,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [/list]
 === 🧰 材料與份數
 {{img:materials-zh.jpg}}
-[i]報紙、紙箱、垃圾袋、床單、篷布、旗子貼好的樣子，擋視線的效果都一樣。[/i]
+[i]上排：報紙和紙箱（各兩款）、大紙箱、破爛的紙箱。下排：垃圾袋、床單、篷布、生化警示篷布、兩種旗子。擋視線的效果都一樣。[/i]
 [table]
 [tr][th]材料[/th][th]每片用量[/th][th]撕下來[/th][th]注意[/th][/tr]
 [tr][td]報紙[/td][td]1 或 2 份，加 1 格膠帶；或用水貼，見下面[/td][td]沒了[/td][td]哪一種報紙都行。空窗框、破掉的窗、鐵柵門和鐵絲網門不能貼[/td][/tr]

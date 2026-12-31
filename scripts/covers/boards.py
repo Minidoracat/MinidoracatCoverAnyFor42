@@ -3,7 +3,7 @@
     "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -t 8 --factory-startup --python scripts/covers/boards.py [-- 開口…] [樣子=w10,m0] [方向=NS]
 
 一種開口約 45 秒（8 條執行緒）。只算一部分樣子或方向的不記戳記，build.py 不會收。相機與光照用 cloth.py 的，改了那邊的 stage、shoot 要自己重算。
-裂痕只畫在編號最大的那一片：引擎每次都扣那一片（IsoBarricade.java 的 Damage），前面幾片一定是完好的。"""
+裂痕只畫在編號最大的那一片：引擎每次都扣那一片（IsoBarricade.java 的 Damage）。先打傷再補釘的，裡面那片有舊傷也畫成完好，等它變成最外面才看得到。"""
 import math, os, sys
 import bpy
 import numpy as np

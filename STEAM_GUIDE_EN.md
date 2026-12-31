@@ -1,7 +1,7 @@
 <!-- 指南網址：https://steamcommunity.com/sharedfiles/filedetails/?id=3864397209 -->
 <!-- Steam 指南稿源（英文）：MOD 的完整說明以本指南為準，簡介只放摘要。格式、版面與同步方式見 pz-family-docs/release.md「完整說明：Steam 指南」 -->
 <!-- 標題：📖 Minidoracat Cover Any Door & Window Mod Guide: Materials, Controls and Settings -->
-<!-- 摘要：Cover doors and windows with newspaper, cardboard boxes, garbage bags, sheets, tarps or flags so zombies can't see you inside. This illustrated guide covers which doors and windows work, how many materials each one takes, making a Biohazard Tarp, covering a whole row at once, peeking outside without being seen, what you get back when a cover comes down or is destroyed, sandbox options and defaults, and known limits. -->
+<!-- 摘要：Cover doors and windows with newspaper, cardboard boxes, garbage bags, sheets, tarps or flags so zombies can't see you inside. This illustrated guide covers which doors and windows work, how many materials each one takes, making a Biohazard Tarp, covering a whole row at once, peeking outside without being seen, what you get back when a cover comes down or is destroyed, how to tell that a barricade is about to break, sandbox options and defaults, and known limits. -->
 === 🚀 Quick Start
 [b]繁體中文版：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864397184]Minidoracat Cover Any Door & Window 完整說明[/url]
 
@@ -44,7 +44,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [/list]
 === 🧰 Materials and Amounts
 {{img:materials-en.jpg}}
-[i]Newspaper, cardboard, garbage bags, a sheet, a tarp and flags once they are up. They all block sight equally well.[/i]
+[i]Top row: newspaper and cardboard (two looks each), a large cardboard box and a battered one. Bottom row: a garbage bag, a sheet, a tarp, a Biohazard Tarp and two flags. They all block sight equally well.[/i]
 [table]
 [tr][th]Material[/th][th]Per piece[/th][th]When you take it down[/th][th]Notes[/th][/tr]
 [tr][td]Newspaper[/td][td]1 or 2, plus 1 use of tape; or stick it on with water, see below[/td][td]Lost[/td][td]Any kind of newspaper; the menu calls it "Old Newspaper". Doesn't go on empty window frames, broken windows, barred doors or chain-link doors[/td][/tr]
