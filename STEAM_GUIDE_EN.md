@@ -128,6 +128,43 @@ Sheets you hang the game's own way are now drawn as large as the whole pane inst
 [*] [b]Don't want it?[/b] Turn off the sandbox option "Sheets fit the opening" and rejoin the game.
 [*] [b]Using Fitted Sheets too[/b]: it draws the sheets on windows; the ones on doors still fill the opening.
 [/list]
+=== 🧰 Planks, Metal Sheets and Metal Bars Fill the Opening Too
+{{img:boards.jpg}}
+[i]Left: the base game. Right: with this mod.[/i]
+Planks, metal sheets and metal bars you put on windows and doors the game's own way (right-click, "Barricade") are now drawn as large as the whole opening instead of a small patch in the middle.
+[list]
+[*] [b]Where[/b]: windows, empty window frames, doors and sliding doors, including the ones you already put up and the ones already in houses. On fence gates they look the way they always did. The game itself doesn't let you barricade double doors, large double gates or garage doors.
+[*] [b]Only the look changes[/b]: how many you can add, how much they withstand and whether they block sight stay the same.
+[*] [b]Don't want it?[/b] Turn off the sandbox option "Barricades fit the opening" and rejoin the game.
+[*] [b]Using Fitted Barricades too[/b]: it draws the sizes it has, and this mod fills in the rest.
+[/list]
+[h3]You can see when they are about to break[/h3]
+{{img:boards.gif}}
+[i]First planks, then a metal sheet and metal bars, beaten by zombies until they give way. Sped up.[/i]
+[table]
+[tr][th] [/th][th]First signs[/th][th]About to break[/th][/tr]
+[tr][td]Plank[/td][td]80% left or less: it cracks[/td][td]40% left or less: it barely holds together[/td][/tr]
+[tr][td]Metal sheet[/td][td]80% left or less: it dents[/td][td]40% left or less: it tears and a corner peels away[/td][/tr]
+[tr][td]Metal bars[/td][td]About half left or less: they start to bend[/td][td]About a quarter left or less: all of them are bent[/td][/tr]
+[/table]
+[list]
+[*] [b]Only the outermost plank changes[/b]: zombies always hit that one, and move on to the next once it breaks. If you add a plank over a cracked one, the window looks undamaged again at first.
+[*] [b]High Carpentry or Welding makes them sturdier[/b]: the extra strength has to wear off before any damage shows.
+[/list]
+[h3]Multiplayer: everyone sees the same damage[/h3]
+[list]
+[*] [b]In the base game[/b]: every computer counts on its own. A plank about to break on your screen can still be new on a teammate's, and it is new again after you walk away and come back.
+[*] [b]With this mod[/b]: the server works out the damage zombies do. Everyone sees the same thing, including players who join later.
+[*] [b]Harder to hold[/b]: damage adds up and nothing goes back to new on its own, so check your barricades and add planks.
+[*] [b]Prefer the game's own way?[/b] Turn off the sandbox option "Same barricade damage for everyone" and restart the server. Single player isn't affected.
+[/list]
+[h3]Condition after you take them down[/h3]
+[list]
+[*] [b]Metal bars[/b]: in the base game, every Steel Rod you take down has a condition of 1 (a new one has 8). Now you get back what is left, just like planks and metal sheets. Put up three new rods, take them down right away, and you get three new rods.
+[*] [b]Damaged ones[/b]: the less is left, the more worn they come back, but never below 1. For example, new rods put up at Welding 3 and beaten down to half come back at 4.
+[*] [b]Metal bars already in houses[/b]: these are weaker. Undamaged ones come back at 4 each.
+[*] [b]All three rods come back equally worn[/b]: don't mix new and worn ones, or the good ones may come back worn.
+[/list]
 === 🧰 Taking Covers Down and Damage
 [list]
 [*] [b]How[/b]: right-click the covered door or window and pick "Take Down: ..." under "Window" or "Door". For empty window frames it is under "Curtain".
@@ -156,6 +193,8 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [tr][td]Newspaper needs glass[/td][td]On[/td][td]When off, newspaper also works on empty window frames, broken windows and barred doors, and stays up when the glass breaks[/td][td]NewspaperNeedsGlass[/td][/tr]
 [tr][td]Allow peeking[/td][td]On[/td][td]When off, you have to lift the cover to look out, and zombies can see you too[/td][td]AllowPeek[/td][/tr]
 [tr][td]Sheets fit the opening[/td][td]On[/td][td]When off, ordinary sheets look the way they always did. Rejoin the game to see the change[/td][td]FitSheets[/td][/tr]
+[tr][td]Barricades fit the opening[/td][td]On[/td][td]When off, planks, metal sheets and metal bars look the way they always did, and you can't see when they are about to break. Rejoin the game to see the change[/td][td]FitBarricades[/td][/tr]
+[tr][td]Same barricade damage for everyone[/td][td]On[/td][td]Multiplayer only. When off, every computer counts barricade damage on its own, as in the base game. Restart the server after you change it[/td][td]ShareBarricadeDamage[/td][/tr]
 [/table]
 [list]
 [*] [b]Sheets, both kinds of tarp and flags[/b]: always 1 and no tape. The amount and tape options don't affect them.
@@ -170,6 +209,8 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [*] [b]Standing north or west of a garage door[/b]: the game cuts away the door that blocks your view, and the cover disappears with it. It still blocks sight.
 [*] [b]Many covered doors nearby[/b]: once more than 64 doors of the same type nearby have been covered, the extra ones look like plain sheets. They still block sight. Walk far away and come back to reset the count.
 [*] [b]A few doors and windows from map mods[/b]: on chain-link doors and the Christmas glass door only the upper half is covered, on low gates the cover floats above the gate, and a few oddly shaped window frames show gaps at the edge. They still block sight.
+[*] [b]Barricade damage in multiplayer[/b]: cracks, and the last plank disappearing, can show up to about 2 seconds late. Right after a game update, until this mod is updated too, or if the server has SwitchZombiesOwnershipEachUpdate turned on (off by default), every computer counts on its own again.
+[*] [b]The see-through preview while placing a barricade[/b]: still the game's own small picture. It fills the opening once it is up.
 [*] [b]The game's own "Add Sheet" on a sliding door or train door from a map mod[/b]: the sheet floats in the air while the door is open. Use the sheet under "Cover Up" instead.
 [*] [b]Furniture in front of windows[/b]: if you click "Lift Cover" or "Take Down: ..." on several of these windows in a row, only the last one is done. Finish one before you click the next.
 [*] [b]3 or more planks, or a metal sheet, on a window[/b]: you can't see out by peeking or lifting the cover, because they block sight on their own.
@@ -211,6 +252,10 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [*] Fitted Sheets, Fitted Barricades and Fence Sheets were tested alongside it in single player and multiplayer, and all work fine.
 [*] For Project Viewpoint and Floppy Fabrics, see "Known Limits".
 [/list]
+[h3]Why are barricades harder to hold in multiplayer now?[/h3]
+[list]
+[*] The server now works out the damage zombies do, so barricades no longer go back to new when you walk away and return. To play by the base game's rules, turn off the sandbox option "Same barricade damage for everyone" and restart the server.
+[/list]
 [h3]Will it slow my game down?[/h3]
 [list]
 [*] Tested in single player: with 560 covers up nearby, I couldn't measure any difference in frame rate compared to playing without this mod.
@@ -221,6 +266,7 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [list]
 [*] Covers turn into the game's own curtains and sheets. They still block sight, but you only get one sheet when you take one down. To get your materials back, take the covers down before you remove the mod.
 [*] Biohazard Tarps need one more step: turn them back into tarps first. Once the mod is gone, the ones in your bags, in containers and on the ground vanish.
+[*] Planks, metal sheets and metal bars go back to the game's own look. How much damage they can still take doesn't change.
 [*] If you add the mod again later, covers nobody touched come back as they were.
 [*] While the mod is off, if you take down the sheet on a door that had a cover and hang another one, it will be treated as the old cover once the mod is back.
 [/list]

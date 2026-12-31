@@ -4014,6 +4014,7 @@ scenario("拆下鐵條：照拆之前還剩多少還耐久", function()
         same(take({ bar = 5000 }), 2, mode .. "：引擎或別的 MOD 已經還超過 1 點，就照它的")
         W.mended = nil
         for _, other in ipairs({ { bar = 0 }, { metal = 5000 }, { planks = { 1000 } } }) do same(take(other), nil, mode .. "：沒有鐵條就沒有東西") end
+        same(#W.faults, 0, mode .. "：沒有引擎例外")
     end
     W = world("client")
     same(take({ bar = 5000 }), 1, "多人的客戶端不碰，照引擎的：1 點")
