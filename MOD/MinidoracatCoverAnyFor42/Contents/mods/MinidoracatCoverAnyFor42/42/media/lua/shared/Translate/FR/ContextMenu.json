@@ -1,6 +1,7 @@
 {
     "ContextMenu_MinidoracatCoverAny_Cover": "Masquer",
     "ContextMenu_MinidoracatCoverAny_Row": "Masquer toute la rangée (%1)",
+    "ContextMenu_MinidoracatCoverAny_Wet": "%1 (avec de l'eau)",
     "ContextMenu_MinidoracatCoverAny_Fold": "Soulever la protection",
     "ContextMenu_MinidoracatCoverAny_Unfold": "Rabaisser la protection",
     "ContextMenu_MinidoracatCoverAny_Peek": "Épier dehors",

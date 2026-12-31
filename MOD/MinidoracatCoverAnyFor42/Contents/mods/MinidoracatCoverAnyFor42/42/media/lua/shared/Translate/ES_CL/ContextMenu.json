@@ -1,6 +1,7 @@
 {
     "ContextMenu_MinidoracatCoverAny_Cover": "Tapar",
     "ContextMenu_MinidoracatCoverAny_Row": "Tapar toda la fila (%1)",
+    "ContextMenu_MinidoracatCoverAny_Wet": "%1 (con agua)",
     "ContextMenu_MinidoracatCoverAny_Fold": "Levantar la cubierta",
     "ContextMenu_MinidoracatCoverAny_Unfold": "Cerrar la cubierta",
     "ContextMenu_MinidoracatCoverAny_Peek": "Espiar afuera",

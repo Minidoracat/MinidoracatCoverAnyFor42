@@ -1,6 +1,7 @@
 {
     "ContextMenu_MinidoracatCoverAny_Cover": "Cobrir",
     "ContextMenu_MinidoracatCoverAny_Row": "Cobrir a Fileira Toda (%1)",
+    "ContextMenu_MinidoracatCoverAny_Wet": "%1 (com água)",
     "ContextMenu_MinidoracatCoverAny_Fold": "Levantar Cobertura",
     "ContextMenu_MinidoracatCoverAny_Unfold": "Baixar Cobertura",
     "ContextMenu_MinidoracatCoverAny_Peek": "Espiar Lá Fora",

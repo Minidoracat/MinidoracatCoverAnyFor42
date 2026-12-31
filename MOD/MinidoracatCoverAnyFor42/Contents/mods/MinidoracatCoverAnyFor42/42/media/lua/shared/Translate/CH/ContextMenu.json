@@ -1,6 +1,7 @@
 {
     "ContextMenu_MinidoracatCoverAny_Cover": "遮起來",
     "ContextMenu_MinidoracatCoverAny_Row": "整排貼上（%1 片）",
+    "ContextMenu_MinidoracatCoverAny_Wet": "%1（用水貼）",
     "ContextMenu_MinidoracatCoverAny_Fold": "掀開一角",
     "ContextMenu_MinidoracatCoverAny_Unfold": "蓋回去",
     "ContextMenu_MinidoracatCoverAny_Peek": "窺視",

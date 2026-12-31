@@ -17,8 +17,25 @@ end
 local function give(chr, fullType, n)
     local inv = chr:getInventory()
     for _ = 1, n do
-        local item = inv:AddItem(fullType)
+        local item = inv:AddItem(instanceItem(fullType)) -- 直接給名字的話，沒有物品腳本的（Moveables.*）會回 nil（ItemContainer.java:606-609）
         if isServer() then sendAddItemToContainer(inv, item) end
+    end
+end
+
+-- 用掉這麼多水，髒的先用
+local function pour(chr, litres)
+    if litres == 0 then return end
+    local _, list = M.haveWater(chr)
+    for _, tainted in ipairs({ true, false }) do
+        for i = 0, list:size() - 1 do
+            local can = list:get(i):getFluidContainer()
+            if litres > M.DROP and not can:isEmpty() and can:isTainted() == tainted then
+                local used = math.min(can:getAmount(), litres)
+                litres = litres - used
+                can:adjustAmount(can:getAmount() - used)
+                sendItemStats(list:get(i)) -- 只有伺服器會真的送
+            end
+        end
     end
 end
 
@@ -90,17 +107,18 @@ local lastT = 0 -- 上一片的貼上時間
 -- 先掛上去、確定真的在，再扣材料：出了差錯頂多白貼一片，不會白扣東西
 function M.hang(chr, o, mat)
     if not M.INFO[mat] or not M.canHang(chr, o, mat) or not reaches(chr, o, o:getAddSheetSquare(chr)) then return false end
-    local n, tape = M.cost(mat, M.isLarge(o)), M.tape(mat)
-    if not M.canPay(chr, mat, n, tape) then return false end
+    local n = M.cost(mat, M.isLarge(o))
+    if not M.canPay(chr, mat, n) then return false end
     local hang = instanceof(o, "IsoDoor") and hangDoor or hangWindow
     lastT = math.max(getTimestampMs(), lastT + 1) -- 撕的時候靠它認是不是同一片，同一毫秒貼的也要不一樣
-    local cover = hang(chr, o, { m = mat, n = n, t = lastT })
+    local cover = hang(chr, o, { m = M.INFO[mat].as or mat, n = n, t = lastT })
     if not cover then
         print("[MinidoracatCoverAnyFor42] could not hang " .. mat .. " at " .. o:getX() .. "," .. o:getY())
         return false
     end
     for _ = 1, n do take(M.nextItem(chr, mat)) end
-    for _ = 1, tape do M.nextTape(chr):UseAndSync() end
+    for _ = 1, M.tape(mat) do M.nextTape(chr):UseAndSync() end
+    pour(chr, M.water(mat, n))
     buildUtil.setHaveConstruction(o:getSquare(), true) -- 同原版掛床單（ISAddSheetAction.lua:43）
     if M.look then M.look(cover) end -- 單機：換成我們的圖，放在扣完料之後。多人客戶端收到物件時自己換
     return true

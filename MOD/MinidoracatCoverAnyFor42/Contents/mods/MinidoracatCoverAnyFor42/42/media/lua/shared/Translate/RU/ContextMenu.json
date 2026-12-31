@@ -1,6 +1,7 @@
 {
     "ContextMenu_MinidoracatCoverAny_Cover": "Закрыть обзор",
     "ContextMenu_MinidoracatCoverAny_Row": "Закрыть весь ряд (%1)",
+    "ContextMenu_MinidoracatCoverAny_Wet": "%1 (приклеить водой)",
     "ContextMenu_MinidoracatCoverAny_Fold": "Приподнять покрытие",
     "ContextMenu_MinidoracatCoverAny_Unfold": "Опустить покрытие",
     "ContextMenu_MinidoracatCoverAny_Peek": "Выглянуть украдкой",

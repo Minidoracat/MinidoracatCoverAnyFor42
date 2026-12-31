@@ -15,6 +15,8 @@ local function nameOf(mat)
     local name = info.label and Translator.getMoveableDisplayName(info.label) or getItemName(info.name)
     -- 烏克蘭文把大小兩種美國旗翻成同一個名字，背包裡大面的後面有這串（Moveable.java:168）
     if mat == "flaguslarge" and name == nameOf("flagus") then return name .. " (1/1)" end
+    -- 阿根廷西班牙文把大小兩種紙箱翻成同一個名字
+    if mat == "cardlarge" and name == nameOf("card") then return name .. " (" .. getText("UI_optionscreen_Large") .. ")" end
     return name
 end
 
@@ -74,8 +76,8 @@ local function getBack(mat, n)
     return getText("Tooltip_MinidoracatCoverAny_Back", nameOf(mat), n)
 end
 
-local function needs(name, have, need)
-    return " <LINE> " .. (have >= need and ISInventoryPaneContextMenu.ghs or ISInventoryPaneContextMenu.bhs) .. name .. " " .. have .. "/" .. need
+local function needs(enough, name, have, need)
+    return " <LINE> " .. (enough and ISInventoryPaneContextMenu.ghs or ISInventoryPaneContextMenu.bhs) .. name .. " " .. have .. "/" .. need
 end
 
 -- 每種材料一項。list＝要遮的那幾片，只有一片也是表；stock＝身上各有多少
@@ -90,7 +92,9 @@ local function addMaterials(context, title, chr, list, stock)
                 n = n + M.cost(mat, M.isLarge(o))
             end
         end
-        local option = sub:addGetUpOption(nameOf(mat), chr, onCover, pieces, mat)
+        local water = M.water(mat, n)
+        local label = M.INFO[mat].water and getText("ContextMenu_MinidoracatCoverAny_Wet", nameOf(mat)) or nameOf(mat)
+        local option = sub:addGetUpOption(label, chr, onCover, pieces, mat)
         local icon = getTexture("MinidoracatCoverAny_" .. M.INFO[mat].art .. "_2") -- 圖包沒載入時是 nil
         option.iconTexture = icon and icon:splitIcon()
         option.toolTip = ISWorldObjectContextMenu.addToolTip()
@@ -99,10 +103,13 @@ local function addMaterials(context, title, chr, list, stock)
             option.toolTip.description = RED .. getText("Tooltip_MinidoracatCoverAny_NoGlass")
         else
             option.name = option.name .. " x" .. n
-            local tape = #pieces * M.tape(mat)
-            local lines = getText("Tooltip_craft_Needs") .. ":" .. needs(nameOf(mat), stock[mat], n)
-            if tape > 0 then lines = lines .. needs(getText("Tooltip_MinidoracatCoverAny_Tape"), stock.tape, tape) end
-            option.notAvailable = stock[mat] < n or stock.tape < tape
+            local tape, wet = #pieces * M.tape(mat), M.isEnoughWater(stock.water, water)
+            local lines = getText("Tooltip_craft_Needs") .. ":" .. needs(stock[mat] >= n, nameOf(mat), stock[mat], n)
+            if tape > 0 then lines = lines .. needs(stock.tape >= tape, getText("Tooltip_MinidoracatCoverAny_Tape"), stock.tape, tape) end
+            if water > 0 then
+                lines = lines .. needs(wet, getText("Fluid_Name_Water"), FluidUtil.getAmountFormatted(stock.water), FluidUtil.getAmountFormatted(water))
+            end
+            option.notAvailable = stock[mat] < n or stock.tape < tape or not wet
             option.toolTip.description = lines .. " <LINE> <LINE> <RGB:1,1,1> " .. getBack(mat, n)
         end
     end
@@ -189,7 +196,7 @@ Events.OnFillWorldObjectContextMenu.Add(function(player, context, worldobjects, 
         option.toolTip.description = RED .. getText(ALMOST[why])
     end
     if not target then return end
-    local stock = { tape = M.haveTape(chr) } -- 膠帶和每種材料各數一次，單片和整排共用
+    local stock = { tape = M.haveTape(chr), water = M.haveWater(chr) } -- 膠帶、水和每種材料各數一次，單片和整排共用
     for _, mat in ipairs(M.MATS) do stock[mat] = M.have(chr, mat) end
     addMaterials(context, getText("ContextMenu_MinidoracatCoverAny_Cover"), chr, { target }, stock)
     local row = M.row(chr, target)

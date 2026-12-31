@@ -1,6 +1,7 @@
 {
     "ContextMenu_MinidoracatCoverAny_Cover": "Üzerini Ört",
     "ContextMenu_MinidoracatCoverAny_Row": "Tüm Sırayı Ört (%1)",
+    "ContextMenu_MinidoracatCoverAny_Wet": "%1 (suyla)",
     "ContextMenu_MinidoracatCoverAny_Fold": "Örtüyü Kaldır",
     "ContextMenu_MinidoracatCoverAny_Unfold": "Örtüyü İndir",
     "ContextMenu_MinidoracatCoverAny_Peek": "Dışarıyı Gözetle",

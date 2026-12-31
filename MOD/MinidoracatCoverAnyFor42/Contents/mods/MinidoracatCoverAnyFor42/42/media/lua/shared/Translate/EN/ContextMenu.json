@@ -1,6 +1,7 @@
 {
     "ContextMenu_MinidoracatCoverAny_Cover": "Cover Up",
     "ContextMenu_MinidoracatCoverAny_Row": "Cover Whole Row (%1)",
+    "ContextMenu_MinidoracatCoverAny_Wet": "%1 (with water)",
     "ContextMenu_MinidoracatCoverAny_Fold": "Lift Cover",
     "ContextMenu_MinidoracatCoverAny_Unfold": "Lower Cover",
     "ContextMenu_MinidoracatCoverAny_Peek": "Peek Outside",

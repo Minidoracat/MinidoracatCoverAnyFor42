@@ -1,6 +1,7 @@
 {
     "ContextMenu_MinidoracatCoverAny_Cover": "Abdecken",
     "ContextMenu_MinidoracatCoverAny_Row": "Ganze Reihe abdecken (%1)",
+    "ContextMenu_MinidoracatCoverAny_Wet": "%1 (mit Wasser)",
     "ContextMenu_MinidoracatCoverAny_Fold": "Abdeckung anheben",
     "ContextMenu_MinidoracatCoverAny_Unfold": "Abdeckung schließen",
     "ContextMenu_MinidoracatCoverAny_Peek": "Hinausspähen",

@@ -8,15 +8,21 @@ local M = MinidoracatCoverAny
 M.KEY = "MinidoracatCoverAny"
 M.CURTAIN = "fixtures_windows_curtains_01_" -- 原版窗簾圖塊
 
--- name＝物品；back＝撕下或被打壞時退得回來；one＝一張就夠、不用膠帶；
+-- name＝物品；back＝撕下或被打壞時退得回來；one＝不管開口多大，一份就夠；tape＝要膠帶；water＝每份要幾公升水；
+-- as＝貼好之後存成哪一種（不寫就是自己）：同一種東西的另一種貼法，存檔裡分不出來；
 -- base＝存檔裡寫的原版窗簾（每種 8 張的第一張），拿掉 MOD 之後看到的就是它。避開 16～23：別的遮布 MOD 只認那 8 張；
--- art＝畫成哪一套圖（不寫就是自己），同一套圖的 base 要一樣；tiles＝可搬家具在背包裡的圖塊名，不管從哪個方向拿下來的都要列；
--- label＝可搬家具的顯示名（圖塊的 GroupName＋CustomName），物品名和背包裡看到的不一樣才要寫
-M.MATS = { "news", "card", "bag", "sheet", "tarp", "flagus", "flaguslarge", "flagky", "tarpbio" }
+-- art＝畫成哪一套圖（不寫就是自己），同一套圖的 base 要一樣；tiles＝可搬家具在背包裡的圖塊名：組名，再來兩個一組的起訖，不管從哪個方向拿下來的都要列；
+-- label＝可搬家具的顯示名（圖塊的 GroupName＋CustomName），物品名和背包裡看到的不一樣才要寫。
+-- 順序就是選單的順序；名字會寫進存檔，不能改。Moveables.*＝沒有自己的物品腳本，拿圖塊名造（InventoryItemFactory.java:144-147）
+M.MATS = { "news", "newswet", "card", "cardlarge", "cardtorn", "bag", "sheet", "tarp", "flagus", "flaguslarge", "flagky", "tarpbio" }
 M.INFO = {
-    news = { name = "Base.Newspaper", base = 48 },
-    card = { name = "Base.Mov_CardboardBox", base = 40, back = true, tiles = { "trashcontainers_01_", 24, 25 } },
-    bag = { name = "Base.Garbagebag", base = 72, back = true },
+    news = { name = "Base.Newspaper", base = 48, tape = true },
+    newswet = { name = "Base.Newspaper", base = 48, water = 0.2, as = "news", art = "news" },
+    card = { name = "Base.Mov_CardboardBox", base = 40, back = true, tape = true, tiles = { "trashcontainers_01_", 24, 25 }, label = "Cartboard Box" },
+    -- 20～23 是衣櫃
+    cardlarge = { name = "Moveables.furniture_storage_02_16", base = 40, back = true, one = true, tape = true, tiles = { "furniture_storage_02_", 16, 19, 24, 27 }, label = "Cartbox", art = "card" },
+    cardtorn = { name = "Moveables.trashcontainers_01_26", base = 40, back = true, tape = true, tiles = { "trashcontainers_01_", 26, 27 }, label = "Battered Cartboard Box", art = "card" },
+    bag = { name = "Base.Garbagebag", base = 72, back = true, tape = true },
     sheet = { name = "Base.Sheet", base = 8, back = true, one = true },
     tarp = { name = "Base.Tarp", base = 0, back = true, one = true },
     flagus = { name = "Base.Mov_FlagUSA", base = 24, back = true, one = true, tiles = { "walls_decoration_01_", 16, 17 }, label = "Stars n Stripes Flag" },
@@ -137,13 +143,19 @@ function M.isLarge(o)
     return M.LARGE[M.shapeOf(o)] == true
 end
 
--- 有完好的玻璃可以貼報紙；空窗框、破窗、牢房鐵柵門沒有
+-- 有完好的玻璃可以貼報紙；空窗框、破窗、牢房鐵柵門、Community Tile Pack 的鐵絲網門沒有
 function M.hasGlass(o)
-    if instanceof(o, "IsoDoor") then return M.tileOf(o) ~= "location_community_police_01" end
+    if instanceof(o, "IsoDoor") then
+        local group, n = M.tileOf(o)
+        return group ~= "location_community_police_01" and not (group == "d_doors_02" and n >= 72 and n <= 79)
+    end
     return instanceof(o, "IsoWindow") and not o:isSmashed()
 end
 
 function M.sticks(o, mat)
+    local info = M.INFO[mat]
+    if not info then return false end
+    if info.water then return M.hasGlass(o) end -- 靠水黏的不看設定
     return mat ~= "news" or not option("NewspaperNeedsGlass") or M.hasGlass(o)
 end
 
@@ -234,7 +246,12 @@ function M.cost(mat, large)
 end
 
 function M.tape(mat)
-    return M.INFO[mat].one and 0 or option("TapeUses")
+    return M.INFO[mat].tape and option("TapeUses") or 0
+end
+
+-- n 份要幾公升水
+function M.water(mat, n)
+    return (M.INFO[mat].water or 0) * n
 end
 
 -- 撕下或被打壞時退幾份：付幾份退幾份。不看開口現在多大：大窗框貼好之後可能又裝了小窗。
@@ -256,10 +273,10 @@ end
 local MATCH = {}
 for _, mat in ipairs(M.MATS) do
     local tiles, known = M.INFO[mat].tiles, {}
-    if tiles then
-        for n = tiles[2], tiles[3] do known[tiles[1] .. n] = true end
+    for i = 2, tiles and #tiles or 0, 2 do
+        for n = tiles[i], tiles[i + 1] do known[tiles[1] .. n] = true end
     end
-    MATCH[mat] = function(item)
+    MATCH[mat] = MATCH[M.INFO[mat].as or mat] or function(item)
         if item:isFavorite() then return false end
         if tiles then return instanceof(item, "Moveable") and known[item:getWorldSprite()] == true end
         if mat == "news" then return luautils.stringStarts(item:getFullType(), M.INFO.news.name) end
@@ -274,6 +291,12 @@ end
 local function isSmallTape(item)
     return isTape(item) and item:getMaxUses() == 1
 end
+-- 水、髒水、氣泡水；混了別的（漂白水）就不算。倒不出來、加不進去的（整台搬走的飲水機）也不算：
+-- 客戶端收到新的水量時先清空再加回去，這種加不回去，會看到整桶不見（FluidContainer.java:179-194、898-906）
+local function isWater(item)
+    local can = not item:isFavorite() and item:getFluidContainer()
+    return can and can:canPlayerEmpty() and not can:isInputLocked() and can:isWaterOnlySource()
+end
 
 function M.have(chr, mat)
     return chr:getInventory():getCountEvalRecurse(MATCH[mat])
@@ -285,8 +308,21 @@ function M.haveTape(chr)
     return n
 end
 
-function M.canPay(chr, mat, n, tape)
+-- 身上一共幾公升水，和裝著水的東西
+function M.haveWater(chr)
+    local list, litres = chr:getInventory():getAllEvalRecurse(isWater), 0
+    for i = 0, list:size() - 1 do litres = litres + list:get(i):getFluidContainer():getAmount() end
+    return litres, list
+end
+
+-- 引擎用單精度算水，2 公升扣九次 0.2 之後剩 0.19999988。差不到 0.1 毫升當成一樣，再寬就會真的少付
+M.DROP = 0.0001
+function M.isEnoughWater(have, need) return have + M.DROP >= need end
+
+function M.canPay(chr, mat, n)
+    local tape, water = M.tape(mat), M.water(mat, n)
     return M.have(chr, mat) >= n and (tape == 0 or M.haveTape(chr) >= tape)
+        and (water == 0 or M.isEnoughWater(M.haveWater(chr), water))
 end
 
 function M.nextItem(chr, mat)

@@ -1,6 +1,7 @@
 {
     "ContextMenu_MinidoracatCoverAny_Cover": "目隠しをする",
     "ContextMenu_MinidoracatCoverAny_Row": "一列まとめて目隠しする（%1枚）",
+    "ContextMenu_MinidoracatCoverAny_Wet": "%1（水で貼る）",
     "ContextMenu_MinidoracatCoverAny_Fold": "目隠しをめくる",
     "ContextMenu_MinidoracatCoverAny_Unfold": "目隠しを戻す",
     "ContextMenu_MinidoracatCoverAny_Peek": "外をのぞく",

@@ -10,6 +10,8 @@
 - OnObjectAboutToBeRemoved 裡不能拿掉那個物件，也不該動同一格
 - 燒掉：門窗與窗簾先被拿掉，整格燒完才標焦黑；車庫門每一片的格子都會被燒一次；地圖上的空窗框留著，玩家蓋的整個換成焦牆、不發事件
 - Java 例外不會中斷 Lua：記一筆錯誤、回 nil（fault）。每個情境最後都要求沒有錯誤
+- Moveables.<圖塊> 沒有物品腳本：背包的 AddItem(名字) 回 nil；造出來的物品型別是 Base.<圖塊>（InventoryItemFactory.java:144-147）
+- 水是單精度，照比例扣；差 0.0001 公升以內當成空的（FluidContainer.java:697-710、1005-1007）
 - 窺視時每次玩家更新的順序（W.step）：OnPlayerUpdate → 殭屍看人 → 動作的 update → 送殭屍封包 → OnTick
 
 限制：這是標準 Lua，不是 Kahlua；長相、光線、封包先後要實機（.claude/skills/coverany-e2e/）。
@@ -69,6 +71,7 @@ local function world(mode, sandbox, firstPerson)
         walkAdjWindowOrDoor = function(_, _, _, keep) W.keptQueue = keep; return true end,
     }
     getText = function(key, ...) return table.concat({ key, ... }, "|") end
+    FluidUtil = { getAmountFormatted = function(n) return n >= 1 and string.format("%.4g", n) .. "L" or math.floor(n * 1000 + 0.5) .. "mL" end } -- FluidUtil.java:63-70
     getItemName = function(t) return "name:" .. t end
     Translator = { getMoveableDisplayName = function(n) return "moveable:" .. n end }
     ZombRandFloat = function(a) return a end
@@ -178,11 +181,13 @@ local function world(mode, sandbox, firstPerson)
     local Item, Inv = class("InventoryItem"), class("ItemContainer")
     local CANON = { ["Base.Mov_CardboardBox"] = "trashcontainers_01_24", ["Base.Mov_FlagUSA"] = "walls_decoration_01_16",
         ["Base.Mov_FlagUSALarge"] = "location_military_knox_01_8", ["Base.Mov_FlagAdmin"] = "walls_decoration_01_18" }
-    local WEIGHT = { ["Base.Mov_CardboardBox"] = 2, ["Base.Garbagebag"] = 0.1, ["Base.Sheet"] = 0.1, ["Base.Tarp"] = 2,
+    local WEIGHT = { ["Base.Mov_CardboardBox"] = 2, ["Base.furniture_storage_02_16"] = 2, ["Base.trashcontainers_01_26"] = 2,
+        ["Base.Garbagebag"] = 0.1, ["Base.Sheet"] = 0.1, ["Base.Tarp"] = 2,
         ["Base.Mov_FlagUSA"] = 3, ["Base.Mov_FlagUSALarge"] = 1, ["Base.Mov_FlagAdmin"] = 3, ["Base.MinidoracatCoverAny_BioTarp"] = tonumber(ITEMS:match("Weight = ([%d.]+),")) }
     instanceItem = function(t)
-        local item = Item.make({ type = t, uses = 1, max = 1, world = CANON[t] })
-        if CANON[t] then item.is = { InventoryItem = true, Moveable = true } end
+        local tile = t:match("^Moveables%.(.+)$") or CANON[t]
+        local item = Item.make({ type = t:gsub("^Moveables%.", "Base."), uses = 1, max = 1, world = tile })
+        if tile then item.is = { InventoryItem = true, Moveable = true } end
         if t == "Base.DuctTape" then item.uses, item.max, item.tape = 4, 4, true end
         if t == "Base.Scotchtape" then item.tape = true end
         if t == "Base.Garbagebag" or t == "Base.Bag_TrashBag" then
@@ -200,10 +205,43 @@ local function world(mode, sandbox, firstPerson)
     function Item:getMaxUses() return self.max end
     function Item:getActualWeight() return WEIGHT[self.type] or 0.1 end
     function Item:UseAndSync() self.uses = self.uses - 1; if self.uses <= 0 then self.box:Remove(self) end end
+    -- 裝液體的東西
+    local Can, WATER = class("FluidContainer"), { Water = true, TaintedWater = true, CarbonatedWater = true }
+    local function float(n) return (string.unpack("f", string.pack("f", n))) end
+    function Can:isEmpty() return next(self.fluids) == nil end
+    function Can:isTainted() return self.fluids.TaintedWater ~= nil end
+    function Can:getAmount() local n = 0; for _, v in pairs(self.fluids) do n = float(n + v) end return n end
+    function Can:adjustAmount(n)
+        if self:isEmpty() then return end
+        local ratio = float(float(math.max(n, 0)) / self:getAmount())
+        for k, v in pairs(self.fluids) do
+            v = float(v * ratio)
+            self.fluids[k] = v > 0.0001 and v or nil
+        end
+    end
+    function Can:isWaterOnlySource()
+        for k in pairs(self.fluids) do if not WATER[k] then return false end end
+        return not self:isEmpty()
+    end
+    function Can:canPlayerEmpty() return not self.sealed end
+    function Can:isInputLocked() return self.locked == true end
+    function Item:getFluidContainer() return self.can end
+    function W.bottle(inv, fluids, f)
+        local item = inv:AddItem("Base.WaterBottle")
+        item.can = Can.make(f or {})
+        item.can.fluids = {}
+        for k, v in pairs(fluids) do item.can.fluids[k] = float(v) end
+        return item
+    end
+    W.stats = {} -- 伺服器送出去的：哪一瓶、送的時候剩多少
+    sendItemStats = function(item) if mode == "server" then W.stats[#W.stats + 1] = { item = item, left = item.can:getAmount() } end end
     function Inv:isEmpty() return #self.list == 0 end
     function Inv:getItems() return jlist(self.list) end
     function Inv:AddItem(it)
-        if type(it) == "string" then it = instanceItem(it) end
+        if type(it) == "string" then
+            if it:find("^Moveables%.") then return nil end
+            it = instanceItem(it)
+        end
         it.box = self
         self.list[#self.list + 1] = it
         return it
@@ -486,7 +524,7 @@ local function world(mode, sandbox, firstPerson)
     function Player:setIgnoreContextKey(v) self.muted = v end
     function W.player(x, y, items)
         local p = Player.make({ x = x + 0.5, y = y + 0.5, z = 0, vars = {}, inv = Inv.make({ list = {} }) })
-        for t, n in pairs(items or {}) do for _ = 1, n do p.inv:AddItem(t) end end
+        for t, n in pairs(items or {}) do for _ = 1, n do p.inv:AddItem(instanceItem(t)) end end
         W.chr = W.chr or p
         return p
     end
@@ -715,6 +753,9 @@ local function world(mode, sandbox, firstPerson)
     end
     function W.item(menu, name) for _, o in ipairs(menu.options) do if o.name:find(name, 1, true) then return o end end end
     function W.click(option) option.onSelect(option.target, option.param1, option.param2, option.param3, option.param4) end
+    function W.pick(menu, mat, nth) -- 第 nth 個選項（「遮起來」或「整排貼上」）底下的這種材料
+        for _, o in ipairs(menu:getSubMenu(menu.options[nth or 1].subOption).options) do if o.param4 == mat then return o end end
+    end
     function W.runQueue()
         local list = W.queue or {}
         W.queue = {}
@@ -782,7 +823,8 @@ local function tearing(chr, o)
 end
 local function tear(chr, o) return tearing(chr, o):complete() end
 local FULL = { ["Base.Newspaper"] = 9, ["Base.Mov_CardboardBox"] = 9, ["Base.Garbagebag"] = 9, ["Base.Sheet"] = 9, ["Base.Tarp"] = 9, ["Base.DuctTape"] = 3,
-    ["Base.Mov_FlagUSA"] = 9, ["Base.Mov_FlagUSALarge"] = 9, ["Base.Mov_FlagAdmin"] = 9, ["Base.MinidoracatCoverAny_BioTarp"] = 9 }
+    ["Base.Mov_FlagUSA"] = 9, ["Base.Mov_FlagUSALarge"] = 9, ["Base.Mov_FlagAdmin"] = 9, ["Base.MinidoracatCoverAny_BioTarp"] = 9,
+    ["Moveables.furniture_storage_02_16"] = 9, ["Moveables.trashcontainers_01_26"] = 9 }
 local SMALL, TALL, GLASS = "fixtures_windows_01_0", nil, "fixtures_doors_01_41"
 
 -- 找一個大開口的窗圖塊（尺寸表由 scripts/covers/build.py 產生）
@@ -801,15 +843,19 @@ end
 scenario("貼與撕：每種材料的份數、膠帶、退料", function()
     local W = world("sp")
     local M, x = W.M, 10
-    for _, case in ipairs({ { "news", "Base.Newspaper", 1, 2, 0 }, { "card", "Base.Mov_CardboardBox", 1, 2, 1 }, { "bag", "Base.Garbagebag", 1, 2, 1 }, { "sheet", "Base.Sheet", 1, 1, 1 }, { "tarp", "Base.Tarp", 1, 1, 1 },
-        { "flagus", "Base.Mov_FlagUSA", 1, 1, 1 }, { "flaguslarge", "Base.Mov_FlagUSALarge", 1, 1, 1 }, { "flagky", "Base.Mov_FlagAdmin", 1, 1, 1 },
-        { "tarpbio", "Base.MinidoracatCoverAny_BioTarp", 1, 1, 1 } }) do
-        local mat, item, small, large, back = table.unpack(case)
+    -- 材料、物品、小開口幾份、大開口幾份、退不退、要不要膠帶、每份幾公升水
+    for _, case in ipairs({ { "news", "Base.Newspaper", 1, 2, 0, 1, 0 }, { "newswet", "Base.Newspaper", 1, 2, 0, 0, 0.2 }, { "card", "Base.Mov_CardboardBox", 1, 2, 1, 1, 0 },
+        { "cardlarge", "Base.furniture_storage_02_16", 1, 1, 1, 1, 0 }, { "cardtorn", "Base.trashcontainers_01_26", 1, 2, 1, 1, 0 },
+        { "bag", "Base.Garbagebag", 1, 2, 1, 1, 0 }, { "sheet", "Base.Sheet", 1, 1, 1, 0, 0 }, { "tarp", "Base.Tarp", 1, 1, 1, 0, 0 },
+        { "flagus", "Base.Mov_FlagUSA", 1, 1, 1, 0, 0 }, { "flaguslarge", "Base.Mov_FlagUSALarge", 1, 1, 1, 0, 0 }, { "flagky", "Base.Mov_FlagAdmin", 1, 1, 1, 0, 0 },
+        { "tarpbio", "Base.MinidoracatCoverAny_BioTarp", 1, 1, 1, 0, 0 } }) do
+        local mat, item, small, large, back, tape, water = table.unpack(case)
         for _, spot in ipairs({ { "小窗", W.window(x, 10, "N", SMALL), small }, { "高窗", W.window(x + 1, 10, "N", TALL), large }, { "玻璃門", W.door(x + 2, 10, "N", GLASS), large }, { "半玻璃門", W.door(x + 3, 10, "N", "fixtures_doors_01_1"), small } }) do
             local name, o, n = table.unpack(spot)
             local chr = W.player(o.sq.x, o.sq.y, FULL)
-            local tape = large == 1 and 0 or 1
+            local bottle = W.bottle(chr.inv, { Water = 1 })
             check(M.hang(chr, o, mat) and has(o), mat .. " " .. name .. "：掛上")
+            same(string.format("%.3f", bottle.can:getAmount()), string.format("%.3f", 1 - water * n), mat .. " " .. name .. "：水剩多少")
             same(count(chr, item), 9 - n, mat .. " " .. name .. "：扣 " .. n .. " 份")
             same(uses(chr), 12 - tape, mat .. " " .. name .. "：膠帶扣 " .. tape)
             same(count(chr, "Base.Sheet"), 9 - (mat == "sheet" and 1 or 0), mat .. " " .. name .. "：床單沒有多扣")
@@ -852,6 +898,8 @@ scenario("不該貼的都貼不上，也不扣東西", function()
     refuse("牢房鐵柵門貼報紙", W.player(28, 10, FULL), W.door(28, 10, "N", "location_community_police_01_5"), "news")
     refuse("破窗貼報紙", W.player(30, 10, FULL), W.window(30, 10, "N", nil, { broken = true }), "news")
     refuse("空窗框貼報紙", W.player(32, 10, FULL), W.frame(32, 10, "N"), "news")
+    refuse("鐵絲網門貼報紙", W.player(48, 10, FULL), W.door(48, 10, "N", "d_doors_02_73"), "news")
+    refuse("鐵絲網門貼報紙（另一款）", W.player(48, 12, FULL), W.door(48, 12, "N", "d_doors_02_77"), "news")
     W.square(36, 10).full, W.square(38, 10).full = true, true
     refuse("門前那格被家具佔住", W.player(36, 10, FULL), W.door(36, 10, "N", GLASS), "bag")
     check(M.hang(W.player(38, 10, FULL), W.window(38, 10, "N"), "bag"), "窗前那格被家具佔住：站旁邊也貼得到")
@@ -995,6 +1043,235 @@ scenario("旗子：從牆上哪個方向拿下來、讀過檔都認得，退原�
     return W
 end)
 
+scenario("三種紙箱：各認各的，退自己那一種，退回來的能再用", function()
+    local W = world("server", { TapeUses = 3, SmallCost = 3, LargeCost = 1 })
+    local M, x = W.M, 10
+    local function box(chr, tile) return chr.inv:AddItem(instanceItem("Moveables." .. tile)) end
+    -- 地上搬起來的，不管哪個方向、單放還是疊上面的
+    for _, case in ipairs({ { "card", "trashcontainers_01_", 24, 25 }, { "cardtorn", "trashcontainers_01_", 26, 27 }, { "cardlarge", "furniture_storage_02_", 16, 17, 18, 19, 24, 25, 26, 27 },
+        { "none", "furniture_storage_02_", 15, 20, 21, 22, 23, 28 }, { "none", "trashcontainers_01_", 23, 28 } }) do
+        for i = 3, #case do
+            local chr, wrong = W.player(x, 10), {}
+            box(chr, case[2] .. case[i])
+            for _, mat in ipairs(M.MATS) do if M.have(chr, mat) ~= (mat == case[1] and 1 or 0) then wrong[#wrong + 1] = mat end end
+            same(table.concat(wrong, " "), "", case[2] .. case[i] .. "：只算 " .. case[1])
+        end
+    end
+    for _, case in ipairs({ { "cardlarge", "furniture_storage_02_27", "furniture_storage_02_16", 1, 1 }, { "cardtorn", "trashcontainers_01_27", "trashcontainers_01_26", 3, 1 } }) do
+        local mat, from, to, small, large = table.unpack(case)
+        for i, size in ipairs({ SMALL, TALL }) do
+            local n, name = i == 1 and small or large, mat .. (i == 1 and " 小窗" or " 高窗")
+            local w, chr = W.window(x, 10, "N", size), W.player(x, 10, { ["Base.DuctTape"] = 3 })
+            for _ = 1, n - 1 do box(chr, from) end
+            check(not M.hang(chr, w, mat) and #chr.inv.list == n + 2, name .. "：少一個就不能貼")
+            box(chr, from).fav = true
+            check(not M.hang(chr, w, mat), name .. "：收藏的不算")
+            chr.inv.list[#chr.inv.list].fav = nil
+            check(M.hang(chr, w, mat) and uses(chr) == 9 and #chr.inv.list == 3, name .. "：用掉 " .. n .. " 個和 3 格膠帶")
+            same(w:HasCurtains().md.MinidoracatCoverAny.m, mat, name .. "：存檔記的是自己")
+            check(tear(chr, w:HasCurtains()), name .. "：撕得下")
+            same(count(chr, "Base." .. to), n, name .. "：退 " .. n .. " 個")
+            same(W.sent["give Base." .. to], (i == 1 and 0 or small) + n, name .. "：有告訴客戶端")
+            check(M.hang(chr, w, mat) and count(chr, "Base." .. to) == 0, name .. "：退回來的能再貼")
+            -- 背不動：放在腳邊，撿起來還能貼
+            chr.inv.room = 2 * n
+            check(M.canCarry(chr, w:HasCurtains()), name .. "：剛好背得動，一個 2 公斤")
+            chr.inv.room = 2 * n - 0.1
+            check(not M.canCarry(chr, w:HasCurtains()) and tear(chr, w:HasCurtains()), name .. "：背不動也撕得下")
+            same(ground(w.sq, "Base." .. to), n, name .. "：放在腳邊")
+            for _, o in ipairs(w.sq.items) do chr.inv:AddItem(o:getItem()) end
+            check(M.hang(chr, w, mat), name .. "：撿起來能再貼")
+            x = x + 2
+        end
+        local d = W.door(x, 10, "N", "fixtures_doors_01_1")
+        check(M.hang(W.player(x, 10, FULL), d, mat), mat .. "：半玻璃門")
+        d:destroy()
+        W.tick()
+        same(ground(d.sq, "Base." .. to) .. " " .. #d.sq.items, small .. " " .. small, mat .. "：門被打壞掉自己那一種，沒有多掉床單")
+        x = x + 2
+    end
+    return W
+end)
+
+scenario("大紙箱、破爛的紙箱：畫得出來", function() -- 圖還沒定，先借紙箱的
+    local W = world("sp")
+    for i, mat in ipairs({ "cardlarge", "cardtorn" }) do
+        local w = W.window(10 * i, 10, "N")
+        W.M.hang(W.player(10 * i, 10, FULL), w, mat)
+        W.tick()
+        check(w:HasCurtains().spr.name:find("^MinidoracatCoverAny_card_%d+$"), mat .. "：有圖")
+    end
+    return W
+end)
+
+scenario("報紙用水貼：每份 0.2 公升，髒水先用，只貼完好的玻璃", function()
+    local W = world("server", { NewspaperNeedsGlass = false, TapeUses = 0 })
+    local M, x = W.M, 100
+    local function near(got, want, label) check(math.abs(got - want) < 0.00005, label .. "（要 " .. want .. "，得到 " .. got .. "）") end
+    local function setup(papers, ...) -- 一個人和他旁邊的小窗；每個參數是一瓶
+        x = x + 2
+        local chr, bottles = W.player(x, 10, { ["Base.Newspaper"] = papers }), {}
+        for i, fluids in ipairs({ ... }) do bottles[i] = W.bottle(chr.inv, fluids) end
+        return chr, W.window(x, 10, "N", SMALL), table.unpack(bottles)
+    end
+    local function refuse(label, chr, o)
+        local papers, water = count(chr, "Base.Newspaper"), M.haveWater(chr)
+        local action = ISMinidoracatCoverAnyAction:new(chr, o, "newswet", o:isNorth())
+        check(not action:isValid() and action:complete() == false and not has(o), label .. "：貼不上")
+        check(count(chr, "Base.Newspaper") == papers and M.haveWater(chr) == water, label .. "：報紙和水都沒少")
+    end
+    -- 一瓶貼好幾扇：單精度的誤差不能讓最後一扇貼不上，也不能去動別瓶
+    for litres, times in pairs({ [1] = 5, [2] = 10 }) do
+        local chr, o, bottle = setup(times + 1, { Water = litres })
+        local n = 0
+        while n <= times and M.hang(chr, o, "newswet") do
+            n, x = n + 1, x + 2
+            o, chr.x = W.window(x, 10, "N", SMALL), x + 0.5
+        end
+        same(n, times, litres .. " 公升貼得上 " .. times .. " 扇")
+        check(bottle.can:isEmpty(), litres .. " 公升用光")
+        refuse("水用光了", chr, o)
+    end
+    local chr, w, bottle, other = setup(1, { TaintedWater = 0.19999988 }, { Water = 1 })
+    check(M.hang(chr, w, "newswet") and other.can:getAmount() == 1, "只差計算誤差：不去動另一瓶")
+    same(#W.stats, 16, "一扇送一次水量，沒動的不送")
+    chr, w = setup(1, { Water = 0.199 })
+    refuse("199 毫升", chr, w)
+    chr, w = setup(1)
+    refuse("沒有水，沙盒膠帶 0 格", chr, w)
+    chr, w = setup(0, { Water = 1 })
+    refuse("沒有報紙", chr, w)
+    chr, w, bottle = setup(1, { Water = 1 })
+    bottle.fav = true
+    refuse("收藏的水", chr, w)
+    check(bottle.can:getAmount() == 1, "收藏的水沒少")
+    chr, w = setup(1, { Water = 0.9, Bleach = 0.1 }, { Petrol = 1 }, {})
+    refuse("加了漂白水的、汽油、空瓶", chr, w)
+    chr, w = setup(1)
+    local dispenser, sealed = W.bottle(chr.inv, { Water = 15 }, { locked = true }), W.bottle(chr.inv, { Water = 1 }, { sealed = true })
+    refuse("整台搬走的飲水機、沒開封的罐子", chr, w)
+    W.bottle(chr.inv, { Water = 1 })
+    check(M.hang(chr, w, "newswet") and dispenser.can:getAmount() == 15 and sealed.can:getAmount() == 1, "旁邊有一般的水瓶就用水瓶")
+    chr, w, bottle = setup(1, { CarbonatedWater = 0.2 })
+    W.stats = {}
+    check(M.hang(chr, w, "newswet") and bottle.can:isEmpty() and #W.stats == 1 and W.stats[1].left == 0, "只有氣泡水也行，用光也有送")
+    for _, kind in ipairs({ "Base.Newspaper_Recent", "Base.Newspaper_Dispatch_New" }) do
+        for _, mat in ipairs({ "news", "newswet" }) do
+            chr, w = setup(0, { Water = 1 })
+            chr.inv:AddItem(kind)
+            check(M.hang(chr, w, mat) and count(chr, kind) == 0, kind .. " " .. mat .. "：哪一種報紙都行")
+        end
+    end
+    -- 先用髒水（髒的只佔一點點也算），袋子裡的也找得到，不夠再用乾淨的
+    local clean, fizzy
+    chr, w, clean, fizzy = setup(4, { Water = 1 }, { CarbonatedWater = 1 })
+    local bag = chr.inv:AddItem("Base.Garbagebag")
+    local deep = bag.inside:AddItem("Base.Garbagebag")
+    local dirty = W.bottle(deep.inside, { Water = 0.25, TaintedWater = 0.05 })
+    W.stats = {}
+    check(M.hang(chr, w, "newswet"), "髒水在袋子裡的袋子裡")
+    near(dirty.can:getAmount(), 0.1, "先用髒水")
+    same(#W.stats == 1 and W.stats[1].item, dirty, "只送髒水那一瓶")
+    near(W.stats[1].left, 0.1, "送的是扣完的量")
+    local tall = W.window(x, 9, "N", TALL)
+    chr.y = 9.5
+    check(M.hang(chr, tall, "newswet") and dirty.can:isEmpty(), "高窗：髒水用光")
+    near(clean.can:getAmount(), 0.7, "剩下的 0.3 用乾淨的")
+    same(fizzy.can:getAmount(), 1, "還沒輪到的不動")
+    same(#W.stats, 3, "用到的兩瓶都送")
+    same(count(chr, "Base.Newspaper"), 1, "用掉 1 + 2 份報紙")
+    same(tall:HasCurtains().md.MinidoracatCoverAny.m, "news", "存檔記成一般的報紙，舊版也認得")
+    -- 設定關掉「要貼在玻璃上」，用水貼還是要玻璃
+    for label, o in pairs({ ["空窗框"] = W.frame(20, 10, "N"), ["破窗"] = W.window(22, 10, "N", nil, { broken = true }), ["牢房鐵柵門"] = W.door(24, 10, "N", "location_community_police_01_5"),
+        ["鐵絲網門"] = W.door(26, 10, "N", "d_doors_02_73"), ["鐵絲網門（另一款）"] = W.door(28, 10, "N", "d_doors_02_77") }) do
+        local p = W.player(o.sq.x, 10, FULL)
+        W.bottle(p.inv, { Water = 1 })
+        refuse(label, p, o)
+        check(M.hang(p, o, "news"), label .. "：設定關掉，不用水就貼得上")
+    end
+    -- 開始之後水沒了、別人先貼了、亂給材料名
+    chr, w, bottle = setup(1, { Water = 0.2 })
+    local action = ISMinidoracatCoverAnyAction:new(chr, w, "newswet", true)
+    check(action:isValid(), "開始時水夠")
+    bottle.can:adjustAmount(0.1)
+    check(action:complete() == false and not has(w) and count(chr, "Base.Newspaper") == 1, "途中喝掉：貼不上，報紙沒少")
+    chr, w = setup(1, { Water = 1 })
+    M.hang(W.player(x, 10, FULL), w, "bag")
+    check(M.hang(chr, w, "newswet") == false and count(chr, "Base.Newspaper") == 1 and M.haveWater(chr) == 1, "別人先貼了：報紙和水都沒少")
+    chr, w = setup(1, { Water = 1 })
+    action = ISMinidoracatCoverAnyAction:new(chr, w, "gold", true)
+    check(not action:isValid() and action:complete() == false, "亂給材料名：不收，也不出錯")
+    W.broken = true
+    chr, w = W.player(60, 10, { ["Base.Newspaper"] = 2 }), W.door(60, 10, "N", GLASS)
+    W.bottle(chr.inv, { Water = 1 })
+    check(M.hang(chr, w, "newswet") == false and count(chr, "Base.Newspaper") == 2 and M.haveWater(chr) == 1, "引擎沒掛上去：報紙和水都沒少")
+    return W
+end)
+
+-- 貼好之後和一般的報紙一樣：玻璃破了掉不掉看設定，都拿不回來
+for _, falls in ipairs({ true, false }) do
+    scenario("用水貼的報紙，玻璃破了" .. (falls and "會掉（設定開）" or "不掉（設定關）"), function()
+        local W = world("sp", { NewspaperNeedsGlass = falls })
+        local chr, w = W.player(10, 10, { ["Base.Newspaper"] = 1 }), W.window(10, 10, "N", SMALL)
+        W.bottle(chr.inv, { Water = 1 })
+        W.M.hang(chr, w, "newswet")
+        W.tick()
+        check(w:HasCurtains().spr.name:find("^MinidoracatCoverAny_news_%d+$"), "畫成報紙")
+        w.broken = true
+        W.tick(200)
+        same(has(w), not falls, falls and "掉了" or "還在")
+        same(#w.sq.items, 0, "沒有東西可以撿")
+        return W
+    end)
+end
+
+scenario("選單：用水貼的報紙、同名的紙箱", function()
+    local W = world("sp")
+    local w, chr = W.window(10, 10, "N", TALL), W.player(10, 10, { ["Base.Newspaper"] = 2 })
+    local wet = W.pick(W.menu({ w }), "newswet")
+    same(wet.name .. " " .. wet.iconTexture, "ContextMenu_MinidoracatCoverAny_Wet|name:Base.Newspaper x2 icon:MinidoracatCoverAny_news_2", "名字和小圖")
+    check(wet.notAvailable and wet.toolTip.description:find("<GHC>name:Base.Newspaper 2/2", 1, true)
+        and wet.toolTip.description:find("<BHC>Fluid_Name_Water 0mL/400mL", 1, true), "沒水：變灰，只有水是紅的")
+    check(not wet.toolTip.description:find("_Tape", 1, true), "不提膠帶")
+    W.bottle(chr.inv, { Water = 1 })
+    wet = W.pick(W.menu({ w }), "newswet")
+    check(not wet.notAvailable and wet.toolTip.description:find("<GHC>Fluid_Name_Water 1L/400mL", 1, true), "1 公升對 400 毫升：夠，是綠的")
+    check(not W.pick(W.menu({ w }), "news").toolTip.description:find("Fluid", 1, true), "用膠帶貼的不提水")
+    W.click(wet)
+    W.runQueue()
+    check(has(w), "點了就貼上")
+    W.tick()
+    local ctx = ISContextMenu:getNew()
+    ctx:addGetUpOption("Remove Curtains", {}, ISWorldObjectContextMenu.onRemoveCurtain, w:HasCurtains(), 0)
+    W.fire("OnFillWorldObjectContextMenu", 0, ctx, { w }, false)
+    same(ctx.options[1].name, "ContextMenu_MinidoracatCoverAny_Remove|name:Base.Newspaper", "撕下報紙")
+    check(ctx.options[1].toolTip.description:find("_Lost", 1, true), "寫拿不回來")
+    -- 整排：破掉的那片不算報紙也不算水
+    local all = {}
+    for i = 1, 3 do all[i] = W.window(20 + i, 10, "N", "fixtures_doors_01_113", { broken = i == 2 }) end
+    W.chr = W.player(21, 10, FULL)
+    W.bottle(W.chr.inv, { Water = 1 })
+    wet = W.pick(W.menu({ all[1] }), "newswet", 2)
+    check(wet.name:find("x4", 1, true) and #wet.param3 == 2 and wet.toolTip.description:find("1L/800mL", 1, true), "三片破一片：2 片、4 份、800 毫升")
+    W.queue = {}
+    W.click(wet)
+    for _, a in ipairs(W.queue) do if not a.walk then a.character.x = a.item.sq.x + 0.5; if a:isValid() then a:complete() end end end
+    check(has(all[1]) and not has(all[2]) and has(all[3]), "好的兩片貼上，破的沒貼")
+    same(count(W.chr, "Base.Newspaper") .. " " .. string.format("%.3f", (W.M.haveWater(W.chr))) .. " " .. uses(W.chr), "5 0.200 12", "用掉 4 份、0.8 公升，膠帶沒動")
+    tear(W.chr, all[1]:HasCurtains()) tear(W.chr, all[3]:HasCurtains())
+    W.chr.x = 21.5
+    same(#W.pick(W.menu({ all[1] }), "cardlarge", 2).param3, 3, "大紙箱三片都能遮")
+    check(W.pick(W.menu({ all[1] }), "cardlarge", 2).name:find("moveable:Cartbox x3", 1, true), "大紙箱一片一個")
+    -- 阿根廷西班牙文兩種紙箱同名
+    local translate = Translator.getMoveableDisplayName
+    Translator.getMoveableDisplayName = function(name) return name:find("^Battered") and "torn" or "same" end
+    W.chr = W.player(30, 10, FULL)
+    local menu = W.menu({ W.window(30, 10, "N") })
+    Translator.getMoveableDisplayName = translate
+    same(W.pick(menu, "card").name .. "," .. W.pick(menu, "cardlarge").name, "same x1,same (UI_optionscreen_Large) x1", "兩種紙箱同名時分得出來")
+    return W
+end)
+
 scenario("旗子、兩種篷布：存檔寫的是同一種原版窗簾，讀檔後各自換回自己的圖", function()
     local W = world("sp")
     local M, x = W.M, 10
@@ -1031,13 +1308,12 @@ scenario("旗子、兩種篷布：存檔寫的是同一種原版窗簾，讀檔�
     local w, chr = W.window(x, 10, "N"), W.player(x, 10, { ["Base.Mov_FlagUSALarge"] = 1 })
     W.chr = chr
     local menu = W.menu({ w })
-    local sub = menu:getSubMenu(menu.options[1].subOption)
-    for i, name in pairs({ [6] = "Stars n Stripes Flag", [7] = "USA Flag", [8] = "Administrative Flag" }) do
-        same(sub.options[i].name, "moveable:" .. name .. " x1", "選單寫 " .. name)
-        same(sub.options[i].notAvailable, i ~= 7, name .. "：身上有才能選")
+    for mat, name in pairs({ flagus = "Stars n Stripes Flag", flaguslarge = "USA Flag", flagky = "Administrative Flag" }) do
+        same(W.pick(menu, mat).name, "moveable:" .. name .. " x1", "選單寫 " .. name)
+        same(W.pick(menu, mat).notAvailable, mat ~= "flaguslarge", name .. "：身上有才能選")
     end
-    same(sub.options[7].iconTexture, "icon:MinidoracatCoverAny_flagus_2", "大面美國旗的小圖")
-    W.click(sub.options[7])
+    same(W.pick(menu, "flaguslarge").iconTexture, "icon:MinidoracatCoverAny_flagus_2", "大面美國旗的小圖")
+    W.click(W.pick(menu, "flaguslarge"))
     W.runQueue()
     W.tick()
     local ctx = ISContextMenu:getNew()
@@ -1048,8 +1324,7 @@ scenario("旗子、兩種篷布：存檔寫的是同一種原版窗簾，讀檔�
     local translate = Translator.getMoveableDisplayName
     Translator.getMoveableDisplayName = function(name) return name == "Administrative Flag" and name or "same" end
     menu = W.menu({ W.window(x + 2, 10, "N") })
-    sub = menu:getSubMenu(menu.options[1].subOption)
-    same(sub.options[6].name .. "," .. sub.options[7].name, "same x1,same (1/1) x1", "兩種美國旗同名時分得出來")
+    same(W.pick(menu, "flagus").name .. "," .. W.pick(menu, "flaguslarge").name, "same x1,same (1/1) x1", "兩種美國旗同名時分得出來")
     Translator.getMoveableDisplayName = translate
     return W
 end)
@@ -2216,8 +2491,8 @@ scenario("圖包沒載入：照原版窗簾顯示，功能不受影響", functio
     same(count(chr, "Base.Garbagebag"), 9, "退料照常")
     local menu = W.menu({ w })
     local sub = menu:getSubMenu(menu.options[1].subOption)
-    same(#sub.options, 9, "選單照樣開得出來")
-    W.click(sub.options[3])
+    same(#sub.options, 12, "選單照樣開得出來")
+    W.click(W.pick(menu, "bag"))
     W.runQueue()
     check(has(w), "從選單貼得上")
     return W
@@ -2311,12 +2586,14 @@ scenario("選單", function()
     check(menu:getSubMenu(menu.options[1].subOption).options[1].iconTexture == "icon:MinidoracatCoverAny_news_2", "材料旁邊有小圖")
     same(#menu.options, 1, "一扇窗只有「遮起來」")
     local sub = menu:getSubMenu(menu.options[1].subOption)
-    same(#sub.options, 9, "每種材料一項")
+    same(#sub.options, 12, "每種材料一項，報紙兩種貼法各一項")
     check(not sub.options[1].notAvailable and sub.options[1].name:find("x1"), "報紙可以選，寫 x1")
-    check(sub.options[2].notAvailable and sub.options[2].toolTip.description:find("<BHC>name:Base.Mov_CardboardBox 0/1", 1, true), "沒有紙箱：變灰，寫 0/1")
-    check(sub.options[3].toolTip.description:find("_Back|name:Base.Garbagebag|1", 1, true), "垃圾袋寫拿得回來")
+    local box = W.pick(menu, "card")
+    check(box.notAvailable and box.toolTip.description:find("<BHC>moveable:Cartboard Box 0/1", 1, true), "沒有紙箱：變灰，寫 0/1")
+    check(W.pick(menu, "bag").toolTip.description:find("_Back|name:Base.Garbagebag|1", 1, true), "垃圾袋寫拿得回來")
     check(sub.options[1].toolTip.description:find("_Lost", 1, true), "報紙寫拿不回來")
-    same(sub.options[9].name .. " " .. sub.options[9].iconTexture, "name:Base.MinidoracatCoverAny_BioTarp x1 icon:MinidoracatCoverAny_tarpbio_2", "生化警示篷布：名字和小圖")
+    local bio = W.pick(menu, "tarpbio")
+    same(bio.name .. " " .. bio.iconTexture, "name:Base.MinidoracatCoverAny_BioTarp x1 icon:MinidoracatCoverAny_tarpbio_2", "生化警示篷布：名字和小圖")
     W.click(sub.options[1])
     W.runQueue()
     check(has(w), "點了就貼上")
@@ -2383,7 +2660,7 @@ scenario("選單", function()
     glass.cut = nil
     W.click(doorMenu.options[2])
     same(#W.queue, 2, "搬開就可以")
-    local box = W.window(12, 10, "N")
+    box = W.window(12, 10, "N")
     M.hang(W.player(12, 10, FULL), box, "card")
     W.tick()
     chr.inv.room = 1
@@ -2397,6 +2674,8 @@ scenario("選單", function()
     menu = W.menu({ f })
     sub = menu:getSubMenu(menu.options[1].subOption)
     check(sub.options[1].notAvailable and sub.options[1].toolTip.description:find("_NoGlass", 1, true), "空窗框：報紙變灰並寫原因")
+    local wet = W.pick(menu, "newswet")
+    check(wet.notAvailable and wet.name:find("_Wet|", 1, true) and wet.toolTip.description:find("_NoGlass", 1, true), "空窗框：用水貼的也是，名字分得出來")
     W.menu({ f }, true)
     check(W.test, "手把：回報有選項")
     -- 點在那一格的地板上也找得到；那一格沒有開口就沒有選項
@@ -2413,7 +2692,7 @@ scenario("選單", function()
     slide.open = false
     menu = W.menu({ slide })
     check(#menu.options == 1 and not menu.options[1].notAvailable, "關上：可以選")
-    same(#menu:getSubMenu(menu.options[1].subOption).options, 9, "關上：九種材料都在")
+    same(#menu:getSubMenu(menu.options[1].subOption).options, 12, "關上：每種材料都在")
     M.hang(W.player(20, 10, FULL), slide, "tarp")
     slide.open = true
     same(#W.menu({ slide }).options, 0, "遮好再打開：沒有「遮起來」")
@@ -3595,11 +3874,11 @@ scenario("整排貼上", function()
     local chr = W.player(13, 10, { ["Base.Garbagebag"] = 7, ["Base.DuctTape"] = 1 })
     local menu = W.menu({ gates[2] })
     same(menu.options[2].name, "ContextMenu_MinidoracatCoverAny_Row|4", "車庫門 4 片")
-    local bags = menu:getSubMenu(menu.options[2].subOption).options[3]
+    local bags = W.pick(menu, "bag", 2)
     check(bags.notAvailable and bags.name:find("x8"), "差一個垃圾袋：變灰，寫 x8")
     chr.inv:AddItem("Base.Garbagebag")
     menu = W.menu({ gates[2] })
-    bags = menu:getSubMenu(menu.options[2].subOption).options[3]
+    bags = W.pick(menu, "bag", 2)
     check(not bags.notAvailable, "材料夠了")
     W.click(bags)
     check(W.queue[2].item == gates[4], "從離人近的那頭開始")

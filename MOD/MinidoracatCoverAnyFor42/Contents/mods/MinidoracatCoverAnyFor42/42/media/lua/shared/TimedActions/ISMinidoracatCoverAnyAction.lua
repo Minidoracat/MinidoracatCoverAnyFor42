@@ -10,7 +10,7 @@ function ISMinidoracatCoverAnyAction:isValid()
     -- 多人開始之後交給伺服器決定：遮布一到 isValid 就變 false，會把後面排的動作清光
     if isClient() and self:isStarted() then return true end
     return M.canHang(self.character, self.item, self.mat)
-        and M.canPay(self.character, self.mat, M.cost(self.mat, M.isLarge(self.item)), M.tape(self.mat))
+        and M.canPay(self.character, self.mat, M.cost(self.mat, M.isLarge(self.item)))
 end
 
 function ISMinidoracatCoverAnyAction:waitToStart()
