@@ -4,15 +4,15 @@
 [i]A row of zombies stands outside. Cover the glass pane by pane and they can no longer see you.[/i]
 
 Required: no other mods | Single player and multiplayer (both the server and the players need it) | Can be added or removed mid-save
-⚠️ After you remove the mod, covers turn into the game's own curtains and sheets, which still block sight. To get your materials back, take the covers down first.
+⚠️ After you remove the mod, covers turn into the game's own curtains and sheets, which still block sight. To get your materials back, take the covers down first. Turn any Biohazard Tarps you made back into tarps too, or the ones in bags and crates will vanish.
 
 [h2]✨ Highlights[/h2]
 [h3]Doors as well as windows[/h3]
 {{img:whole-row.gif}}
 Cover windows, empty window frames (player-built ones too), doors with glass, sliding doors and the fixed panes beside them, and garage doors you can see through. One right-click does a whole garage door or a whole row of sliding doors.
 
-[h3]Eight materials, use whatever you find[/h3]
-Newspaper, cardboard boxes, garbage bags, sheets, tarps and three of the game's own flags all block sight equally well. No skills or tools needed. Newspaper can't be reused once you take it down; everything else you get back.
+[h3]Nine materials, use whatever you find[/h3]
+Newspaper, cardboard boxes, garbage bags, sheets, tarps, three of the game's own flags and a Biohazard Tarp you make yourself all block sight equally well. No skills or tools needed to put them up. Newspaper can't be reused once you take it down; everything else you get back.
 
 [h3]Peek outside without being seen[/h3]
 {{img:peek.gif}}
@@ -24,7 +24,7 @@ In its camera views you can see the covers on windows and empty frames, and look
 
 [h2]🚀 Getting started[/h2]
 [olist]
-[*] [b]Get the materials:[/b] 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, plus 1 use of tape; or just 1 sheet, tarp or flag, no tape needed
+[*] [b]Get the materials:[/b] 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, plus 1 use of tape; or just 1 sheet, tarp or flag, no tape needed. To make a yellow Biohazard Tarp, use 1 tarp, 1 empty garbage bag, 1 use of duct tape and scissors or a knife next to a table
 [*] [b]Cover it:[/b] right-click a door or window, pick "Cover Up", then a material. Close sliding doors and garage doors first
 [*] [b]Look outside:[/b] right-click a covered door or window and pick "Peek Outside"; walk away when you are done
 [*] [b]Remove it:[/b] right-click and pick "Take Down: ..."; the materials go back to your inventory, except newspaper and tape

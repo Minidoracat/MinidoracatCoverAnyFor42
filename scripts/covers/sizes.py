@@ -23,7 +23,7 @@ TOP, LONG, HALF, HALF_WIDTH = .035, 1.82, .99, .375
 UNIT, AT = .466 * STOREY, .765 * STOREY          # 1 門單位是幾格、布的上緣離地幾格
 
 PAPER = ("news", "card")                         # 硬片，一張張疊著貼
-PRINTED = (*PAPER, "flagus", "flagky")           # 表面有印刷的材料，圖案由 prints.py 畫
+PRINTED = (*PAPER, "flagus", "flagky", "tarpbio")     # 表面有印刷的材料，圖案由 prints.py 畫
 # cloth.py 的工作：窗的尺寸＋花樣、推拉門與車庫門＋花樣、旋轉門的長短
 JOBS = [f"{k}{v}" for k in (*RECT, "slide", "garage") for v in (0, 1)] + ["Long", "Half"]
 

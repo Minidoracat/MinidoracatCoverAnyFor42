@@ -1,4 +1,4 @@
-"""七種材料的圖與旋轉門的布：床單、旗子、防水布、垃圾袋用 Blender 模擬布料，報紙、紙箱板照圓柱算捲起來的樣子；照遊戲的視角（正交、仰角 30 度、方位 45 度）算圖。
+"""八種材料的圖與旋轉門的布：床單、旗子、篷布、垃圾袋用 Blender 模擬布料，報紙、紙箱板照圓柱算捲起來的樣子；照遊戲的視角（正交、仰角 30 度、方位 45 度）算圖。
 
     "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -t 8 --factory-startup --python scripts/covers/cloth.py -- <材料,...> [工作,...]
 
@@ -20,12 +20,13 @@ NAME = "MinidoracatCoverAny"
 PX = 90.51                                       # 一格幾個像素（斜著看之前）
 SS = 2
 DRAPED = ("sheet", "flagus", "flagky")           # 只釘上緣、垂下來的布
+TARPS = ("tarp", "tarpbio")                      # 篷布：四邊用扣眼釘住；生化警示的只多了印刷
 # 布比開口多出多少（左、右、下、上）：布離牆會看到縫，床單釘子之間會往下垂
-GROW = dict(sheet=(.020, .045, .008, .018), tarp=(.036, .028, .010, .010), bag=(.028, .028, .010, .010), flagus=(.020, .030, .008, .014), flagky=(.020, .030, .008, .014), news=(.030, .030, .012, .012), card=(.030, .030, .012, .012))
-STEP = dict(sheet=.020, tarp=.022, bag=.018, flagus=.020, flagky=.020, news=.020, card=.020)     # 布的網格多密
+GROW = dict(sheet=(.020, .045, .008, .018), **dict.fromkeys(TARPS, (.036, .028, .010, .010)), bag=(.028, .028, .010, .010), flagus=(.020, .030, .008, .014), flagky=(.020, .030, .008, .014), news=(.030, .030, .012, .012), card=(.030, .030, .012, .012))
+STEP = dict(sheet=.020, **dict.fromkeys(TARPS, .022), bag=.018, flagus=.020, flagky=.020, news=.020, card=.020)     # 布的網格多密
 FULL = dict(sheet=1.13, flagus=1.035, flagky=1.035)     # 垂下來的布比窗寬幾倍，多的收成褶
-PHYS = dict(**dict.fromkeys(DRAPED, dict(mass=.22, tension=25, shear=8, bend=.22, damp=2.0)), tarp=dict(mass=.45, tension=60, shear=30, bend=1.2, damp=3.0), bag=dict(mass=.08, tension=30, shear=12, bend=.12, damp=3.0))
-THICK = dict(sheet=.004, tarp=.004, bag=.002, flagus=.003, flagky=.003, news=.0015, card=.007)
+PHYS = dict(**dict.fromkeys(DRAPED, dict(mass=.22, tension=25, shear=8, bend=.22, damp=2.0)), **dict.fromkeys(TARPS, dict(mass=.45, tension=60, shear=30, bend=1.2, damp=3.0)), bag=dict(mass=.08, tension=30, shear=12, bend=.12, damp=3.0))
+THICK = dict(sheet=.004, **dict.fromkeys(TARPS, .004), bag=.002, flagus=.003, flagky=.003, news=.0015, card=.007)
 
 sc = COL = None
 
@@ -79,7 +80,7 @@ class Cloth:
     """一塊布：起始形狀、釘點、模擬、材質上看不出來的硬摺、貼上去的釘子扣眼膠帶"""
 
     def __init__(self, mat, var, w, h, top, right=False):
-        self.mat, self.var, self.w, self.h, self.top, self.right = mat, var, w, h, top, right; self.rng = np.random.default_rng([["sheet", "tarp", "bag", "flagus", "flagky"].index(mat), var, int(w * 100), int(h * 100)])
+        self.mat, self.var, self.w, self.h, self.top, self.right = mat, var, w, h, top, right; self.rng = np.random.default_rng([["sheet", "tarp", "bag", "flagus", "flagky", "tarpbio"].index(mat), var, int(w * 100), int(h * 100)])      # 位置就是亂數種子，新的加在最後
         self.V0, self.pins = self.sheet() if mat in DRAPED else self.taut(); nz, nx = self.nz, self.nx = self.V0.shape[0] - 1, self.V0.shape[1] - 1
         # 掀開的樣子照 tear()：摺線從下緣（布太長就是切口）第 ic 欄拉到右緣第 jh 列，右下角在第 jc 列、往上翻過去
         a, b = tear((top - h) / STOREY, top / STOREY); row = lambda y: int(np.clip(round((top - y * STOREY) / h * nz), 0, nz)); self.jc, self.jh, self.ic = row(a[1]), row(b[1]), round(a[0] * nx)
@@ -99,8 +100,8 @@ class Cloth:
 
     def taut(self):
         """四邊固定的布：比開口大一點點，才會有鬆的地方"""
-        r, w, h, step = self.rng, self.w, self.h, STEP[self.mat]; big = dict(tarp=1.045, bag=1.03)[self.mat]; nx, nz = int(w * big / step), int(h * big / step); u, v = np.meshgrid(np.linspace(0, 1, nx + 1), np.linspace(0, 1, nz + 1))
-        V = np.stack([u * w, .010 + .012 * (noise(r, u.shape, 14) + 1) + .004 * (noise(r, u.shape, 5) + 1), self.top - v * h], -1); every = dict(tarp=(.5, .6), bag=(.24, .28))[self.mat]
+        r, w, h, step = self.rng, self.w, self.h, STEP[self.mat]; bag = self.mat == "bag"; big = 1.03 if bag else 1.045; nx, nz = int(w * big / step), int(h * big / step); u, v = np.meshgrid(np.linspace(0, 1, nx + 1), np.linspace(0, 1, nz + 1))
+        V = np.stack([u * w, .010 + .012 * (noise(r, u.shape, 14) + 1) + .004 * (noise(r, u.shape, 5) + 1), self.top - v * h], -1); every = (.24, .28) if bag else (.5, .6)
         gx, gy = max(1, round(w / every[0])), max(1, round(h / every[1])); return V, sorted({(j, round(i * nx / gx)) for i in range(gx + 1) for j in (0, nz)} | {(round(j * nz / gy), i) for j in range(1, gy) for i in (0, nx)})
 
     def slit(self, V):
@@ -135,7 +136,7 @@ class Cloth:
 
     def states(self, aside):
         """蓋著、打開、（床單）收到旁邊"""
-        shut = self.simulate(self.V0, self.pins, dict(tarp=40, bag=30).get(self.mat, 60)); out = {"shut": shut}; nz, nx, w, h, top = self.nz, self.nx, self.w, self.h, self.top
+        shut = self.simulate(self.V0, self.pins, dict(**dict.fromkeys(TARPS, 40), bag=30).get(self.mat, 60)); out = {"shut": shut}; nz, nx, w, h, top = self.nz, self.nx, self.w, self.h, self.top
         jc, jh, ic = self.jc, self.jh, self.ic; keep = {p for p in self.pins if p[1] <= ic or not jh < p[0] <= jc} | {(jh, nx), (jc, ic)}; start = shut
         if jc < nz: start = np.insert(shut, jc, shut[jc], 0); keep = {(q + (q > jc), i) for q, i in keep} | {(jc + 1, nx)}      # 切開，下半截的右端釘在框上
         z = top - jc / nz * h; A, B, C = np.array([w * ic / nx, z]), np.array([w, top - jh / nz * h]), np.array([w, z]); foot = A + (B - A) * ((C - A) @ (B - A)) / ((B - A) @ (B - A)); go = (foot - C) * min(1.92, .98 * w / (C - foot)[0])       # 窄的布翻過去會超出左緣，停在邊上
@@ -153,7 +154,7 @@ class Cloth:
         """模擬做不出來的硬摺，沿布的法線加上去。同一塊布每個狀態都一樣，才不會跳"""
         if self.mat in DRAPED: return V
         r = np.random.default_rng([7, self.var, int(self.w * 100), int(self.h * 100)]); w, h = self.w, self.h; u, v = np.meshgrid(np.linspace(0, 1, self.nx + 1), np.linspace(0, 1, self.nz + 1)); d = np.zeros_like(u); X, Z = u * w, v * h
-        if self.mat == "tarp":                                               # 摺格、四角拉出來的斜摺、包邊
+        if self.mat in TARPS:                                                # 摺格、四角拉出來的斜摺、包邊
             cx, cy = max(1, round(w / .5)), max(2, round(h / .6)); ridge = lambda t, size, n: np.exp(-abs(t - np.round(t)) * size / .020) * (np.round(t) % 2 * 2 - 1) * ((np.round(t) > 0) & (np.round(t) < n))
             d += .016 * ridge(u * cx + .012 * np.sin(v * 7), w / cx, cx) + .018 * ridge(v * cy + .012 * np.sin(u * 5), h / cy, cy)
             for cu, cv in ((0, 0), (1, 0), (0, 1), (1, 1)): x, y = abs(u - cu) * w, abs(v - cv) * h; q = np.hypot(x, y); d += .014 * np.sin(np.arctan2(y, x) * r.uniform(9, 12) + r.uniform(0, 6)) * np.exp(-q / .24) * np.minimum(1, q / .05)
@@ -191,7 +192,7 @@ class Cloth:
         cut = self.slit(V); ob = link(bpy.data.objects.new("cloth", grid(V, (np.linspace(0, 1, self.nx + 1), self.rows(V) / self.nz), cut))); ob.data.materials.append(shader(self.mat, self, getattr(self, "print", None))); ob.modifiers.new("s", "SUBSURF").render_levels = 1; ob.modifiers.new("t", "SOLIDIFY").thickness = THICK[self.mat]; out = [ob]
         if self.mat in DRAPED:
             for j, i in self.pins: p = V[2, i]; bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=.014, location=(p[0], -p[1] - .008, p[2])); o = bpy.context.object; o.scale[1] = .6; o.data.materials.append(plain("nail", (.06, .055, .05))); out.append(o)
-        elif self.mat == "tarp":
+        elif self.mat in TARPS:
             for j, i in self.pins:
                 jj, ii = int(np.clip(j, 2, self.nz - 2)), int(np.clip(i, 2, self.nx - 2)); jj += bool(cut) and jj > cut[0]; n = normals(V[jj - 1:jj + 2, ii - 1:ii + 2])[1, 1]; q = V[jj, ii] + n * .006
                 bpy.ops.mesh.primitive_torus_add(major_radius=.017, minor_radius=.006, major_segments=16, minor_segments=6, location=(q[0], -q[1], q[2]), rotation=Vector((n[0], -n[1], n[2])).to_track_quat("Z", "Y").to_euler()); bpy.context.object.data.materials.append(plain("metal", (.45, .43, .38), .7)); out.append(bpy.context.object)
@@ -330,10 +331,10 @@ def shader(kind, cloth, image=None):
         for i, v in enumerate((lo, hi, a, z)): r.inputs[i + 1].default_value = v
         return r.outputs[0]
     mul = lambda a, z: node("ShaderNodeMath", (0, a), (1, z), operation="MULTIPLY").outputs[0]
-    ao = value(node("ShaderNodeAmbientOcclusion"), Distance=dict(sheet=.10, tarp=.08, bag=.05, tape=.03, masking=.03).get(kind, .07)); f = mul(ramp(ao.outputs["AO"], .25, 1, dict(sheet=.42, tarp=.48, bag=.5, tape=.6).get(kind, .5), 1), ramp(cloud(2.2, 3), .3, .7, .90, 1.06))
+    ao = value(node("ShaderNodeAmbientOcclusion"), Distance=dict(sheet=.10, **dict.fromkeys(TARPS, .08), bag=.05, tape=.03, masking=.03).get(kind, .07)); f = mul(ramp(ao.outputs["AO"], .25, 1, dict(sheet=.42, **dict.fromkeys(TARPS, .48), bag=.5, tape=.6).get(kind, .5), 1), ramp(cloud(2.2, 3), .3, .7, .90, 1.06))
     if kind == "sheet": f = mul(f, ramp(node("ShaderNodeSeparateXYZ", (0, uv)).outputs[1], .55, 1, 1, .90)); put("Roughness", .92); put("Specular IOR Level", .1); put("Sheen Weight", .15); bump = cloud(9, 4, .35), .5, .012
+    elif kind in TARPS: put("Roughness", .55); put("Specular IOR Level", .35); bump = cloud(14, 5), .35, .008
     elif image: put("Roughness", .9); put("Specular IOR Level", .15); bump = (cloud(9, 4, .35), .4, .010) if kind in DRAPED else (cloud(16, 5), .35, .006)
-    elif kind == "tarp": put("Roughness", .55); put("Specular IOR Level", .35); bump = cloud(14, 5), .35, .008
     elif kind == "bag": put("Roughness", .24); put("Specular IOR Level", .55); bump = cloud(9, 6), .5, .012
     else: put("Roughness", .6); bump = cloud(30, 2), .2, .004
     c = node("ShaderNodeCombineColor", *((i, f) for i in range(3))).outputs[0]; mix = node("ShaderNodeMix", (7, c), data_type="RGBA", blend_type="MULTIPLY"); mix.inputs[0].default_value = 1; mix.inputs[6].default_value = [(k / 255) ** 2.2 for k in BASE.get(kind, ((255,) * 3,) * 2)[cloth.var]] + [1]; T.links.new(mix.outputs[2], b.inputs["Base Color"])
