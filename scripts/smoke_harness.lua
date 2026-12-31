@@ -1191,9 +1191,21 @@ scenario("花樣：六款的，牆角兩邊、上下兩扇不同款；旋轉門�
         end
     end
     same(clash .. "," .. moved, "0,0", "從另一側貼：推拉門和旁邊的固定玻璃不同款，換一側重貼還是同一款")
-    local bad = 0
-    for i = 1, 24 do if hung(W.window(-i, -20, "N"), -i, -20) ~= hung(W.window(i, 20, "N"), i, 20) then bad = bad + 1 end end
-    same(bad, 0, "座標是負的也挑得出來，和正的對稱")
+    -- 座標從負的跨到正的：一樣往後三扇不同款、八扇內六款都有、牆角和樓上不同款
+    local line, bad = {}, {}
+    for i = -24, 24 do
+        line[i] = hung(W.window(i, 5, "N"), i, 5)
+        for back = 1, 3 do if line[i - back] == line[i] then bad[#bad + 1] = i .. "往後" .. back end end
+        if hung(W.window(i, 5, "W"), i, 5) == line[i] then bad[#bad + 1] = i .. "牆角" end
+        if hung(W.window(i, 5, "N", nil, { z = 1 }), i, 5) == line[i] then bad[#bad + 1] = i .. "樓上" end
+        local seen, n = {}, 0
+        for back = 0, 7 do
+            local look = line[i - back]
+            if look and not seen[look] then seen[look], n = true, n + 1 end
+        end
+        if i >= -17 and n < 6 then bad[#bad + 1] = i .. "只有" .. n .. "款" end
+    end
+    same(table.concat(bad, " "), "", "座標從負的跨到正的，排法不變")
     return W
 end)
 
@@ -1228,14 +1240,23 @@ scenario("報紙用水貼：每份 0.2 公升，髒水先用，只貼完好的�
     local chr, w, bottle, other = setup(1, { TaintedWater = 0.19999988 }, { Water = 1 })
     check(M.hang(chr, w, "newswet") and other.can:getAmount() == 1, "只差計算誤差：不去動另一瓶")
     same(#W.stats, 16, "一扇送一次水量，沒動的不送")
-    chr, w = setup(1, { Water = 0.199 })
-    refuse("199 毫升", chr, w)
+    chr, w = setup(1, { Water = 0.194 })
+    refuse("194 毫升", chr, w)
     -- 髒水混乾淨水，扣完剩下的兩種各不到 0.1 毫升，引擎會清掉：第二扇只差這一點，要貼得上
     chr = setup(4, { Water = 0.20008, TaintedWater = 0.20008 }, { Water = 0.39984 })
     for i = 1, 2 do
         x = x + 2
         chr.x = x + 0.5
         check(M.hang(chr, W.window(x, 10, "N", TALL), "newswet"), "髒水混乾淨水：第 " .. i .. " 扇")
+    end
+    -- 一排四片、一片一瓶：每瓶都清掉一點點，累積到最後一片差 0.54 毫升
+    local function mix() return { Water = 0.20009, TaintedWater = 0.20009 } end
+    chr = setup(8, mix(), mix(), mix(), { Water = 0.39946 })
+    check(M.isEnoughWater(M.haveWater(chr), 1.6), "整排混水：選單說夠")
+    for i = 1, 4 do
+        x = x + 2
+        chr.x = x + 0.5
+        check(M.hang(chr, W.window(x, 10, "N", TALL), "newswet"), "整排混水：第 " .. i .. " 片")
     end
     chr, w = setup(1)
     refuse("沒有水，沙盒膠帶 0 格", chr, w)
@@ -1363,9 +1384,9 @@ scenario("選單：用水貼的報紙、同名的紙箱", function()
     local row = {}
     for i = 1, 3 do row[i] = W.window(60 + i, 10, "N", "fixtures_doors_01_113") end
     W.chr = W.player(61, 10, FULL)
-    W.bottle(W.chr.inv, { Water = 1.199 })
+    W.bottle(W.chr.inv, { Water = 1.1949 })
     wet = W.pick(W.menu({ row[1] }), "newswet", 2)
-    check(wet.notAvailable and wet.toolTip.description:find("<BHC>Fluid_Name_Water 1.19L/1.2L", 1, true), "差 1 毫升：變灰，兩個數字不能一樣")
+    check(wet.notAvailable and wet.toolTip.description:find("<BHC>Fluid_Name_Water 1.19L/1.2L", 1, true), "差 5.1 毫升：變灰，兩個數字不一樣")
     W.chr = W.player(21, 10, FULL)
     same(#W.pick(W.menu({ all[1] }), "cardlarge", 2).param3, 3, "大紙箱三片都能遮")
     check(W.pick(W.menu({ all[1] }), "cardlarge", 2).name:find("moveable:Cartbox x3", 1, true), "大紙箱一片一個")
@@ -2278,9 +2299,9 @@ scenario("門布的模型：腳本寫的模型和貼圖檔都在，遊戲會問�
     local wrong, n = {}, 0
     for name, body in pairs(modelScripts()) do
         n = n + 1
-        local mesh = body:match("mesh = ([^|]+)|")
+        local mesh, node = body:match("mesh = ([^|]+)|([^,]+),")
         -- 引擎用「|」後面那個名字到檔案裡找網格，找不到整個畫面都會壞（ProcessedAiScene.processAiScene > No such mesh）
-        if not read("models_X/" .. mesh .. ".fbx"):find(mesh:match("[^/]+$"), 1, true) or read("textures/" .. body:match("texture = ([^,]+),") .. ".png") == "" then wrong[#wrong + 1] = name end
+        if not read("models_X/" .. mesh .. ".fbx"):find(node .. "\0\1Model", 1, true) or read("textures/" .. body:match("texture = ([^,]+),") .. ".png") == "" then wrong[#wrong + 1] = name end
     end
     for _, look in ipairs(WINDOWS) do
         for _, state in ipairs(look == "fit" and { "", "Folded" } or { "", "Folded", "R1", "R2", "L1", "L2" }) do

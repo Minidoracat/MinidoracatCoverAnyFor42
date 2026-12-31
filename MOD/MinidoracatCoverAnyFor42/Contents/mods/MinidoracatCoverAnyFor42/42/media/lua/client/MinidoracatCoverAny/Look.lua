@@ -25,6 +25,7 @@ local STEPS = 2 -- 撥開有幾格（scripts/covers/gap.py）
 -- 款式分兩堆（1、3、5 與 2、4、6），沿著牆輪流各出一堆，出之前先洗牌：六款的往後三扇都不同款，四款的往後兩扇，只有兩款的就是輪流。
 -- 西牆、樓上各挪兩扇，牆角兩邊、上下兩扇才不會剛好同款
 local FIT = { art = "fit" }
+local function mod(a, b) return a - math.floor(a / b) * b end -- Kahlua 的 % 遇到負數會回負的（KahluaThread.java:1044-1050），地圖往西、往北可以是負的
 local function pick(info, o)
     local half = info.sets or 1
     local k = math.floor(o:getX()) + math.floor(o:getY()) + 2 * math.floor(o:getZ()) + (o:isNorth() and 0 or 2)
@@ -32,11 +33,10 @@ local function pick(info, o)
         local _, n = M.tileOf(o)
         k = k + n % 2
     end
-    k = math.abs(k) -- 地圖外往西、往北的座標是負的，Kahlua 的 % 會回負數（KahluaThread.java:1044-1050）
     local pile = math.floor(k / half)
-    local n = pile * 374761 % 1000003
+    local n = mod(pile * 374761, 1000003)
     local r = n * n % 1000003 % (half * 2) -- 前一半順著排、後一半倒著排，三款的六種順序都有
-    return info.art .. MORE[(r + k * (r < half and 1 or half - 1)) % half + 1], pile % 2
+    return info.art .. MORE[mod(r + k * (r < half and 1 or half - 1), half) + 1], mod(pile, 2)
 end
 
 -- 存檔只寫圖塊編號（IsoObject.java:1105-1114、IsoCurtain.java:146-151）。讓我們的圖塊「對外報」原版窗簾的編號，

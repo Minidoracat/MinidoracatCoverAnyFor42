@@ -69,7 +69,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [list]
 [*] [b]How[/b]: pick "Old Newspaper (with water)" under "Cover Up". It takes no tape.
 [*] [b]How much[/b]: 0.2 L for each newspaper, so 0.4 L where a piece takes 2.
-[*] [b]Which water[/b]: water, tainted water and seltzer on you or in your bags all count, and tainted water goes first. Containers marked as favorite are never used, and water mixed with bleach doesn't count.
+[*] [b]Which water[/b]: water, tainted water and seltzer on you or in your bags all count, and tainted water goes first. Containers marked as favorite are never used. Water mixed with bleach doesn't count, and neither does a whole water dispenser you carry.
 [*] [b]Unbroken glass only[/b]: even with the sandbox option "Newspaper needs glass" turned off.
 [*] [b]Once it is up[/b]: it is the same as taped newspaper, and it is lost when you take it down.
 [/list]
@@ -107,7 +107,7 @@ Empty window frames on the map go by the size of the hole, just like windows. On
 [i]One right-click covers the whole garage door, piece by piece.[/i]
 [list]
 [*] [b]How[/b]: right-click a garage door or sliding door, pick "Cover Whole Row", then a material.
-[*] [b]What counts as a row[/b]: a whole garage door, or sliding doors and fixed panes connected along the same wall. Pieces that are already covered are skipped. Sliding doors from map mods have to be covered one at a time.
+[*] [b]What counts as a row[/b]: a whole garage door, or sliding doors and fixed panes connected along the same wall. Pieces that are already covered are skipped, and newspaper also skips pieces without unbroken glass. Sliding doors from map mods have to be covered one at a time.
 [*] [b]Bring enough[/b]: you can only pick a material if you have enough for the whole row. A garage door with four sections takes 8 of a material and 4 uses of tape, or 4 large cardboard boxes and 4 uses of tape, or 8 newspapers and 1.6 L of water, or 4 sheets, or 4 tarps of the same kind, or 4 flags of the same kind.
 [*] [b]Time[/b]: about 19 seconds for a garage door with four sections.
 [*] [b]Other doors and windows[/b]: click them one at a time. You don't have to wait: queue up several and your character covers them in order.
@@ -190,7 +190,7 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [*] [b]Furniture in front of windows[/b]: if you click "Lift Cover" or "Take Down: ..." on several of these windows in a row, only the last one is done. Finish one before you click the next.
 [*] [b]3 or more planks, or a metal sheet, on a window[/b]: you can't see out by peeking or lifting the cover, because they block sight on their own.
 [*] [b]Floppy Fabrics (makes cloth sway in the wind)[/b]: once a window is broken, cardboard sways like cloth too, and covers on open glass doors look like plain sheets. They still block sight.
-[*] [b]Project Viewpoint (first-person mod)[/b]: in its camera views, covers on windows and empty frames show up, covers on glass doors look like plain sheets, and covers on sliding and garage doors can't be seen. They still block sight, and everything looks right in the normal top-down view. With it installed, peeking shows the cover with its corner lifted instead of a narrow gap at the side; the rules stay the same.
+[*] [b]Project Viewpoint (first-person mod)[/b]: in its camera views, covers on windows and empty frames show up, covers on glass doors look like plain sheets, and covers on sliding and garage doors can't be seen. They still block sight, and everything looks right in the normal top-down view. With it installed, peeking shows the cover lifted instead of a narrow gap at the side; the rules stay the same.
 [/list]
 === ❓ Common Questions
 [h3]Does it really block zombies' sight?[/h3]
@@ -204,7 +204,7 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [/list]
 [h3]Why does the cover only fill the middle of a large window from a map mod?[/h3]
 [list]
-[*] If you put it up in version 0.1.0, take it down and put it up again to get the new size. On a large window, newspapers, cardboard boxes and garbage bags take 2 and 1 use of tape, so have them ready first; a sheet or tarp is still just 1. Covers on doors grow by themselves.
+[*] If you put it up in version 0.1.0, take it down and put it up again to get the new size. On a large window, newspapers, cardboard boxes and garbage bags take 2 and 1 use of tape (on unbroken glass, newspaper also works with 0.4 L of water), so have them ready first; a sheet or tarp is still just 1. Covers on doors grow by themselves.
 [*] If a large part is still open, that kind hasn't been measured yet or has an unusual shape. Please report it with the name of the map mod and a screenshot.
 [/list]
 [h3]Why is a material shown in red, and why can't I pick it?[/h3]

@@ -315,9 +315,9 @@ function M.haveWater(chr)
     return litres, list
 end
 
--- 引擎用單精度算水，2 公升扣九次 0.2 之後剩 0.19999988；髒水混乾淨水，剩不到 0.1 毫升的還會各自清掉（FluidContainer.java:697-706）。
--- 所以差不到半毫升當成一樣，畫面上也只寫到毫升
-M.DROP = 0.0005
+-- 引擎用單精度算水，2 公升扣九次 0.2 之後剩 0.19999988；髒水混乾淨水，每瓶剩不到 0.1 毫升的還會各自清掉（FluidContainer.java:697-706），
+-- 整排貼會一瓶一瓶累積。所以差 5 毫升以內當成夠：選單寫的公升只到 10 毫升，不夠時兩個數字才不會寫成一樣
+M.DROP = 0.005
 function M.isEnoughWater(have, need) return have + M.DROP >= need end
 
 function M.canPay(chr, mat, n)

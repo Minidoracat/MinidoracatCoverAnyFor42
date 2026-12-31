@@ -20,11 +20,11 @@ Pick "Peek Outside" and your character leans in, pulls the edge aside and looks 
 
 [h3]Works in first person (Project Viewpoint)[/h3]
 [img]https://images.steamusercontent.com/ugc/11245463613584632106/6F2A3072838E94B7E308CB4FA7C8F732D0DD5461/[/img]
-In its camera views you can see the covers on windows and empty frames, and look out under the lifted corner. Covers on glass doors look like plain sheets and those on sliding and garage doors can't be seen, but they all block sight. Tested in single player. You don't need Project Viewpoint to use this mod.
+In its camera views you can see the covers on windows and empty frames, and look out past a lifted cover. Covers on glass doors look like plain sheets and those on sliding and garage doors can't be seen, but they all block sight. Tested in single player. You don't need Project Viewpoint to use this mod.
 
 [h2]🚀 Getting started[/h2]
 [olist]
-[*] [b]Get the materials:[/b] 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, or 1 large cardboard box, plus 1 use of tape (newspaper also sticks with water instead); or just 1 sheet, tarp or flag, no tape needed. To make a yellow Biohazard Tarp, use 1 tarp, 1 empty garbage bag, 1 use of duct tape and sharp scissors or a sharp knife next to a table
+[*] [b]Get the materials:[/b] 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, or 1 large cardboard box, plus 1 use of tape (on unbroken glass, newspaper also sticks with water instead); or just 1 sheet, tarp or flag, no tape needed. To make a yellow Biohazard Tarp, use 1 tarp, 1 empty garbage bag, 1 use of duct tape and sharp scissors or a sharp knife next to a table
 [*] [b]Cover it:[/b] right-click a door or window, pick "Cover Up", then a material. Close sliding doors and garage doors first
 [*] [b]Look outside:[/b] right-click a covered door or window and pick "Peek Outside"; walk away when you are done
 [*] [b]Remove it:[/b] right-click and pick "Take Down: ..."; the materials go back to your inventory, except newspaper and tape
