@@ -1,5 +1,6 @@
 -- 長相：單機與多人客戶端把遮布畫成對應的材料，把原版床單畫成門窗的大小。規則在 shared/MinidoracatCoverAny/Core.lua
 require "MinidoracatCoverAny/Core"
+require "MinidoracatCoverAny/Boards"
 
 local M = MinidoracatCoverAny
 local TILE = "MinidoracatCoverAny_"
@@ -209,6 +210,11 @@ local function picture(s, look, v, i, lift)
     return TILE .. "door_" .. look .. "_" .. at .. (lift and "_" .. lift or "")
 end
 
+-- 材料的圖讀好之前（約 0.1 秒）門上先畫什麼。平面的門空著：原版床單只有一小塊，上一種材料是整片，閃一下都很明顯。旋轉門要有圖，選單拿它當圖示
+local function hold(s)
+    for i = 0, 7 do getSprite(TILE .. s.group .. "_" .. (s.at * 8 + i)):LoadSingleTexture(s.group == "swing" and M.CURTAIN .. (16 + i) or TILE .. "blank") end
+end
+
 -- 把槽位的 8 張換成這扇門現在的材料（s.lift、s.lefty＝窺視時畫成第幾格、哪隻手）。沒有模型的旋轉門，床單維持原版的圖
 local function skin(s)
     if not s.at then return end
@@ -219,7 +225,14 @@ local function skin(s)
     local look, v = "vanilla"
     if mat ~= "vanilla" then look, v = pick(M.INFO[mat] or FIT, s.door) end
     for i = 0, 7 do ok = loaded(picture(s, look, v, i, lift)) and ok end
-    if not ok then return end -- 還在讀，下個 tick 再換
+    if not ok then -- 還在讀，下個 tick 再換
+        if s.mat and mat ~= s.mat and s.group ~= "swing" then
+            s.mat = nil
+            hold(s)
+            s.door:invalidateRenderChunkLevel(DIRTY)
+        end
+        return
+    end
     local kind = M.doorKind(s.door)
     if s.group == "swing" and mat ~= "vanilla" and mat ~= s.mat then preload(kind, look, v) end
     s.mat, s.drawn, s.hand = mat, lift, s.lefty
@@ -261,7 +274,7 @@ local function claim(door)
     local got = door:getCurtainSprite()
     if not luautils.stringStarts(got and got:getName() or "", TILE .. group) then return end -- 已經被原版圖鎖住
     s.at, slots[at] = at, s
-    for i = 0, 7 do getSprite(TILE .. group .. "_" .. (at * 8 + i)):LoadSingleTexture(M.CURTAIN .. (16 + i)) end -- 材料的圖讀好之前先放原版床單
+    hold(s)
     skin(s)
 end
 
@@ -390,7 +403,10 @@ end
 Events.LoadGridsquare.Add(function(sq)
     stale = stale or waiting
     local list = sq:getSpecialObjects()
-    for i = 0, list:size() - 1 do M.look(list:get(i)) end
+    for i = 0, list:size() - 1 do
+        M.look(list:get(i))
+        M.board(list:get(i))
+    end
 end)
 Events.OnObjectAdded.Add(M.look)
 -- 原版組選單時會問門布的圖（ISWorldObjectContextMenuLogic.java:2336-2349），一問就鎖死：布剛到、還沒輪到 tick 就按右鍵，要先鎖

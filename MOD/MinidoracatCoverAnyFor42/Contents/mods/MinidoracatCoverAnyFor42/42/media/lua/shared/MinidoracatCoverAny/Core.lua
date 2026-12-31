@@ -47,6 +47,15 @@ function M.alive(o)
     return o:getObjectIndex() >= 0 and o:getSquare():getChunk() ~= nil
 end
 
+-- 網路送來的這幾欄都是整數。n * 0：擋掉無限大和 NaN
+function M.whole(args, ...)
+    for _, name in ipairs({ ... }) do
+        local n = args[name]
+        if type(n) ~= "number" or n * 0 ~= 0 or math.floor(n) ~= n then return false end
+    end
+    return true
+end
+
 -- 這個窗簾或門上我們的遮布；沒有就回 nil。o 可以是 nil 或別種物件：多人送來的物件可能剛被拆掉，
 -- modData 任何客戶端都改得動，寫在別種物件上的不算
 function M.coverOf(o)
@@ -83,14 +92,21 @@ local DOORS = {
     ["pert_re-phoenix_1"] = { 8, 15, "Long" },
 }
 
--- 門的種類；其他看得穿的旋轉門（含別的 MOD 的）是 Half。圍籬門、四片一組的大柵門不收，回 nil
-function M.doorKind(door)
+local function listed(door)
     local group, n = M.tileOf(door)
     local list = DOORS[group]
     for i = 1, list and #list or 0, 3 do
         if n >= list[i] and n <= list[i + 1] then return list[i + 2] end
     end
-    if not door:canAddCurtain() or door:getProperties():has("DoubleDoor") or string.find(group, "fenc", 1, true) then return nil end
+    return nil
+end
+local function isFence(door) return string.find(M.tileOf(door), "fenc", 1, true) ~= nil end
+
+-- 門的種類；其他看得穿的旋轉門（含別的 MOD 的）是 Half。圍籬門、四片一組的大柵門不收，回 nil
+function M.doorKind(door)
+    local kind = listed(door)
+    if kind then return kind end
+    if not door:canAddCurtain() or door:getProperties():has("DoubleDoor") or isFence(door) then return nil end
     return "Half"
 end
 
@@ -104,13 +120,21 @@ end
 local function isFrame(o)
     return instanceof(o, "IsoWindowFrame") or (instanceof(o, "IsoThumpable") and o:isWindow())
 end
+local function isDoor(o)
+    return instanceof(o, "IsoDoor") or (instanceof(o, "IsoThumpable") and o:isDoor())
+end
 
--- 那一格、那個方向上的開口：有窗算窗，沒有才算空窗框
-function M.openingAt(sq, north)
+-- 釘得了木板的：窗、空窗框、門。玩家蓋的牆和木箱也有那幾支木板的函式，不能用有沒有函式來認
+function M.isOpening(o)
+    return instanceof(o, "IsoWindow") or isFrame(o) or isDoor(o)
+end
+
+-- 那一格、那個方向上的開口：有窗算窗，沒有才算空窗框；doors＝門也算
+function M.openingAt(sq, north, doors)
     local list, frame = sq:getObjects(), nil
     for i = 0, list:size() - 1 do
         local o = list:get(i)
-        if instanceof(o, "IsoWindow") then
+        if instanceof(o, "IsoWindow") or (doors and isDoor(o)) then
             if o:isNorth() == north then return o end
         elseif isFrame(o) and o:isNorth() == north then
             frame = o
@@ -128,7 +152,16 @@ function M.openingOf(o)
     if n % 4 == 1 then sq = getCell():getGridSquare(sq:getX() + 1, sq:getY(), sq:getZ()) end
     if n % 4 == 3 then sq = getCell():getGridSquare(sq:getX(), sq:getY() + 1, sq:getZ()) end
     if not sq then return nil, nil end
-    return M.openingAt(sq, o:isNorth()), sq
+    return M.openingAt(sq, o:isNorth(), false), sq
+end
+
+-- 木板釘在哪個開口上；開口那格還沒載入就回 nil。不用引擎的 getBarricadedObject：釘在外面時，它拿開口那格最後一件方向一樣的，
+-- 屋裡窗邊擺的木箱也算（IsoBarricade.java:673-687）
+function M.boarded(b)
+    local dir, sq = tostring(b:getDir()), b:getSquare()
+    if dir == "E" then sq = getCell():getGridSquare(sq:getX() + 1, sq:getY(), sq:getZ()) end
+    if dir == "S" then sq = getCell():getGridSquare(sq:getX(), sq:getY() + 1, sq:getZ()) end
+    return sq and M.openingAt(sq, dir == "N" or dir == "S", true)
 end
 
 -- 窗或空窗框的尺寸名；表裡沒有的當小窗
@@ -136,6 +169,13 @@ function M.shapeOf(o)
     local group, n = M.tileOf(o)
     local digit = string.sub(M.OPENINGS[group] or "", n + 1, n + 1)
     return M.SHAPES[(digit ~= "" and tonumber(digit) or 0) + 1]
+end
+
+-- 釘在這個開口上的木板、鐵板、鐵條畫多大；圍籬門回 nil，維持原版的圖
+function M.boardShape(o)
+    if not isDoor(o) then return M.shapeOf(o) end
+    if isFence(o) then return nil end
+    return listed(o) == "slide" and "slide" or "door"
 end
 
 function M.isLarge(o)
@@ -167,7 +207,7 @@ function M.canHang(chr, o, mat)
         if not M.doorKind(o) then return false end
     elseif instanceof(o, "IsoWindow") then
         if o:isInvincible() then return false end -- 原版不給打不破的窗任何窗簾選項，掛了就拆不下來
-    elseif M.openingAt(o:getSquare(), o:isNorth()) ~= o then
+    elseif M.openingAt(o:getSquare(), o:isNorth(), false) ~= o then
         return false -- 窗框上已經有窗：由那扇窗來遮
     end
     local stand, curtain = o:getAddSheetSquare(chr), o:HasCurtains()
@@ -338,3 +378,16 @@ end
 function M.time(ticks)
     return ticks * option("TimeMultiplier")
 end
+
+-- 木板 ----------------------------------------------------------------------------------------------
+
+-- 最外面那片還剩幾點，超過 1,000 的只說 1,000；鐵板、鐵條就是整塊。木板引擎只給幾成，乘回來會多一點點小數，要四捨五入：
+-- 剩 3 點不能算成 3.00000003，多捶一下
+function M.boardLeft(b)
+    return b:getNumPlanks() == 0 and b:getHealth() or math.floor(b:getThumpCondition() * 1000 + 0.5)
+end
+
+-- 連線時，殭屍打木板的傷由伺服器統一扣（BoardDamage.lua、BoardGuard.lua）。原版每台電腦各扣各的，伺服器那份沒人扣（ThumpState.java:110）：
+-- 大家看到的不一樣，走遠再回來又像新的。只在核對過的遊戲版本做：原版哪天自己修好了，兩邊一起扣會快一倍。遊戲更新後照知識庫 api-sources.md
+-- 「木板」重新核對，再改這個數字
+M.GAME = "42.23.0"

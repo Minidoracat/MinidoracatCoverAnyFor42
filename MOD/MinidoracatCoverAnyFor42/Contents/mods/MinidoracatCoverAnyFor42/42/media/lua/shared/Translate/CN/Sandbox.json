@@ -13,5 +13,9 @@
     "Sandbox_MinidoracatCoverAny_AllowPeek": "允许窥视",
     "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "开启时，遮起来的门窗多一个「窥视」选项：看得到外面，僵尸不会因此发现你。\n关闭时，要看外面只能掀开，僵尸也看得到你。",
     "Sandbox_MinidoracatCoverAny_FitSheets": "窗帘布贴合门窗",
-    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "开启时，窗和玻璃门上的窗帘布会画成盖满整片玻璃，玩家挂的、房子里本来就有的都算。\n只换样子，挡不挡得住视线、拆下来拿回什么都和原来一样。\n关闭时保持游戏原来的样子。改了要重新进游戏才看得到。"
+    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "开启时，窗和玻璃门上的窗帘布会画成盖满整片玻璃，玩家挂的、房子里本来就有的都算。\n只换样子，挡不挡得住视线、拆下来拿回什么都和原来一样。\n关闭时保持游戏原来的样子。改了要重新进游戏才看得到。",
+    "Sandbox_MinidoracatCoverAny_FitBarricades": "木板贴合门窗",
+    "Sandbox_MinidoracatCoverAny_FitBarricades_tooltip": "开启时，钉在门窗上的木板、金属板、金属棒会画成盖满整个门窗，快坏的时候看得到破损。玩家钉的、房子里本来就有的都算。\n只换样子，能钉几块、多耐打、挡不挡得住视线、拆下来拿回什么都和原来一样。\n关闭时保持游戏原来的样子。改了要重新进游戏才看得到。",
+    "Sandbox_MinidoracatCoverAny_ShareBarricadeDamage": "联机时木板的损伤一致",
+    "Sandbox_MinidoracatCoverAny_ShareBarricadeDamage_tooltip": "只在多人游戏有作用。\n开启时，僵尸打木板、金属板、金属棒的伤由服务器统一计算：每个人看到的都一样，走远再回来也不会变回新的。伤会一直累积，所以比游戏原来的难守。\n关闭时按游戏原来的做法，每台电脑各算各的：你这里快断的木板，队友那里可能还是新的。\n改了之后，要等服务器重启才生效。"
 }
