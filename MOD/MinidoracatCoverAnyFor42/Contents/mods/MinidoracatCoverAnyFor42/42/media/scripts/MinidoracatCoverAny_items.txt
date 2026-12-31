@@ -1,0 +1,60 @@
+module Base
+{
+    /* Biohazard Tarp: made from a tarp, then put up like one (Core.lua M.INFO.tarpbio). The ID goes into saves: never rename it.
+       DisplayName stays here as well as in EN/ItemName.json: without it the item weighs 0 on a dedicated server.
+       No base:garbagebag tag, or recipes that take garbage bags (and this mod's bag cover) would eat it. */
+    item MinidoracatCoverAny_BioTarp
+    {
+        DisplayName = Biohazard Tarp,
+        DisplayCategory = Material,
+        ItemType = base:normal,
+        Weight = 2.0,
+        Icon = MinidoracatCoverAny_BioTarp,
+        WorldStaticModel = MinidoracatCoverAny_BioTarp,
+        Tags = base:isfirefuel;base:isfiretinder,
+    }
+
+    model MinidoracatCoverAny_BioTarp
+    {
+        mesh = WorldItems/Tarp,
+        texture = WorldItems/MinidoracatCoverAny_BioTarp,
+        scale = 0.3,
+    }
+
+    /* Laid out like the vanilla MakeTarpPoncho: a surface to work on, scissors or a sharp blade kept. No skill, no XP */
+    craftRecipe MinidoracatCoverAny_MakeBioTarp
+    {
+        timedAction = SewingCloth,
+        time = 200,
+        Tags = AnySurfaceCraft,
+        category = Tailoring,
+        inputs
+        {
+            item 1 [Base.Tarp] flags[Prop2],
+            item 1 tags[base:garbagebag] flags[IsEmpty],
+            item 1 [Base.DuctTape],
+            item 1 tags[base:sharpknife;base:scissors] mode:keep flags[SharpnessCheck;IsNotDull],
+        }
+        outputs
+        {
+            item 1 Base.MinidoracatCoverAny_BioTarp,
+        }
+    }
+
+    /* The bag and the tape are gone: only the tarp comes back. Works in the dark, like the vanilla Unmake recipes */
+    craftRecipe MinidoracatCoverAny_UndoBioTarp
+    {
+        timedAction = SewingCloth,
+        time = 100,
+        Tags = InHandCraft;CanBeDoneInDark,
+        category = Tailoring,
+        inputs
+        {
+            item 1 [Base.MinidoracatCoverAny_BioTarp] flags[Prop2],
+        }
+        outputs
+        {
+            item 1 Base.Tarp,
+        }
+    }
+}

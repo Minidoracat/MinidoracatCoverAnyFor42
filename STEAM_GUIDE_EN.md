@@ -1,14 +1,14 @@
 <!-- 指南網址：https://steamcommunity.com/sharedfiles/filedetails/?id=3864397209 -->
 <!-- Steam 指南稿源（英文）：MOD 的完整說明以本指南為準，簡介只放摘要。格式、版面與同步方式見 pz-family-docs/release.md「完整說明：Steam 指南」 -->
 <!-- 標題：📖 Minidoracat Cover Any Door & Window Mod Guide: Materials, Controls and Settings -->
-<!-- 摘要：Cover doors and windows with newspaper, cardboard boxes, garbage bags, sheets, tarps or flags so zombies can't see you inside. This illustrated guide covers which doors and windows work, how many materials each one takes, covering a whole row at once, peeking outside without being seen, what you get back when a cover comes down or is destroyed, sandbox options and defaults, and known limits. -->
+<!-- 摘要：Cover doors and windows with newspaper, cardboard boxes, garbage bags, sheets, tarps or flags so zombies can't see you inside. This illustrated guide covers which doors and windows work, how many materials each one takes, making a Biohazard Tarp, covering a whole row at once, peeking outside without being seen, what you get back when a cover comes down or is destroyed, sandbox options and defaults, and known limits. -->
 === 🚀 Quick Start
 [b]繁體中文版：[/b][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864397184]Minidoracat Cover Any Door & Window 完整說明[/url]
 
 The mod (Steam Workshop):
 https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [list]
-[*] [b]Requirements[/b]: the current stable Build 42. No other mods, skills or tools.
+[*] [b]Requirements[/b]: the current stable Build 42. No other mods, and no skills or tools to put covers up.
 [*] [b]Multiplayer[/b]: both the server and the players need the mod. The server's sandbox options decide how many materials a cover takes.
 [*] [b]Saves[/b]: covers are saved with the world and are still there after you restart the game or the server.
 [*] [b]Adding or removing the mod[/b]: you can do either mid-save. For what happens when you remove it, see "Common Questions".
@@ -52,8 +52,17 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [tr][td]Garbage Bag[/td][td]1 or 2, plus 1 use of tape[/td][td]You get it back[/td][td]The bag must be empty. Bags you find in trash bins work once you empty them[/td][/tr]
 [tr][td]Sheet[/td][td]1[/td][td]You get it back[/td][td]Always 1, whatever the size[/td][/tr]
 [tr][td]Tarp[/td][td]1[/td][td]You get it back[/td][td]Always 1, whatever the size[/td][/tr]
+[tr][td]Biohazard Tarp[/td][td]1[/td][td]You get it back[/td][td]Yellow with a black symbol. You make it yourself, see below. Always 1, whatever the size[/td][/tr]
 [tr][td]Flag: Stars & Stripes Flag, USA Flag, Kentucky State Flag[/td][td]1[/td][td]You get the same kind back[/td][td]Always 1, whatever the size. Both US flags look the same once hung. Pick up flags on walls with the furniture tool first; you don't need any other tool. The white Kentucky flag and flags on outdoor poles don't count[/td][/tr]
 [/table]
+[h3]How to make a Biohazard Tarp[/h3]
+[list]
+[*] [b]Materials[/b]: 1 tarp, 1 empty garbage bag and 1 use of duct tape. Other tape doesn't work.
+[*] [b]Tool[/b]: sharp scissors or a sharp knife. You keep it, but it slowly gets blunt or wears out. One marked as favorite works too.
+[*] [b]How[/b]: stand next to a table or another work surface, not in the dark, and pick "Make Biohazard Tarp" under "Tailoring" in the crafting menu. No skill needed and nothing to learn first.
+[*] [b]Turning it back[/b]: pick "Disassemble Biohazard Tarp" to get 1 tarp back. The garbage bag and the tape are gone.
+[*] [b]If your bag is nearly full[/b]: the tarp you make or get back may land at your feet.
+[/list]
 [h3]1 or 2 newspapers, cardboard boxes or garbage bags?[/h3]
 [table]
 [tr][th]Opening[/th][th]Per piece[/th][/tr]
@@ -71,7 +80,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 Empty window frames on the map go by the size of the hole, just like windows. On the three-tile-wide windows from Newburbs Tiles, the two ends take 1 each and the middle takes 2; on the tall ones, every piece takes 2. If you are not sure, check the menu: x2 after a material means 2.
 {{img:menu-en.jpg}}
 [i]Top: the x2 after a material means this piece takes 2. Bottom: once covered, peek, lift the cover or take it down under "Window".[/i]
-[h3]What gets used from your inventory[/h3]
+[h3]What gets used when you put up a cover[/h3]
 [list]
 [*] [b]Bags count too[/b]: materials and tape in your backpack are used without taking them out.
 [*] [b]Favorites are safe[/b]: items you marked as favorite are never used.
@@ -84,7 +93,7 @@ Empty window frames on the map go by the size of the hole, just like windows. On
 [list]
 [*] [b]How[/b]: right-click a garage door or sliding door, pick "Cover Whole Row", then a material.
 [*] [b]What counts as a row[/b]: a whole garage door, or sliding doors and fixed panes connected along the same wall. Pieces that are already covered are skipped. Sliding doors from map mods have to be covered one at a time.
-[*] [b]Bring enough[/b]: you can only pick a material if you have enough for the whole row. A garage door with four sections takes 8 of a material and 4 uses of tape, or 4 sheets, or 4 tarps, or 4 flags of the same kind.
+[*] [b]Bring enough[/b]: you can only pick a material if you have enough for the whole row. A garage door with four sections takes 8 of a material and 4 uses of tape, or 4 sheets, or 4 tarps of the same kind, or 4 flags of the same kind.
 [*] [b]Time[/b]: about 19 seconds for a garage door with four sections.
 [*] [b]Other doors and windows[/b]: click them one at a time. You don't have to wait: queue up several and your character covers them in order.
 [/list]
@@ -149,7 +158,7 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [tr][td]Sheets fit the opening[/td][td]On[/td][td]When off, ordinary sheets look the way they always did. Rejoin the game to see the change[/td][td]FitSheets[/td][/tr]
 [/table]
 [list]
-[*] [b]Sheets, tarps and flags[/b]: always 1 and no tape. The amount and tape options don't affect them.
+[*] [b]Sheets, both kinds of tarp and flags[/b]: always 1 and no tape. The amount and tape options don't affect them.
 [*] [b]After you change the amounts[/b]: older covers give back what you paid at the time, but never more than the higher of the two new amounts.
 [*] [b]Dedicated servers[/b]: if you edit the sandbox settings file directly, these names are under MinidoracatCoverAny.
 [/list]
@@ -205,6 +214,7 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [h3]What happens if I remove the mod?[/h3]
 [list]
 [*] Covers turn into the game's own curtains and sheets. They still block sight, but you only get one sheet when you take one down. To get your materials back, take the covers down before you remove the mod.
+[*] Biohazard Tarps need one more step: turn them back into tarps first. Once the mod is gone, the ones in your bags, in containers and on the ground vanish.
 [*] If you add the mod again later, covers nobody touched come back as they were.
 [*] While the mod is off, if you take down the sheet on a door that had a cover and hang another one, it will be treated as the old cover once the mod is back.
 [/list]

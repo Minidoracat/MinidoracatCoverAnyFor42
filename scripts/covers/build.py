@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = HERE + "/../.."
 MOD = ROOT + "/MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42"
 MEDIA, COMMON = MOD + "/42/media", MOD + "/common/media"
 NAME = "MinidoracatCoverAny"
-MATS = ("news", "card", "bag", "sheet", "tarp", "flagus", "flagky")     # 順序就是圖塊組的順序，新的加在最後
+MATS = ("news", "card", "bag", "sheet", "tarp", "flagus", "flagky", "tarpbio")     # 順序就是圖塊組的順序，新的加在最後
 ART = ROOT + "/temp/cloth"                       # cloth.py 的成品
 WEST_LIGHT = .85                                 # 西向的牆比北向暗，同原版窗簾（原版約 .80）
 EAST_OPEN = [round((a - b) / SHRINK) for a, b in zip(door_moves("W", False)[1][:2], door_moves("W", True)[1][:2])]     # 從外面看西牆的門，布打開時引擎少挪幾個像素，圖先墊回來
@@ -47,7 +47,7 @@ SLOTS = 64                                       # 每種門同時能換圖的�
 PLANES = ((23.95, 25.7, 1), (-126.9, -126.9, 1), (191.5, 193.25, -1), (40.7, 40.7, -1))
 # 報紙透一點暖光；床單和旗子不寫，用引擎給窗簾的預設；其他全黑（LightingJNI.java:672-701）
 LIGHT = dict(news=dict(LightFilterIntensity="55", LightFilterR="210", LightFilterG="190", LightFilterB="150"),
-             card=dict(LightFilterIntensity="0"), bag=dict(LightFilterIntensity="0"), tarp=dict(LightFilterIntensity="0"), sheet={}, flagus={}, flagky={}, fit={})
+             card=dict(LightFilterIntensity="0"), bag=dict(LightFilterIntensity="0"), **dict.fromkeys(("tarp", "tarpbio"), dict(LightFilterIntensity="0")), sheet={}, flagus={}, flagky={}, fit={})
 
 
 def cloth(name, face, r, grow=0, size=(128, 256)):
