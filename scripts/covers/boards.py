@@ -161,11 +161,13 @@ def look(o, name):
 
 if __name__ == "__main__":
     C.reset(); turn = C.stage("tarp"); mark = stamp()
+    bpy.context.scene.render.use_persistent_data = False     # 開著會快一點，可是材質離開畫面再回來時偶爾會丟掉，那一片變全黑（648 張壞過 60 張）
     for hole in [a for a in ARGS if "=" not in a] or BOARDS:
-        o = Hole(hole)
+        o = Hole(hole); done = f"{OUT}/{hole}.txt"
+        if os.path.exists(done): os.remove(done)     # 只算一部分、或算到一半停掉，舊戳記都不能留
         for name in OPT.get("樣子", ",".join(LOOKS)).split(","):
             parts = look(o, name)
             for face in OPT.get("方向", "WENS"): shift = -WEST if face in "WE" else 0; C.shoot(parts, turn, face, o.a0 + shift, o.a1 + shift, f"{OUT}/{hole}_{face}_{name}.png", (128, 256))
             for p in parts: bpy.data.objects.remove(p)
-        if not OPT: open(f"{OUT}/{hole}.txt", "w").write(mark)
+        if not OPT: open(done, "w").write(mark)
         print("boards", hole, flush=True)

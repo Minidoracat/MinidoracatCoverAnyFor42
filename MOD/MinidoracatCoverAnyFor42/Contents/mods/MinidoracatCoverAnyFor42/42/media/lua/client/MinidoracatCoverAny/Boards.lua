@@ -74,10 +74,11 @@ end
 -- 地圖塊載入、多人送來、自己釘好都叫這支
 function M.board(o)
     if not ready or not o or known[o] or not SandboxVars.MinidoracatCoverAny.FitBarricades then return end
-    if instanceof(o, "IsoBarricade") then
-        known[o] = { b = o, face = FACE[tostring(o:getDir())], at = 0, asked = 0 }
+    local face = instanceof(o, "IsoBarricade") and FACE[tostring(o:getDir())]
+    if face then
+        known[o] = { b = o, face = face, at = 0, asked = 0 }
         boards[#boards + 1] = known[o]
-    elseif not isClient() and o.getBarricadeOnSameSquare then
+    elseif not isClient() and M.isOpening(o) then
         openings[#openings + 1] = o
     end
 end
@@ -120,7 +121,7 @@ local function tick()
                 if changed or s.hole == nil or math.abs(now - s.asked) >= ASK then
                     s.hole, s.asked = holeOf(s.b), now - ZombRand(ASK / 2)
                 end
-                if s.hole then show(s, now) else s.sprite = nil end
+                if s.hole then show(s, now) else s.sprite = s.b:getSprite() end -- 別人畫的也記著：換圖那一刻馬上重問，它可能不畫了
             end
         end
     end

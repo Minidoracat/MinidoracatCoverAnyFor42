@@ -118,6 +118,11 @@ local function isDoor(o)
     return instanceof(o, "IsoDoor") or (instanceof(o, "IsoThumpable") and o:isDoor())
 end
 
+-- 釘得了木板的：窗、空窗框、門。玩家蓋的牆和木箱也有那幾支木板的函式，不能用有沒有函式來認
+function M.isOpening(o)
+    return instanceof(o, "IsoWindow") or isFrame(o) or isDoor(o)
+end
+
 -- 那一格、那個方向上的開口：有窗算窗，沒有才算空窗框；doors＝門也算
 function M.openingAt(sq, north, doors)
     local list, frame = sq:getObjects(), nil
@@ -339,6 +344,11 @@ function M.time(ticks)
 end
 
 -- 木板 ----------------------------------------------------------------------------------------------
+
+-- 最外面那片還剩幾點，鐵板、鐵條就是整塊。引擎只給幾成，乘回來會多一點點小數，要四捨五入：剩 3 點不能算成 3.00000003，多捶一下
+function M.boardLeft(b)
+    return math.floor(b:getThumpCondition() * (b:isMetal() and 5000 or b:isMetalBar() and 3000 or 1000) + 0.5)
+end
 
 -- 連線時，殭屍打木板的傷要不要由伺服器統一扣。伺服器（BoardDamage.lua）和每台電腦（BoardGuard.lua）都問這裡，答案要一樣。
 -- 原版每台電腦各扣各的，伺服器那份沒人扣（ThumpState.java:110）：大家看到的不一樣，走遠再回來又像新的。

@@ -1,6 +1,6 @@
 """木板、鐵板、鐵條的尺寸與樣子。boards.py（在 Blender 裡跑）與 build.py 用，所以只靠標準函式庫"""
 import hashlib, os
-from sizes import RECT
+from sizes import RECT, STOREY
 
 PAD = .03                                        # 比開口左右各多一點，釘在框上
 # 尺寸：(左, 右, 下, 上)，單位同 sizes.py 的 RECT。旋轉門照門片量，推拉門照玻璃量。順序就是圖塊裡的順序，也是 Boards.lua 的 HOLES
@@ -10,6 +10,7 @@ LOOKS = [f"w{n}{s}" for n in range(1, 5) for s in range(3)] + [f"{k}{s}" for k i
 
 
 def stamp():
-    """畫圖程式的雜湊：認成品是不是現在這版算的"""
+    """畫圖程式與用到的尺寸的雜湊：認成品是不是現在這版算的"""
     here = os.path.dirname(os.path.abspath(__file__))
-    return hashlib.sha256(b"".join(open(f"{here}/{f}", "rb").read().replace(b"\r", b"") for f in ("boards.py", "boardsizes.py"))).hexdigest()
+    code = b"".join(open(f"{here}/{f}", "rb").read().replace(b"\r", b"") for f in ("boards.py", "boardsizes.py"))
+    return hashlib.sha256(code + repr((BOARDS, STOREY)).encode()).hexdigest()
