@@ -301,7 +301,9 @@ class Stiff(Cloth):
             for me in meshes:
                 o = link(bpy.data.objects.new("piece", me)); m = o.modifiers.new("t", "SOLIDIFY"); m.thickness = thick; m.material_offset, m.material_offset_rim = 1, 2; out.append(o)
                 for q in mats: me.materials.append(q)
-        for k in range(len(self.layout)): add(self.hang(self.flat(k), V.folded), [shader(self.mat, self, f"{self.stem}_{k}{side}.png") for side in "fb"] + [shader(self.mat, self, f"{self.stem}_{k}f.png") if self.kind == "cardtorn" else plain("rim" + self.kind, dict(news=(.50, .47, .38), card=(.52, .34, .18), cardlarge=(.42, .29, .19))[self.kind])], THICK[self.mat])      # 破掉的地方是透明的，側邊也要跟著透明
+        for k in range(len(self.layout)):
+            n = len(out); add(self.hang(self.flat(k), V.folded), [shader(self.mat, self, f"{self.stem}_{k}{side}.png") for side in "fb"] + [shader(self.mat, self, f"{self.stem}_{k}f.png") if self.kind == "cardtorn" else plain("rim" + self.kind, dict(news=(.50, .47, .38), card=(.52, .34, .18), cardlarge=(.42, .29, .19))[self.kind])], THICK[self.mat])      # 破掉的地方是透明的，側邊也要跟著透明
+            for o in out[n:]: o["layer"] = k
         glue = [shader("masking" if self.kind == "news" and self.look != 3 else "tape", self)] * 3
         for t in self.tapes: add(self.hang(self.strip(*t), V.folded), glue, .002)
         if V.folded:                                                        # 翻過去的那一角用一條膠帶黏住
@@ -445,18 +447,28 @@ def export(name, low, uv, cut):
 def bake(c, V, turn, size=(256, 512)):
     """把布的明暗、扣眼、膠帶烘成貼圖。烘在細的網格上：減面的那片離摺子太遠，射線會打空，留下黑塊"""
     for m in list(bpy.data.materials): bpy.data.materials.remove(m)
-    parts, cut = c.parts(V), c.slit(V); uv = np.linspace(0, 1, c.nx + 1), 1 - c.rows(V) / c.nz; reach = .045 if c.mat in PAPER else .012       # 紙疊了好幾層，從背面要先打到最裡面那張
+    parts, cut = c.parts(V), c.slit(V); uv = np.linspace(0, 1, c.nx + 1), 1 - c.rows(V) / c.nz; deep = max(.045, c.shape(False)[..., 1].max() + .005) if c.mat in PAPER else .012       # 紙疊了好幾層、還有翹起來的角，從背面看射線要從整疊的外面出發，不然從夾層裡開始，烘出來一塊黑
     def one(side, face):                                                     # side＝布的哪一面，face＝站在哪邊看時的光
-        im = bpy.data.images.new("bake", *size); m = bpy.data.materials.new("target"); m.use_nodes = True; n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = im; m.node_tree.nodes.active = n
+        reach = deep if side == "S" else min(deep, .045); im = bpy.data.images.new("bake", *size); m = bpy.data.materials.new("target"); m.use_nodes = True; n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = im; m.node_tree.nodes.active = n
         me = grid(V, uv, cut); target = link(bpy.data.objects.new("low", me if side == "N" else back(me))); target.data.materials.append(m); root = link(bpy.data.objects.new("root", None)); root.rotation_euler = (0, 0, math.radians(FACE[face][0]))
         for o in (*parts, target): o.parent = root
         turn(face); bpy.ops.object.select_all(action="DESELECT")
         for o in (*parts, target): o.select_set(True)
         bpy.context.view_layer.objects.active = target; sc.render.bake.view_from = "ACTIVE_CAMERA"
-        bpy.ops.object.bake(type="COMBINED", use_selected_to_active=True, cage_extrusion=reach, max_ray_distance=reach * 2.5, use_clear=True, **(dict(margin=24, margin_type="EXTEND") if c.mat in PAPER else dict(margin=6))); q = np.empty(size[0] * size[1] * 4, "f4"); im.pixels.foreach_get(q)      # 紙的邊不齊，打空的地方用旁邊的顏色補，不然是黑邊
+        def shot():
+            bpy.ops.object.bake(type="COMBINED", use_selected_to_active=True, cage_extrusion=reach, max_ray_distance=reach * 2.5, use_clear=True, **(dict(margin=24, margin_type="EXTEND") if c.mat in PAPER else dict(margin=6))); q = np.empty(size[0] * size[1] * 4, "f4"); im.pixels.foreach_get(q); return q.reshape(size[1], size[0], 4)      # 紙的邊不齊，打空的地方用旁邊的顏色補，不然是黑邊
+        near = ((1, 0), (-1, 0), (1, 1), (-1, 1)); black = lambda q: np.any([np.roll(q[..., :3].max(-1) < .055, *k) for k in ((0, 0), *near)], 0)
+        q = shot()
+        if c.mat.startswith("cardtorn"):                                     # 射線打到破掉的地方就停，烘出來是黑的：換成只烘最底下墊的那片
+            gap = black(q)
+            if side == "N":
+                for o in parts: o.select_set(o.get("layer") == 0)
+                under = shot(); q[gap] = under[gap]; gap &= black(under)
+            while gap.any():                                                 # 撕掉的邊後面沒有東西，用旁邊的顏色
+                for k in near: n, ok = np.roll(q, *k), gap & ~np.roll(gap, *k); q[ok] = n[ok]; gap &= ~ok
         for o in parts: o.parent = None
         for o in (target, root): bpy.data.objects.remove(o)
-        bpy.data.images.remove(im); return q.reshape(size[1], size[0], 4)
+        bpy.data.images.remove(im); return q
     r = ((1 - (np.arange(size[1]) + .5) / size[1]) * c.nz).astype(int); r += (r >= c.jc) if cut else 0       # 貼圖的每一格在布的第幾列、第幾欄
     over = (normals(V, cut)[..., 1] < 0)[np.ix_(r, ((np.arange(size[0]) + .5) / size[0] * c.nx).astype(int))][..., None]
     both = np.concatenate([np.where(over, one(a, b), one(a, a)) if over.any() else one(a, a) for a, b in ("NS", "SN")], 1)       # 翻過來的那片，背面才朝房間：光要跟著換邊，不然一片黑
