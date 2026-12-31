@@ -1,8 +1,8 @@
 gif/cover-up.gif
 gif/peek.gif
 gif/whole-row.gif
+gif/boards.gif
 en/viewpoint.jpg
-en/viewpoint-peek.jpg
 en/materials-en.jpg
 en/places.jpg
 en/menu-en.jpg
