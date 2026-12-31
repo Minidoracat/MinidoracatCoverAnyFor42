@@ -11,17 +11,17 @@ M.CURTAIN = "fixtures_windows_curtains_01_" -- 原版窗簾圖塊
 -- name＝物品；back＝撕下或被打壞時退得回來；one＝不管開口多大，一份就夠；tape＝要膠帶；water＝每份要幾公升水；
 -- as＝貼好之後存成哪一種（不寫就是自己）：同一種東西的另一種貼法，存檔裡分不出來；
 -- base＝存檔裡寫的原版窗簾（每種 8 張的第一張），拿掉 MOD 之後看到的就是它。避開 16～23：別的遮布 MOD 只認那 8 張；
--- art＝畫成哪一套圖（不寫就是自己），同一套圖的 base 要一樣；tiles＝可搬家具在背包裡的圖塊名：組名，再來兩個一組的起訖，不管從哪個方向拿下來的都要列；
+-- art＝畫成哪一套圖（不寫就是自己），同一套圖的 base 要一樣；sets＝有幾套圖（不寫就是一套），每套兩款花樣，第二、三套的名字尾巴加 b、c；tiles＝可搬家具在背包裡的圖塊名：組名，再來兩個一組的起訖，不管從哪個方向拿下來的都要列；
 -- label＝可搬家具的顯示名（圖塊的 GroupName＋CustomName），物品名和背包裡看到的不一樣才要寫。
 -- 順序就是選單的順序；名字會寫進存檔，不能改。Moveables.*＝沒有自己的物品腳本，拿圖塊名造（InventoryItemFactory.java:144-147）
 M.MATS = { "news", "newswet", "card", "cardlarge", "cardtorn", "bag", "sheet", "tarp", "flagus", "flaguslarge", "flagky", "tarpbio" }
 M.INFO = {
-    news = { name = "Base.Newspaper", base = 48, tape = true },
+    news = { name = "Base.Newspaper", base = 48, tape = true, sets = 3 },
     newswet = { name = "Base.Newspaper", base = 48, water = 0.2, as = "news", art = "news" },
-    card = { name = "Base.Mov_CardboardBox", base = 40, back = true, tape = true, tiles = { "trashcontainers_01_", 24, 25 }, label = "Cartboard Box" },
+    card = { name = "Base.Mov_CardboardBox", base = 40, back = true, tape = true, sets = 3, tiles = { "trashcontainers_01_", 24, 25 }, label = "Cartboard Box" },
     -- 20～23 是衣櫃
-    cardlarge = { name = "Moveables.furniture_storage_02_16", base = 40, back = true, one = true, tape = true, tiles = { "furniture_storage_02_", 16, 19, 24, 27 }, label = "Cartbox", art = "card" },
-    cardtorn = { name = "Moveables.trashcontainers_01_26", base = 40, back = true, tape = true, tiles = { "trashcontainers_01_", 26, 27 }, label = "Battered Cartboard Box", art = "card" },
+    cardlarge = { name = "Moveables.furniture_storage_02_16", base = 40, back = true, one = true, tape = true, tiles = { "furniture_storage_02_", 16, 19, 24, 27 }, label = "Cartbox" },
+    cardtorn = { name = "Moveables.trashcontainers_01_26", base = 40, back = true, tape = true, sets = 2, tiles = { "trashcontainers_01_", 26, 27 }, label = "Battered Cartboard Box" },
     bag = { name = "Base.Garbagebag", base = 72, back = true, tape = true },
     sheet = { name = "Base.Sheet", base = 8, back = true, one = true },
     tarp = { name = "Base.Tarp", base = 0, back = true, one = true },
@@ -315,8 +315,9 @@ function M.haveWater(chr)
     return litres, list
 end
 
--- 引擎用單精度算水，2 公升扣九次 0.2 之後剩 0.19999988。差不到 0.1 毫升當成一樣，再寬就會真的少付
-M.DROP = 0.0001
+-- 引擎用單精度算水，2 公升扣九次 0.2 之後剩 0.19999988；髒水混乾淨水，剩不到 0.1 毫升的還會各自清掉（FluidContainer.java:697-706）。
+-- 所以差不到半毫升當成一樣，畫面上也只寫到毫升
+M.DROP = 0.0005
 function M.isEnoughWater(have, need) return have + M.DROP >= need end
 
 function M.canPay(chr, mat, n)

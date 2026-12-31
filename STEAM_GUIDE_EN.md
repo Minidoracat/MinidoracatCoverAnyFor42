@@ -16,7 +16,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 {{img:cover-up.gif}}
 [i]A row of zombies stands outside. Cover the glass pane by pane and they can no longer see you.[/i]
 [olist]
-[*] [b]Get the materials[/b]: 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, plus 1 use of tape. Or just 1 sheet, tarp or flag, no tape needed.
+[*] [b]Get the materials[/b]: 1 or 2 newspapers, cardboard boxes or garbage bags, depending on the size of the opening, or 1 large cardboard box, plus 1 use of tape. Or just 1 sheet, tarp or flag, no tape needed. No tape? Newspaper also sticks with water.
 [*] [b]Cover it[/b]: right-click a door or window, pick "Cover Up", then a material.
 [*] [b]Look outside[/b]: right-click the covered door or window and pick "Peek Outside" under "Door" or "Window". The cover closes by itself when you walk away.
 [*] [b]Remove it[/b]: pick "Take Down: ..." in the same place. Newspaper is lost; you get the other materials back.
@@ -47,8 +47,10 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [i]Newspaper, cardboard, garbage bags, a sheet, a tarp and flags once they are up. They all block sight equally well.[/i]
 [table]
 [tr][th]Material[/th][th]Per piece[/th][th]When you take it down[/th][th]Notes[/th][/tr]
-[tr][td]Newspaper[/td][td]1 or 2, plus 1 use of tape[/td][td]Lost[/td][td]Any kind of newspaper; the menu calls it "Old Newspaper". Doesn't go on empty window frames, broken windows or barred doors[/td][/tr]
-[tr][td]Cardboard Box[/td][td]1 or 2, plus 1 use of tape[/td][td]You get it back[/td][td]Empty a regular "Cardboard Box" on the map and pick it up with the furniture tool. "Large Cardboard Box" and "Battered Cardboard Box" don't count[/td][/tr]
+[tr][td]Newspaper[/td][td]1 or 2, plus 1 use of tape; or stick it on with water, see below[/td][td]Lost[/td][td]Any kind of newspaper; the menu calls it "Old Newspaper". Doesn't go on empty window frames, broken windows, barred doors or chain-link doors[/td][/tr]
+[tr][td]Cardboard Box[/td][td]1 or 2, plus 1 use of tape[/td][td]You get it back[/td][td]Empty a cardboard box on the map and pick it up with the furniture tool. The other two kinds work the same way[/td][/tr]
+[tr][td]Large Cardboard Box[/td][td]1, plus 1 use of tape[/td][td]You get it back[/td][td]Always 1, whatever the size[/td][/tr]
+[tr][td]Battered Cardboard Box[/td][td]1 or 2, plus 1 use of tape[/td][td]You get it back, still battered[/td][td]Can't be combined with regular boxes to make up the 2[/td][/tr]
 [tr][td]Garbage Bag[/td][td]1 or 2, plus 1 use of tape[/td][td]You get it back[/td][td]The bag must be empty. Bags you find in trash bins work once you empty them[/td][/tr]
 [tr][td]Sheet[/td][td]1[/td][td]You get it back[/td][td]Always 1, whatever the size[/td][/tr]
 [tr][td]Tarp[/td][td]1[/td][td]You get it back[/td][td]Always 1, whatever the size[/td][/tr]
@@ -63,7 +65,20 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [*] [b]Turning it back[/b]: pick "Disassemble Biohazard Tarp" to get 1 tarp back. The garbage bag and the tape are gone.
 [*] [b]If your bag is nearly full[/b]: the tarp you make or get back may land at your feet.
 [/list]
-[h3]1 or 2 newspapers, cardboard boxes or garbage bags?[/h3]
+[h3]Newspaper with water[/h3]
+[list]
+[*] [b]How[/b]: pick "Old Newspaper (with water)" under "Cover Up". It takes no tape.
+[*] [b]How much[/b]: 0.2 L for each newspaper, so 0.4 L where a piece takes 2.
+[*] [b]Which water[/b]: water, tainted water and seltzer on you or in your bags all count, and tainted water goes first. Containers marked as favorite are never used, and water mixed with bleach doesn't count.
+[*] [b]Unbroken glass only[/b]: even with the sandbox option "Newspaper needs glass" turned off.
+[*] [b]Once it is up[/b]: it is the same as taped newspaper, and it is lost when you take it down.
+[/list]
+[h3]Newspaper and boxes come in several designs[/h3]
+[list]
+[*] [b]How many[/b]: 6 each for newspaper and cardboard boxes, 4 for battered cardboard boxes.
+[*] [b]Which one you get[/b]: it depends on where the door or window is. You can't pick, and putting it up again gives the same one. Neighbors on the same wall never match, and every player sees the same thing.
+[/list]
+[h3]1 or 2 newspapers, cardboard boxes, battered boxes or garbage bags?[/h3]
 [table]
 [tr][th]Opening[/th][th]Per piece[/th][/tr]
 [tr][td]Small window (narrower than a wall tile, the most common kind)[/td][td]1[/td][/tr]
@@ -93,7 +108,7 @@ Empty window frames on the map go by the size of the hole, just like windows. On
 [list]
 [*] [b]How[/b]: right-click a garage door or sliding door, pick "Cover Whole Row", then a material.
 [*] [b]What counts as a row[/b]: a whole garage door, or sliding doors and fixed panes connected along the same wall. Pieces that are already covered are skipped. Sliding doors from map mods have to be covered one at a time.
-[*] [b]Bring enough[/b]: you can only pick a material if you have enough for the whole row. A garage door with four sections takes 8 of a material and 4 uses of tape, or 4 sheets, or 4 tarps of the same kind, or 4 flags of the same kind.
+[*] [b]Bring enough[/b]: you can only pick a material if you have enough for the whole row. A garage door with four sections takes 8 of a material and 4 uses of tape, or 4 large cardboard boxes and 4 uses of tape, or 8 newspapers and 1.6 L of water, or 4 sheets, or 4 tarps of the same kind, or 4 flags of the same kind.
 [*] [b]Time[/b]: about 19 seconds for a garage door with four sections.
 [*] [b]Other doors and windows[/b]: click them one at a time. You don't have to wait: queue up several and your character covers them in order.
 [/list]
@@ -114,6 +129,7 @@ Both are in the right-click menu under "Window" or "Door". For empty window fram
 [*] [b]Noise[/b]: it still attracts zombies.
 [*] [b]Split screen with two players[/b]: "Peek Outside" isn't available.
 [/list]
+On all-glass doors, sliding doors, garage doors and floor-to-ceiling windows, lifting a sheet, tarp or flag gathers the whole cloth to one side. Everything else folds up a bottom corner.
 [h3]Lifting and lowering without the menu[/h3]
 [list]
 [*] [b]Keyboard[/b]: stand on the side with the cover, face the door or window and press Shift + the Interact key (E by default). On the other side of a door, it opens or closes the door instead.
@@ -153,12 +169,12 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [tr][td]Materials per large opening[/td][td]2[/td][td]1 to 10. Applies to everything listed as 2 in that table[/td][td]LargeCost[/td][/tr]
 [tr][td]Tape per piece[/td][td]1[/td][td]0 to 4. Set it to 0 to cover without tape[/td][td]TapeUses[/td][/tr]
 [tr][td]Time multiplier[/td][td]1[/td][td]0.1 to 5. Applies to putting up and taking down. At 1, a piece takes about 2 to 3 seconds to put up and about 1 second to take down[/td][td]TimeMultiplier[/td][/tr]
-[tr][td]Newspaper needs glass[/td][td]On[/td][td]When off, newspaper also works on empty window frames, broken windows and barred doors, and stays up when the glass breaks[/td][td]NewspaperNeedsGlass[/td][/tr]
+[tr][td]Newspaper needs glass[/td][td]On[/td][td]When off, taped newspaper also works on empty window frames, broken windows, barred doors and chain-link doors, and newspaper stays up when the glass breaks. Sticking it on with water always takes unbroken glass[/td][td]NewspaperNeedsGlass[/td][/tr]
 [tr][td]Allow peeking[/td][td]On[/td][td]When off, you have to lift the cover to look out, and zombies can see you too[/td][td]AllowPeek[/td][/tr]
 [tr][td]Sheets fit the opening[/td][td]On[/td][td]When off, ordinary sheets look the way they always did. Rejoin the game to see the change[/td][td]FitSheets[/td][/tr]
 [/table]
 [list]
-[*] [b]Sheets, both kinds of tarp and flags[/b]: always 1 and no tape. The amount and tape options don't affect them.
+[*] [b]Sheets, both kinds of tarp and flags[/b]: always 1 and no tape. The amount and tape options don't affect them. Large cardboard boxes always take 1 and follow only the tape option.
 [*] [b]After you change the amounts[/b]: older covers give back what you paid at the time, but never more than the higher of the two new amounts.
 [*] [b]Dedicated servers[/b]: if you edit the sandbox settings file directly, these names are under MinidoracatCoverAny.
 [/list]

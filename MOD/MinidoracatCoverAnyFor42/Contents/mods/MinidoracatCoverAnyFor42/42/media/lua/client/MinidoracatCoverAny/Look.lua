@@ -12,14 +12,32 @@ for i, shape in ipairs(M.SHAPES) do ORDER[shape] = i - 1 end
 -- 每一套窗圖 → 存檔裡寫成哪 8 張原版窗簾（第一張的編號）。fit 是原版床單用的，寫的就是它自己
 local FULL = #M.SHAPES * 16
 local SETS = { fit = 16 }
-for _, info in pairs(M.INFO) do SETS[info.art] = info.base end
+local MORE = { "", "b", "c" } -- 第三四款、第五六款那兩套圖，名字的尾巴
+for _, info in pairs(M.INFO) do
+    for i = 1, info.sets or 1 do SETS[info.art .. MORE[i]] = info.base end
+end
 -- 窺視時側邊撥開的圖不做成圖塊：圖塊的圖一進世界就全部載入。窗借這幾張空的，每套圖 8 張，圖要用才從圖包讀。
 -- 分成蓋著 4 張、掀開 4 張：單機隨時會把附近存一次（IsoChunkMap.java:248），撞上正在窺視，寫進去的編號也要和開合一致
 local LIFT = TILE .. "lift_"
 local STEPS = 2 -- 撥開有幾格（scripts/covers/gap.py）
 
--- 兩款花樣照位置輪流，隔壁一定不同
-local function variant(o) return (math.floor(o:getX()) + math.floor(o:getY())) % 2 end
+-- 花樣照位置算，不寫進存檔：每個人看到的一樣，重進遊戲也不變。回傳哪一套圖、那一套的哪一款（0、1）。
+-- 款式分兩堆（1、3、5 與 2、4、6），沿著牆輪流各出一堆，出之前先洗牌：六款的往後三扇都不同款，四款的往後兩扇，只有兩款的就是輪流。
+-- 西牆、樓上各挪兩扇，牆角兩邊、上下兩扇才不會剛好同款
+local FIT = { art = "fit" }
+local function pick(info, o)
+    local half = info.sets or 1
+    local k = math.floor(o:getX()) + math.floor(o:getY()) + 2 * math.floor(o:getZ()) + (o:isNorth() and 0 or 2)
+    if instanceof(o, "IsoCurtain") then -- 從另一側貼的掛在隔壁那格（同 M.openingOf），算成開口那一格：和推拉門排在一起才不會撞款
+        local _, n = M.tileOf(o)
+        k = k + n % 2
+    end
+    k = math.abs(k) -- 地圖外往西、往北的座標是負的，Kahlua 的 % 會回負數（KahluaThread.java:1044-1050）
+    local pile = math.floor(k / half)
+    local n = pile * 374761 % 1000003
+    local r = n * n % 1000003 % (half * 2) -- 前一半順著排、後一半倒著排，三款的六種順序都有
+    return info.art .. MORE[(r + k * (r < half and 1 or half - 1)) % half + 1], pile % 2
+end
 
 -- 存檔只寫圖塊編號（IsoObject.java:1105-1114、IsoCurtain.java:146-151）。讓我們的圖塊「對外報」原版窗簾的編號，
 -- 單機存進去的就是原版窗簾，拿掉 MOD 也讀得回來；查編號時仍然對到原版那張
@@ -59,16 +77,19 @@ end)
 
 local pending = {}
 
--- 這片遮布在這一側的第一張圖（蓋著的）
-local function place(d, curtain, side) return ((ORDER[d.s] or 0) * 2 + variant(curtain)) * 8 + side end
+-- 這片遮布用哪一套圖、在這一側的第一張是第幾張（蓋著的）
+local function place(d, curtain, side)
+    local art, v = pick(M.INFO[d.m], curtain)
+    return art, ((ORDER[d.s] or 0) * 2 + v) * 8 + side
+end
 
 local function dress(curtain)
     local d = M.coverOf(curtain)
     local group, side = M.tileOf(curtain)
     if not d or not M.alive(curtain) or luautils.stringStarts(group, "MinidoracatCoverAny") then return end
-    local n = place(d, curtain, side % 4) + 4
+    local art, n = place(d, curtain, side % 4)
     local sq = curtain:getSquare()
-    local new = IsoCurtain.new(getCell(), sq, TILE .. M.INFO[d.m].art .. "_" .. n, curtain:isNorth())
+    local new = IsoCurtain.new(getCell(), sq, TILE .. art .. "_" .. n + 4, curtain:isNorth())
     for key, value in pairs(curtain:getModData()) do new:getModData()[key] = value end
     sq:getObjects():set(curtain:getObjectIndex(), new)
     local list = sq:getSpecialObjects()
@@ -107,7 +128,8 @@ local function fitSheets()
             local opening, there = M.openingOf(o)
             local _, n = M.tileOf(o)
             if opening then
-                known[o] = getSprite(TILE .. "fit_" .. ((ORDER[M.shapeOf(opening)] * 2 + variant(o)) * 8 + n - 16))
+                local _, v = pick(FIT, o)
+                known[o] = getSprite(TILE .. "fit_" .. ((ORDER[M.shapeOf(opening)] * 2 + v) * 8 + n - 16))
                 o:setSprite(known[o])
             end
             waiting = waiting or not there -- 開口在隔壁那塊還沒載入的地圖上
@@ -174,10 +196,10 @@ end
 -- 旋轉門畫的是模型；別的 MOD 的門可能沒有模型，引擎就拿槽位的圖貼在門上
 local function modeled(s) return s.group == "swing" and s.door:getSpriteModel() ~= nil end
 
--- 槽位第 i 張要用哪張圖；lift 見 M.lift。有模型的也要給圖：原版選單拿它當圖示，沒有圖整個選單會斷掉（ISWorldObjectContextMenuLogic.java:2346-2349）
-local function picture(s, look, i, lift)
+-- 槽位第 i 張要用哪張圖（look、v＝哪一套、哪一款）；lift 見 M.lift。有模型的也要給圖：原版選單拿它當圖示，沒有圖整個選單會斷掉（ISWorldObjectContextMenuLogic.java:2346-2349）
+local function picture(s, look, v, i, lift)
     if look == "vanilla" then return M.CURTAIN .. (16 + i) end
-    local at = variant(s.door) * 8
+    local at = v * 8
     if s.group == "swing" then
         if not lift or modeled(s) then return TILE .. look .. "_" .. at + i end
         if i == 5 then return TILE .. look .. "_" .. at + i .. "_" .. lift end -- 從外面看西牆：布打開時引擎畫偏幾個像素（IsoDoor.java:413-425），用墊回來的那份
@@ -190,16 +212,17 @@ end
 -- 把槽位的 8 張換成這扇門現在的材料（s.lift、s.lefty＝窺視時畫成第幾格、哪隻手）。沒有模型的旋轉門，床單維持原版的圖
 local function skin(s)
     if not s.at then return end
-    local d, look = M.coverOf(s.door), "vanilla"
-    if d then look = M.INFO[d.m].art
-    elseif M.fitsSheet(s.door) and modeled(s) then look = "fit" end
+    local d = M.coverOf(s.door)
+    local mat = d and d.m or M.fitsSheet(s.door) and modeled(s) and "fit" or "vanilla"
     local lift, ok = d and s.lift or nil, true
-    if look == s.look and lift == s.drawn and s.lefty == s.hand then return end
-    for i = 0, 7 do ok = loaded(picture(s, look, i, lift)) and ok end
+    if mat == s.mat and lift == s.drawn and s.lefty == s.hand then return end
+    local look, v = "vanilla"
+    if mat ~= "vanilla" then look, v = pick(M.INFO[mat] or FIT, s.door) end
+    for i = 0, 7 do ok = loaded(picture(s, look, v, i, lift)) and ok end
     if not ok then return end -- 還在讀，下個 tick 再換
-    local v, kind = variant(s.door), M.doorKind(s.door)
-    if s.group == "swing" and look ~= "vanilla" and look ~= s.look then preload(kind, look, v) end
-    s.look, s.drawn, s.hand = look, lift, s.lefty
+    local kind = M.doorKind(s.door)
+    if s.group == "swing" and mat ~= "vanilla" and mat ~= s.mat then preload(kind, look, v) end
+    s.mat, s.drawn, s.hand = mat, lift, s.lefty
     for i = 0, 7 do
         local n = s.at * 8 + i
         if s.group == "swing" then
@@ -209,7 +232,7 @@ local function skin(s)
             if look ~= "vanilla" then name = modelName(kind, state, look, v) end
             model(n):setModelScriptName(name)
         end
-        getSprite(TILE .. s.group .. "_" .. n):LoadSingleTexture(picture(s, look, i, lift))
+        getSprite(TILE .. s.group .. "_" .. n):LoadSingleTexture(picture(s, look, v, i, lift))
     end
     s.door:invalidateRenderChunkLevel(DIRTY)
 end
@@ -323,9 +346,10 @@ function M.lift(o, k, lefty)
         s.lift, s.lefty = k, lefty
         skin(s)
     elseif d and luautils.stringStarts(group, "MinidoracatCoverAny") then
-        local look, at, up = M.INFO[d.m].art .. "_", place(d, o, n % 4), o:isCurtainOpen() and 4 or 0
-        local sprite = getSprite(k and LIFT .. look .. n % 4 + up or TILE .. look .. at + up)
-        if k then sprite:LoadSingleTexture(TILE .. look .. at .. (k > 0 and "_" .. k or "")) end
+        local look, at = place(d, o, n % 4)
+        local up = o:isCurtainOpen() and 4 or 0
+        local sprite = getSprite(k and LIFT .. look .. "_" .. n % 4 + up or TILE .. look .. "_" .. at + up)
+        if k then sprite:LoadSingleTexture(TILE .. look .. "_" .. at .. (k > 0 and "_" .. k or "")) end
         o:setSprite(sprite)
         o:invalidateRenderChunkLevel(DIRTY)
         return k and sprite
@@ -336,12 +360,14 @@ end
 function M.liftReady(o)
     local d, s, ok = M.coverOf(o), known[o], true
     if not ready or Viewpoint or not d or s and modeled(s) then return true end
-    local look, _, n = M.INFO[d.m].art, M.tileOf(o)
+    local look, v = pick(M.INFO[d.m], o)
+    local _, n = M.tileOf(o)
+    local _, at = place(d, o, n % 4)
     for k = 0, STEPS do
         if s then
-            for i = 0, 7 do ok = loaded(picture(s, look, i, k)) and ok end
+            for i = 0, 7 do ok = loaded(picture(s, look, v, i, k)) and ok end
         elseif k > 0 then
-            ok = loaded(TILE .. look .. "_" .. place(d, o, n % 4) .. "_" .. k) and ok
+            ok = loaded(TILE .. look .. "_" .. at .. "_" .. k) and ok
         end
     end
     return ok
