@@ -266,11 +266,7 @@ end
 -- 所以結束時問一次：真的掀開著就把狀態再送一遍。這裡不改布，所以窺視被關掉也照回：關掉的當下正在看的人，布會馬上蓋回去
 local asked = {} -- 玩家 → 上次問的時間
 Events.OnClientCommand.Add(function(module, command, player, args)
-    if module ~= M.KEY or command ~= "peeked" or type(args) ~= "table" then return end
-    for _, name in ipairs({ "x", "y", "z", "t" }) do
-        local n = args[name]
-        if type(n) ~= "number" or n * 0 ~= 0 or math.floor(n) ~= n then return end -- n * 0：擋掉無限大和 NaN
-    end
+    if module ~= M.KEY or command ~= "peeked" or type(args) ~= "table" or not M.whole(args, "x", "y", "z", "t") then return end
     -- 重送是送給每個人的：只理就在旁邊的，也不讓人一直問（正常的兩次窺視至少隔 500 毫秒，網路會讓它們靠近一點）
     local name, now = player:getUsername(), getTimestampMs()
     if math.abs(player:getX() - args.x) > 5 or math.abs(player:getY() - args.y) > 5 or math.floor(player:getZ()) ~= args.z

@@ -13,5 +13,9 @@
     "Sandbox_MinidoracatCoverAny_AllowPeek": "のぞき見を許可",
     "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "有効にすると、目隠しをしたドアや窓に「外をのぞく」が加わり、ゾンビに見つからずに外を見られます。\n無効にすると、外を見るには目隠しをめくるしかなく、ゾンビからも見えます。",
     "Sandbox_MinidoracatCoverAny_FitSheets": "布シートを窓やドアの大きさに合わせる",
-    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "有効にすると、窓やガラスのドアに掛けた布シートが、ガラス全体を覆う大きさで表示されます。\nプレイヤーが掛けたものも、最初から家にあるものも対象です。\n変わるのは見た目だけで、視線を遮る効果や外したときに戻るものは同じです。\n無効にすると元の見た目のままです。変更は次にゲームに入ったときから反映されます。"
+    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "有効にすると、窓やガラスのドアに掛けた布シートが、ガラス全体を覆う大きさで表示されます。\nプレイヤーが掛けたものも、最初から家にあるものも対象です。\n変わるのは見た目だけで、視線を遮る効果や外したときに戻るものは同じです。\n無効にすると元の見た目のままです。変更は次にゲームに入ったときから反映されます。",
+    "Sandbox_MinidoracatCoverAny_FitBarricades": "バリケードを窓やドアの大きさに合わせる",
+    "Sandbox_MinidoracatCoverAny_FitBarricades_tooltip": "有効にすると、窓やドアに打ち付けた木板・金属板・金属棒が、開口部全体を覆う大きさで表示され、壊れる前に傷みが見えます。\nプレイヤーが付けたものも、最初から家にあるものも対象です。\n変わるのは見た目だけで、付けられる枚数、耐久性、視線を遮る効果、外したときに戻るものは同じです。\n無効にすると元の見た目のままです。変更は次にゲームに入ったときから反映されます。",
+    "Sandbox_MinidoracatCoverAny_ShareBarricadeDamage": "バリケードの損傷を全員でそろえる",
+    "Sandbox_MinidoracatCoverAny_ShareBarricadeDamage_tooltip": "マルチプレイ専用です。\n有効にすると、ゾンビが木板・金属板・金属棒に与えたダメージをサーバーがまとめて計算します。\n全員に同じ状態が見え、離れて戻っても新品には戻りません。ダメージは蓄積するので、元のゲームより守りにくくなります。\n無効にすると元のゲームと同じで、パソコンごとに別々に計算します。自分の画面で壊れかけの木板が、仲間の画面では新品のままのことがあります。"
 }

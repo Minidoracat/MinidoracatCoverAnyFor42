@@ -63,3 +63,19 @@ option MinidoracatCoverAny.FitSheets
     page = MinidoracatCoverAny,
     translation = MinidoracatCoverAny_FitSheets,
 }
+
+option MinidoracatCoverAny.FitBarricades
+{
+    type = boolean,
+    default = true,
+    page = MinidoracatCoverAny,
+    translation = MinidoracatCoverAny_FitBarricades,
+}
+
+option MinidoracatCoverAny.ShareBarricadeDamage
+{
+    type = boolean,
+    default = true,
+    page = MinidoracatCoverAny,
+    translation = MinidoracatCoverAny_ShareBarricadeDamage,
+}

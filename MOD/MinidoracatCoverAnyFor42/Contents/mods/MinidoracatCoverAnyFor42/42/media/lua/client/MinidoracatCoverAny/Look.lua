@@ -1,5 +1,6 @@
 -- 長相：單機與多人客戶端把遮布畫成對應的材料，把原版床單畫成門窗的大小。規則在 shared/MinidoracatCoverAny/Core.lua
 require "MinidoracatCoverAny/Core"
+require "MinidoracatCoverAny/Boards"
 
 local M = MinidoracatCoverAny
 local TILE = "MinidoracatCoverAny_"
@@ -238,7 +239,8 @@ local function claim(door)
     local got = door:getCurtainSprite()
     if not luautils.stringStarts(got and got:getName() or "", TILE .. group) then return end -- 已經被原版圖鎖住
     s.at, slots[at] = at, s
-    for i = 0, 7 do getSprite(TILE .. group .. "_" .. (at * 8 + i)):LoadSingleTexture(M.CURTAIN .. (16 + i)) end -- 材料的圖讀好之前先放原版床單
+    -- 材料的圖讀好之前（約 0.2 秒）：平面的門先空著，原版床單只有一小塊，閃一下很明顯；旋轉門要有圖，選單拿它當圖示
+    for i = 0, 7 do getSprite(TILE .. group .. "_" .. (at * 8 + i)):LoadSingleTexture(group == "swing" and M.CURTAIN .. (16 + i) or TILE .. "blank") end
     skin(s)
 end
 
@@ -364,7 +366,10 @@ end
 Events.LoadGridsquare.Add(function(sq)
     stale = stale or waiting
     local list = sq:getSpecialObjects()
-    for i = 0, list:size() - 1 do M.look(list:get(i)) end
+    for i = 0, list:size() - 1 do
+        M.look(list:get(i))
+        M.board(list:get(i))
+    end
 end)
 Events.OnObjectAdded.Add(M.look)
 -- 原版組選單時會問門布的圖（ISWorldObjectContextMenuLogic.java:2336-2349），一問就鎖死：布剛到、還沒輪到 tick 就按右鍵，要先鎖

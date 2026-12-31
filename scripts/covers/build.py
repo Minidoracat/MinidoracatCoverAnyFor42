@@ -6,7 +6,7 @@
 
     uv run scripts/covers/build.py [--preview]        --preview 另存預覽圖到 temp/
 
-開口尺寸先跑 openings.py；圖和旋轉門的模型先跑 cloth.py（Blender），這裡縮小、搬進 MOD，加上窺視時撥開的縫（gap.py）。
+開口尺寸先跑 openings.py；圖和旋轉門的模型先跑 cloth.py，木板先跑 boards.py（都在 Blender 裡），這裡縮小、搬進 MOD，加上窺視時撥開的縫（gap.py）。
 
 圖塊（每 8 張一組，順序同原版窗簾：西、東、北、南蓋住，再西、東、北、南掀開）：
   MinidoracatCoverAny_<材料>       窗：(尺寸*2+花樣)*8
@@ -18,7 +18,10 @@
 門多一張 0，是蓋著的圖放在打開那邊的位置：手剛碰到布時引擎已經算打開，畫面還沒動（Look.lua 的 M.lift）。
 沒有模型的旋轉門借小窗的圖，只有從外面看西牆那張（東）打開時位置不同，另外有 <材料>_<掀開那張的編號>_<0～2>。
 圖塊用的圖一進世界就全部載入；只在圖包裡的，用到哪一頁才載入哪一頁，所以照材料、照窗和門分頁
-  MinidoracatCoverAny_depth        深度圖，上面每一張都借它的；遊戲裡沒有這種圖塊
+  MinidoracatCoverAny_wood         釘在門窗上的木板：開口*48+面*12+(片數-1)*3+破到第幾段。面的順序也是西、東、北、南
+  MinidoracatCoverAny_metal        鐵板與鐵條：開口*24+面*6+(鐵條 3)+第幾段。開口的順序見 boardsizes.py
+  MinidoracatCoverAny_depth        深度圖，上面每一張都借它的（前 4 張給布、後 4 張給木板）；遊戲裡沒有這種圖塊
+  MinidoracatCoverAny_blank        只在圖包裡，一張空的：平面門的布還在讀圖時先放著（Look.lua 的 claim）
 """
 import argparse, glob, json, os, shutil
 import imagequant
@@ -26,6 +29,7 @@ import numpy as np
 from PIL import Image
 import pzfmt
 from gap import STEPS, gap
+from boardsizes import BOARDS, LOOKS, stamp as board_stamp
 from openings import MEDIA as GAME
 from sizes import FLAT, FLAT_RECT, JOBS, LARGE, PAPER, PRINTED, RECT, SHRINK, cloth_stamp, door_moves
 
@@ -34,7 +38,7 @@ MOD = ROOT + "/MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor
 MEDIA, COMMON = MOD + "/42/media", MOD + "/common/media"
 NAME = "MinidoracatCoverAny"
 MATS = ("news", "card", "bag", "sheet", "tarp", "flagus", "flagky")     # 順序就是圖塊組的順序，新的加在最後
-ART = ROOT + "/temp/cloth"                       # cloth.py 的成品
+ART, BOARD_ART = ROOT + "/temp/cloth", ROOT + "/temp/boards"     # cloth.py、boards.py 的成品
 WEST_LIGHT = .85                                 # 西向的牆比北向暗，同原版窗簾（原版約 .80）
 EAST_OPEN = [round((a - b) / SHRINK) for a, b in zip(door_moves("W", False)[1][:2], door_moves("W", True)[1][:2])]     # 從外面看西牆的門，布打開時引擎少挪幾個像素，圖先墊回來
 SLOTS = 64                                       # 每種門同時能換圖的扇數；64*8＝512，一個圖塊組的上限
@@ -45,6 +49,7 @@ SLOTS = 64                                       # 每種門同時能換圖的�
 # 斜 1.75 階，減掉一格本來就差的 63.75 剛好是整數，每個像素都差一樣多（東、南不排深度，不用斜）。
 # 西、北還要比護牆板近至少 1 階（walls_detailing_01_80、81，它比牆面近 9 階），一樣近的話布的下緣會一點一點露出牆板：西邊從量到的 24.95 再近 1 階
 PLANES = ((23.95, 25.7, 1), (-126.9, -126.9, 1), (191.5, 193.25, -1), (40.7, 40.7, -1))
+PLANES += tuple((a - 8 * (k % 2 == 0), b - 8 * (k % 2 == 0), way) for k, (a, b, way) in enumerate(PLANES))     # 西、北的木板釘在布的前面，近 8 階
 # 報紙透一點暖光；床單和旗子不寫，用引擎給窗簾的預設；其他全黑（LightingJNI.java:672-701）
 LIGHT = dict(news=dict(LightFilterIntensity="55", LightFilterR="210", LightFilterG="190", LightFilterB="150"),
              card=dict(LightFilterIntensity="0"), bag=dict(LightFilterIntensity="0"), tarp=dict(LightFilterIntensity="0"), sheet={}, flagus={}, flagky={}, fit={})
@@ -101,9 +106,30 @@ def door_tiles(mat):
     return still, peeks
 
 
+# 木板調成和原版釘滿 4 片那張（carpentry_01_15）一樣深：boards.py 算出來的平均、原版的平均、明暗差留幾成（原版的明暗差除以我們的，再乘 .85）
+WOOD_FROM, WOOD_TO, WOOD_GAIN = np.array([(153.5, 128, 102.2), (91.9, 66.5, 39.6), (.90, .84, .93)])
+BOARD_WEST = .77                                 # 木板在西向的牆上比北向暗，量自原版的木板
+# 屬性同原版的木板、鐵板、鐵條，拆解要用
+NAILED = dict(w=dict(Material="Wood", Material2="Nails", MaterialType="Wood"), m=dict(Material="MetalPlates", Material2="Screws", MaterialType="Metal_Solid"), b=dict(Material="MetalBars"))
+
+
+def board_tiles(name, looks):
+    """釘在開口上的一組圖與屬性，順序見開頭"""
+    tiles, props = [], []
+    for hole in BOARDS:
+        for face in "WENS":
+            for look in looks:
+                a = np.asarray(Image.open(f"{BOARD_ART}/{hole}_{face}_{look}.png").convert("RGBA").resize((128, 256), Image.BOX)).astype(float)
+                if look[0] == "w": a[..., :3] = ((a[..., :3] - WOOD_FROM) * WOOD_GAIN + WOOD_TO).clip(0, 255)
+                if face in "WE": a[..., :3] *= BOARD_WEST
+                im = Image.fromarray(a.round().astype("uint8"), "RGBA")
+                tiles.append((f"{NAME}_{name}_{len(tiles)}", im if face in "ES" else crisp(im), 0, 0)); props.append(NAILED[look[0]])
+    return tiles, props
+
+
 def trim(name, im, ox, oy):
     """裁掉透明邊。門的圖不能裁：引擎把深度圖照沒縮的尺寸套上去，整張圖才對得齊，裁了布會少一塊（tileDepth/TileDepthModifier.java:18-50）"""
-    box = (0, 0, *im.size) if f"{NAME}_door_" in name else im.getbbox()
+    box = (0, 0, *im.size) if f"{NAME}_door_" in name else im.getbbox() or (0, 0, 1, 1)
     return name, im.crop(box), ox + box[0], oy + box[1], im.size
 
 
@@ -114,7 +140,7 @@ def depth_sheet():
 
 
 def few(sheet):
-    """轉成 256 色，檔案小到三成。只用在窺視時撥開的那幾張。空的地方還要是空的、實的還要是實的，不然排前後會出錯；半透明的邊只有東、南才有，濃淡差一點沒關係"""
+    """轉成 256 色，檔案小到三成。只用在木板和窺視時撥開的那幾張。空的地方還要是空的、實的還要是實的，不然排前後會出錯；半透明的邊只有東、南才有，濃淡差一點沒關係"""
     out = imagequant.quantize_pil_image(sheet, dithering_level=0, max_colors=256); a, p = np.asarray(sheet)[..., 3], out.getpalette("RGBA")
     for k in np.unique(np.asarray(out)[a == 255]).tolist(): p[k * 4 + 3] = 255        # 實的顏色會和邊上半透明的平均，變成不到 255，補回來
     out.putpalette(p, "RGBA")
@@ -152,26 +178,31 @@ def tileset_block(name, tiles):
 def build():
     stale = [f"{m} {j}" for m in MATS for j in JOBS if not os.path.exists(p := f"{ART}/{m}_{j}.txt") or open(p).read() != cloth_stamp(m, j)]
     if stale: raise SystemExit("先跑 cloth.py，這幾項還沒用現在這版算過：" + "、".join(stale))
+    stale = [o for o in BOARDS if not os.path.exists(p := f"{BOARD_ART}/{o}.txt") or open(p).read() != board_stamp()]
+    if stale: raise SystemExit("先跑 boards.py，這幾種開口還沒用現在這版算過：" + "、".join(stale))
     sets = (*MATS, "fit"); windows = {m: window_tiles(m) for m in sets}; doors = {m: door_tiles(m) for m in MATS}
+    boards = {"wood": board_tiles("wood", [k for k in LOOKS if k[0] == "w"]), "metal": board_tiles("metal", [k for k in LOOKS if k[0] != "w"])}
     mark = (f"{NAME}_depth_0", Image.new("RGBA", (1, 1), "black"), 0, 0)       # 圖包裡沒有這一組的圖，引擎就不讀它的深度圖（tileDepth/TileDepthTextures.java:83-85、105-121）
-    sheets = pages([t for m in sets for t in windows[m][0]] + [mark], 0)
+    blank = (f"{NAME}_blank", Image.new("RGBA", (1, 1)), 0, 0)
+    sheets = pages([t for m in sets for t in windows[m][0]] + [mark, blank], 0)
     for m in MATS:
         sheets += pages(doors[m][0], len(sheets))
         for tiles in (windows[m][2], doors[m][1]): sheets += [(name, few(im), entries) for name, im, entries in pages(tiles, len(sheets))]
-    count = len(RECT) * 2 * 8; shown = [*((m, count) for m in sets), *((f"lift_{m}", 8) for m in MATS)]
+    sheets += [(name, few(im), entries) for name, im, entries in pages([t for tiles, _ in boards.values() for t in tiles], len(sheets))]
+    count = len(RECT) * 2 * 8; shown = [*((m, count, 1) for m in sets), *((f"lift_{m}", 8, 1) for m in MATS), ("wood", len(BOARDS) * 48, 12), ("metal", len(BOARDS) * 24, 6)]     # 圖塊組、幾張、連續幾張同一面
     os.makedirs(MEDIA + "/texturepacks", exist_ok=True)
     with open(f"{MEDIA}/texturepacks/{NAME}.pack", "wb") as f: f.write(pzfmt.write_pack(sheets))
     n = SLOTS * 8; tilesets = [(f"{NAME}_{m}", windows[m][1]) for m in MATS] + [(f"{NAME}_{k}", [{}] * n) for k in ("swing", "north", "west")]
-    tilesets += [(f"{NAME}_fit", windows["fit"][1]), *((f"{NAME}_lift_{m}", windows[m][1][:4] * 2) for m in MATS)]
+    tilesets += [(f"{NAME}_fit", windows["fit"][1]), *((f"{NAME}_lift_{m}", windows[m][1][:4] * 2) for m in MATS), *((f"{NAME}_{k}", props) for k, (_, props) in boards.items())]
     with open(f"{MEDIA}/{NAME}_tiles.tiles", "wb") as f:
         f.write(pzfmt.write_tiles([dict(name=k, image=k + ".png", w=8, h=len(p) // 8, number=i + 1, tiles=p) for i, (k, p) in enumerate(tilesets)]))
     # 從牆外看的東、南才照原版窗簾標 Translucent。標了就不寫深度，同一格裡後加的蓋在最上面；西、北標了會蓋住擺在窗前的家具。
     # 西、北標 OpaquePixelsOnly：畫面縮放時邊上又會取到半透明，不畫那些（media/shaders/opaqueWithDepth.frag）
     text(COMMON + "/tileGeometry.txt", "tileGeometry\n{\n    VERSION = 2,\n\n" + "\n".join(tileset_block(f"{NAME}_{m}", (
-        f"        tile\n        {{\n            xy = {i % 8}x{i // 8},\n\n            properties\n            {{\n                {('OpaquePixelsOnly', 'Translucent')[i % 2]} = true,\n            }}\n        }}\n" for i in range(c))) for m, c in shown) + "}\n")
+        f"        tile\n        {{\n            xy = {i % 8}x{i // 8},\n\n            properties\n            {{\n                {('OpaquePixelsOnly', 'Translucent')[i // k % 2]} = true,\n            }}\n        }}\n" for i in range(c))) for m, c, k in shown) + "}\n")
     os.makedirs(COMMON + "/depthmaps", exist_ok=True); depth_sheet().save(f"{COMMON}/depthmaps/DEPTH_{NAME}_depth.png", optimize=True)
     # 槽位 8 張都要：別的 MOD 的推拉門打開時，原版會改畫另一個方向的床單（IsoDoor.java:303-477）
-    depth = [f"    {NAME}_{m}_{i} = {NAME}_depth_{i % 4},\n" for m, c in (*shown, *((k, n) for k in ("swing", "north", "west"))) for i in range(c)]
+    depth = [f"    {NAME}_{m}_{i} = {NAME}_depth_{i // k % 4 + (4 if m in boards else 0)},\n" for m, c, k in (*shown, *((k, n, 1) for k in ("swing", "north", "west"))) for i in range(c)]
     text(COMMON + "/tileDepthTextureAssignments.txt", "tileDepthTextureAssignments\n{\n    VERSION = 1,\n\n" + "".join(depth) + "}\n")
     # 槽位平常是原版床單的模型；位置、角度、大小照原版 fixtures_windows_curtains_01_16～23
     text(COMMON + "/spriteModels.txt", "spriteModel\n{\n    VERSION = 1,\n\n" + tileset_block(f"{NAME}_swing", (
@@ -202,7 +233,7 @@ def build():
     key = lambda ts: ts if ts.isidentifier() else f'["{ts}"]'
     lua += "".join(f'    {key(ts)} = "' + "".join(str(by[ts].get(i, 0)) for i in range(max(by[ts]) + 1)) + '",\n' for ts in sorted(by)) + "}\n"
     text(f"{MEDIA}/lua/shared/{NAME}/Openings.lua", lua)
-    print("窗圖", sum(len(windows[m][0]) for m in sets), "門圖", sum(len(d) for m in MATS for d in doors[m]), "圖包頁", [(s.height, s.mode) for _, s, _ in sheets], "MB", round(os.path.getsize(f"{MEDIA}/texturepacks/{NAME}.pack") / 1e6, 1))
+    print("窗圖", sum(len(windows[m][0]) for m in sets), "門圖", sum(len(d) for m in MATS for d in doors[m]), "木板圖", sum(len(t) for t, _ in boards.values()), "圖包頁", [(s.height, s.mode) for _, s, _ in sheets], "MB", round(os.path.getsize(f"{MEDIA}/texturepacks/{NAME}.pack") / 1e6, 1))
     return {name: im for m in sets for name, im, _, _ in windows[m][0]}
 
 

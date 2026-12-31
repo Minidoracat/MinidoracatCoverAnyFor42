@@ -18,6 +18,9 @@
 local MOD = "MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42/42/media"
 local MEDIA = MOD .. "/lua"
 local DEPTH = "MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42/common/media/tileDepthTextureAssignments.txt"
+local INFO = assert(io.open("MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42/42/mod.info", "rb"))
+VERSION = INFO:read("*a"):match("modversion=(%d+%.%d+%.%d+)%-") -- 這一版是給哪個遊戲版本的
+INFO:close()
 local CURTAIN = "fixtures_windows_curtains_01_"
 local PICTURES = { "news", "card", "bag", "sheet", "tarp", "flagus", "flagky" } -- 每套圖的名字；兩種美國旗共用一套
 local WINDOWS = { "fit", table.unpack(PICTURES) } -- 窗的圖多一套：原版床單用的
@@ -53,10 +56,10 @@ local function world(mode, sandbox, firstPerson)
     local ev = {}
     Events = setmetatable({}, { __index = function(_, k)
         ev[k] = ev[k] or {}
-        return { Add = function(f) table.insert(ev[k], f) end }
+        return { Add = function(f) table.insert(ev[k], f) end, Remove = function(f) for i, x in ipairs(ev[k]) do if x == f then table.remove(ev[k], i) return end end end }
     end })
     function W.fire(k, ...) for _, f in ipairs({ table.unpack(ev[k] or {}) }) do f(...) end end
-    local clock = 0
+    local clock = 1000000 -- 真的時鐘是一個很大的數字
     function W.tick(n, ms) for _ = 1, n or 1 do clock = clock + (ms or 34); W.fire("OnTick") end end -- 一個 tick 34 毫秒；ms 給小一點＝畫面很快的電腦
 
     isServer, isClient = function() return mode == "server" end, function() return mode == "client" end
@@ -69,7 +72,9 @@ local function world(mode, sandbox, firstPerson)
     getItemName = function(t) return "name:" .. t end
     Translator = { getMoveableDisplayName = function(n) return "moveable:" .. n end }
     ZombRandFloat = function(a) return a end
-    SandboxVars = { MinidoracatCoverAny = { SmallCost = 1, LargeCost = 2, TapeUses = 1, TimeMultiplier = 1, NewspaperNeedsGlass = true, AllowPeek = true, FitSheets = true } }
+    ZombRand = function() return 0 end
+    SandboxVars = { MinidoracatCoverAny = { SmallCost = 1, LargeCost = 2, TapeUses = 1, TimeMultiplier = 1, NewspaperNeedsGlass = true, AllowPeek = true, FitSheets = true,
+        FitBarricades = true, ShareBarricadeDamage = true }, ZombieLore = { Strength = 2 } }
     for k, v in pairs(sandbox or {}) do SandboxVars.MinidoracatCoverAny[k] = v end
     W.options = {} -- 引擎那份；SandboxVars 故意留在舊值
     getSandboxOptions = function() return { getOptionByName = function(_, name)
@@ -93,8 +98,14 @@ local function world(mode, sandbox, firstPerson)
     getCore = function() return {
         getKey = function(_, name) return name == "Interact" and (W.bind == "mouse" and 10003 or 18) or 0 end,
         getAltKey = function(_, name) return name == "Interact" and W.bind == "alt" and 33 or 0 end,
+        getVersionNumber = function() return W.version or VERSION end,
     } end
-    sendClientCommand = function(_, module, command, args) W.commands = W.commands or {}; table.insert(W.commands, { module, command, args }) end
+    IsoObjectChange = { STATE = "STATE" }
+    sendClientCommand = function(p, module, command, args)
+        if type(p) == "string" then module, command, args = p, module, command end -- 不帶玩家的那一種（LuaManager.java:8842）
+        W.commands = W.commands or {}
+        table.insert(W.commands, { module, command, args })
+    end
     W.zombies = {}
     Metabolics = {}
     invalidateLighting = function() sent("lighting") end
@@ -108,7 +119,7 @@ local function world(mode, sandbox, firstPerson)
             fields.is = is
             return setmetatable(fields, { __index = function(_, k)
                 local v = c[k]
-                if v == nil and type(k) == "string" and k:match("^[A-Za-z]+[A-Z]") then error(name .. " 沒有 " .. k, 2) end
+                if v == nil and type(k) == "string" and k:match("^[A-Za-z]+[A-Z]") and k ~= "getBarricadeOnSameSquare" then error(name .. " 沒有 " .. k, 2) end -- 那一支是拿來問「能不能釘木板」的
                 return v
             end })
         end
@@ -147,7 +158,7 @@ local function world(mode, sandbox, firstPerson)
             return { setModelScriptName = function(_, n) if id == "\\MinidoracatCoverAnyFor42" then W.models[row * 8 + col] = n end end }
         end,
     } end }
-    Viewpoint, FittedSheets = firstPerson and {} or nil, nil
+    Viewpoint, FittedSheets, FittedBarricades, MinidoracatBoardDamage = firstPerson and {} or nil, nil, nil, nil
     W.depth = {} -- 遊戲本體那份「圖塊用哪張深度圖」；專用伺服器沒有這份，名字不對也找不到，都丟 NPE（TileDepthTextureAssignmentManager.java:61-90）
     TileDepthTextureAssignmentManager = { getInstance = function() return {
         assignTileName = function(_, id, tile, other)
@@ -363,6 +374,7 @@ local function world(mode, sandbox, firstPerson)
     function Window:isSmashed() return self.broken == true end
     function Window:isInvincible() return self.tough == true end
     function Thumpable:isWindow() return self.hole == true end
+    function Thumpable:isDoor() return self.gate == true end
 
     local Door = object("IsoDoor")
     function Door:IsOpen() return self.open == true end
@@ -396,6 +408,60 @@ local function world(mode, sandbox, firstPerson)
         if self.sheet and not self.spr.name:find("garage") then self.sq:AddWorldInventoryItem("Base.Sheet") end
         self.sq:transmitRemoveItemFromSquare(self)
     end
+    -- 木板（IsoBarricade.java）。dir＝釘在那一格的哪一邊；planks＝每片剩多少，metal、bar＝鐵板、鐵條剩多少
+    local function boardOn(sq, dir) for _, b in ipairs(sq and sq.specials or {}) do if b.is.IsoBarricade and b.dir == dir then return b end end end
+    for _, c in ipairs({ Window, Frame, Thumpable, Door }) do
+        function c:getBarricadeOnSameSquare() return boardOn(self.sq, self.north and "N" or "W") end
+        function c:getBarricadeOnOppositeSquare()
+            return boardOn(self.north and squareAt(self.sq.x, self.sq.y - 1, self.sq.z) or not self.north and squareAt(self.sq.x - 1, self.sq.y, self.sq.z), self.north and "S" or "E")
+        end
+        function c:getThumpableFor(z) -- 先是殭屍那一面的；玻璃破了、空的框、門，才輪到另一面
+            if self.is.IsoThumpable and not self.hole and not self.gate then return self end
+            local near, back = self:getBarricadeOnSameSquare(), self:getBarricadeOnOppositeSquare()
+            if self.north and z.y < self.sq.y or not self.north and z.x < self.sq.x then near, back = back, near end
+            return near or (self.broken or not self.is.IsoWindow) and back or self
+        end
+    end
+    function Board:getDir() return self.dir end
+    function Board:getNumPlanks() local n = 0; for _, left in ipairs(self.planks or {}) do if left > 0 then n = n + 1 end end return n end
+    function Board:isMetal() return (self.metal or 0) > 0 end
+    function Board:isMetalBar() return (self.bar or 0) > 0 end
+    function Board:isDestroyed() return not self:isMetal() and not self:isMetalBar() and self:getNumPlanks() == 0 end
+    function Board:getThumpableFor() return not self:isDestroyed() and self or nil end
+    function Board:getThumpCondition() -- 木板只看最外面那片，超過滿格的截掉
+        if self:isMetal() then return math.min(self.metal, 5000) / 5000 end
+        if self:isMetalBar() then return math.min(self.bar, 3000) / 3000 end
+        return math.min(self.planks[self:getNumPlanks()] or 0, 1000) / 1000
+    end
+    function Board:choose() -- 引擎自己選的圖（chooseSprite）
+        local side = ({ W = 1, N = 2, E = 3, S = 4 })[self.dir]
+        if self:isMetal() then self.spr = getSprite("constructedobjects_01_" .. ({ 24, 25, 28, 29 })[side] + (self.metal <= 2500 and 2 or 0))
+        elseif self:isMetalBar() then self.spr = getSprite("constructedobjects_01_" .. ({ 55, 53, 52, 54 })[side])
+        elseif self:getNumPlanks() > 0 then self.spr = getSprite("carpentry_01_" .. ({ 8, 9, 0, 1 })[side] + (self:getNumPlanks() - 1) * 2) end
+    end
+    function Board:Damage(amount) -- 只動最外面那片，多的丟掉；少了一片才重新選圖。負的就是補回去
+        local list, i = self, self:isMetal() and "metal" or self:isMetalBar() and "bar"
+        if not i then list, i = self.planks, self:getNumPlanks() end
+        list[i] = math.max(math.floor(list[i] - amount), 0)
+        if list[i] == 0 then self:choose() end
+        if mode == "server" then sent("sync") end
+    end
+    function Board:Thump(z, hits)
+        self.hits = (self.hits or 0) + hits
+        self:Damage(z.strength * hits)
+        if self:isDestroyed() then self.sq:transmitRemoveItemFromSquare(self) end
+        W.fire("OnWorldSound", self.sq.x, self.sq.y, self.sq.z, 20, 20, z)
+    end
+    function Board:addPlank() self.planks[self:getNumPlanks() + 1] = 1000; self:choose() end
+    function Board:sendObjectChange(what) assert(mode == "server" and what == "STATE"); sent("state") end
+    function Board:getBarricadedObject() -- 引擎的找法：西、北往前找最近的，東、南拿隔壁那格最後一件方向一樣的，木箱也算
+        local far = self.dir == "E" or self.dir == "S"
+        local sq = far and squareAt(self.sq.x + (self.dir == "E" and 1 or 0), self.sq.y + (self.dir == "S" and 1 or 0), self.sq.z) or not far and self.sq
+        for i = sq and (far and #sq.objs or self:getObjectIndex()) or 0, 1, -1 do
+            local o = sq.objs[i]
+            if o.getBarricadeOnSameSquare and o.north == (self.dir == "N" or self.dir == "S") then return o end
+        end
+    end
     local function garage(o, step)
         for _, d in ipairs(squareAt(o.sq.x + step, o.sq.y, o.sq.z).objs) do if d.is.IsoDoor and d.spr.name:find("garage") then return d end end
     end
@@ -418,7 +484,13 @@ local function world(mode, sandbox, firstPerson)
     function W.window(x, y, side, sprite, f) return place(Window, x, y, 0, side, sprite or "fixtures_windows_01_0", f) end
     function W.frame(x, y, side, sprite) return place(Frame, x, y, 0, side, sprite or "walls_exterior_house_01_8") end
     function W.built(x, y, side, sprite) return place(Thumpable, x, y, 0, side, sprite or "carpentry_02_80", { hole = true }) end
-    function W.board(x, y, side) return place(Board, x, y, 0, side, "carpentry_01_8") end
+    function W.board(x, y, side, f) -- f 不寫＝一片新木板；side 也可以是 E、S：釘在隔壁那格開口的外面
+        local b = place(Board, x, y, 0, side, "carpentry_01_8", f or { planks = { 1000 } })
+        b.dir = side
+        b:choose()
+        return b
+    end
+    function W.crate(x, y, side, f) return place(Thumpable, x, y, 0, side, "carpentry_01_16", f) end
     function W.door(x, y, side, sprite, f)
         f = f or {}
         if f.glass == nil then f.glass = not sprite:find("garage") and not sprite:match("_01_11[67]$") end
@@ -491,15 +563,22 @@ local function world(mode, sandbox, firstPerson)
     local Zombie = class("IsoZombie")
     function Zombie:getX() return self.x end
     function Zombie:getY() return self.y end
+    function Zombie:getZ() return self.sq.z end
+    function Zombie:getOnlineID() return self.id end
+    function Zombie:isRemoteZombie() return self.remote == true end
     function Zombie:getCurrentSquare() return self.sq end
     function Zombie:getHeadSquare() return self.head end
     function Zombie:getTarget() return self.target end
     function Zombie:isUseless() return self.useless == true end
     function Zombie:setUseless(v) self.useless = v end
+    function Zombie:isDead() return self.dead == true end
+    function Zombie:getThumpTarget() return self.thumps end
+    function Zombie:getForwardDirection() return { getX = function() return self.dx or 0 end, getY = function() return self.dy or 0 end } end
     function W.zombie(x, y, f)
         f = f or {}
-        f.x, f.y, f.sq = x + 0.5, y + 0.5, squareAt(x, y, 0)
+        f.x, f.y, f.sq, f.strength = x + 0.5, y + 0.5, squareAt(x, y, 0), 3
         W.zombies[#W.zombies + 1] = Zombie.make(f)
+        f.id = #W.zombies
         return f
     end
     -- 殭屍看人：W.sees 說的那些格子看得到人
@@ -727,12 +806,14 @@ local function world(mode, sandbox, firstPerson)
         for n = 0, 7 do getSprite("MinidoracatCoverAny_lift_" .. picture .. "_" .. n) end
     end
     for _, g in ipairs({ "swing", "north", "west" }) do for n = 0, 511 do getSprite("MinidoracatCoverAny_" .. g .. "_" .. n) end end
+    for n = 0, 431 do getSprite("MinidoracatCoverAny_wood_" .. n) end
+    for n = 0, 215 do getSprite("MinidoracatCoverAny_metal_" .. n) end
     MinidoracatCoverAny, ISMinidoracatCoverAnyAction = nil, nil
     local loaded = {}
     function require(name)
         if loaded[name] then return end
         loaded[name] = true
-        local chunk = loadfile(MEDIA .. "/shared/" .. name .. ".lua")
+        local chunk = loadfile(MEDIA .. "/shared/" .. name .. ".lua") or loadfile(MEDIA .. "/client/" .. name .. ".lua")
         if chunk then chunk() end -- 原版的檔已經造好假的
     end
     local function load(path) loaded[path] = true; assert(loadfile(MEDIA .. "/" .. path .. ".lua"))() end
@@ -740,11 +821,19 @@ local function world(mode, sandbox, firstPerson)
     require("TimedActions/ISMinidoracatCoverAnyAction")
     require("TimedActions/ISMinidoracatCoverAnyTearAction")
     if mode ~= "server" then
-        load("client/MinidoracatCoverAny/Look"); load("client/MinidoracatCoverAny/Peek"); load("client/MinidoracatCoverAny/Menu")
+        load("client/MinidoracatCoverAny/BoardGuard"); load("client/MinidoracatCoverAny/Look"); load("client/MinidoracatCoverAny/Peek"); load("client/MinidoracatCoverAny/Menu")
         W.fire("OnGameBoot") -- 在主選單，還沒有世界（core/Core.java:3575-3588）
     end
     W.entered = true
-    load("server/MinidoracatCoverAny/World")
+    -- 釘木板的配方做完叫這支：游標那個假的物件拿掉，釘上一片或補一片（server/BuildRecipeCode/buildRecipeCode.lua:98-168）
+    BuildRecipeCode = { barricade = { OnCreate = function(params)
+        local sq = params.thumpable:getSquare()
+        local b = boardOn(sq, params.facing)
+        if b then b:addPlank() else b = W.board(sq.x, sq.y, params.facing) end
+        params.thumpable = nil
+        return { objectAlreadyTransmitted = true, board = b }
+    end } }
+    load("server/MinidoracatCoverAny/World"); load("server/MinidoracatCoverAny/BoardDamage")
     if mode == "server" then W.fire("OnGameBoot") end -- 專用伺服器先載完 server/ 才發（GameServer.java:1476-1503）
     W.fire("OnLoadedTileDefinitions", {})
     W.fire("OnGameStart")
@@ -771,6 +860,16 @@ local function count(chr, t) local n = 0; for _, x in ipairs(chr.inv.list) do if
 local function uses(chr) local n = 0; for _, x in ipairs(chr.inv.list) do if x.tape then n = n + x.uses end end return n end
 local function ground(sq, t) local n = 0; for _, x in ipairs(sq.items) do if x:getItem().type == t then n = n + 1 end end return n end
 local function has(o) return o:HasCurtains() ~= nil end
+-- 圖包裡有沒有這張；名字前面是 4 個位元組的長度，所以 _1 不會認成 _10
+local packText
+local function inPack(name)
+    if not packText then
+        local file = assert(io.open(MOD .. "/texturepacks/MinidoracatCoverAny.pack", "rb"))
+        packText = file:read("*a")
+        file:close()
+    end
+    return packText:find(string.char(#name, 0, 0, 0) .. name, 1, true) ~= nil
+end
 -- 單機、客戶端：原版選單的寫法。伺服器：照客戶端送來的參數重建
 local function tearing(chr, o)
     local d = MinidoracatCoverAny.coverOf(o)
@@ -1719,7 +1818,7 @@ scenario("長相：門的槽位", function()
     W.slow = ""
     M.hang(W.player(22, 10, FULL), late, "bag")
     W.tick(3)
-    same(late:getCurtainSprite().art, CURTAIN .. "18", "圖還在讀：先放原版床單")
+    check(late:getCurtainSprite().art == "MinidoracatCoverAny_blank" and inPack("MinidoracatCoverAny_blank"), "圖還在讀：先空著，不閃原版的小床單")
     W.slow = nil
     W.tick()
     check(late:getCurtainSprite().art:find("^MinidoracatCoverAny_door_bag_"), "讀好就換")
@@ -1775,17 +1874,6 @@ scenario("長相：附近同一類的門貼過超過 64 扇", function()
     check(look(68) == "sheet" and slot(68) ~= slot(66), "再走遠一扇：又有一個能用")
     return W
 end)
-
--- 圖包裡有沒有這張；名字前面是 4 個位元組的長度，所以 _1 不會認成 _10
-local packText
-local function inPack(name)
-    if not packText then
-        local file = assert(io.open(MOD .. "/texturepacks/MinidoracatCoverAny.pack", "rb"))
-        packText = file:read("*a")
-        file:close()
-    end
-    return packText:find(string.char(#name, 0, 0, 0) .. name, 1, true) ~= nil
-end
 
 for _, side in ipairs({ "N", "W" }) do
     scenario("長相：推拉門貼超過 64 扇（" .. side .. "）", function()
@@ -2193,7 +2281,13 @@ scenario("第一人稱 MOD：裝了它，窗的圖塊在遊戲本體也登記成
             n = n + 1
         end
     end
-    same(n, 896, "896 張窗圖塊")
+    for i = 0, 647 do -- 木板類：前 432 張是木板，每 12 張同一面；後 216 張是鐵板和鐵條，每 6 張同一面
+        local tile, side = i < 432 and "wood_" .. i or "metal_" .. i - 432, i < 432 and i // 12 or (i - 432) // 6
+        if W.depth["MinidoracatCoverAny_" .. tile] ~= CURTAIN .. side % 4 then wrong = wrong + 1 end
+        W.depth["MinidoracatCoverAny_" .. tile] = nil
+        n = n + 1
+    end
+    same(n, 896 + 648, "896 張窗圖塊、648 張木板類")
     same(wrong, 0, "一張不差")
     same(next(W.depth), nil, "沒有多登記別的")
     return W
@@ -2216,6 +2310,8 @@ scenario("每一張圖塊都指定了深度圖，方向也對；深度圖自己�
     for _, group in ipairs({ "swing", "north", "west" }) do -- 門的槽位也畫真的床單，8 張都要
         for i = 0, 511 do want["MinidoracatCoverAny_" .. group .. "_" .. i] = i % 4 end
     end
+    for i = 0, 431 do want["MinidoracatCoverAny_wood_" .. i] = i // 12 % 4 + 4 end -- 木板釘在布前面，另外 4 張
+    for i = 0, 215 do want["MinidoracatCoverAny_metal_" .. i] = i // 6 % 4 + 4 end
     for line in io.lines(DEPTH) do
         local tile, other = line:match("^%s*(%S+)%s*=%s*(%S-),?%s*$")
         if tile and tile ~= "VERSION" then
@@ -2225,7 +2321,7 @@ scenario("每一張圖塊都指定了深度圖，方向也對；深度圖自己�
         end
     end
     for tile in pairs(want) do wrong[#wrong + 1] = tile .. " 沒指定" end
-    same(n, 896 + 56 + 3 * 512, "窗 896 張、窺視時借用的 56 張、三組門的槽位各 512 張")
+    same(n, 896 + 56 + 3 * 512 + 648, "窗 896 張、窺視時借用的 56 張、三組門的槽位各 512 張、木板類 648 張")
     same(table.concat(wrong, " "), "", "一張不差")
     return W
 end)
@@ -2236,14 +2332,17 @@ scenario("從房間裡看的西、北靠深度排前後，從牆外看的東、�
     for line in io.lines((DEPTH:gsub("tileDepthTextureAssignments.txt", "tileGeometry.txt"))) do
         group = line:match("^%s*name = (%S+),") or group
         local column, row = line:match("^%s*xy = (%d+)x(%d+),")
-        if column then tile, side = group .. "_" .. (row * 8 + column), column % 2 end
+        if column then
+            local i = row * 8 + column
+            tile, side = group .. "_" .. i, (group:find("_wood$") and i // 12 or group:find("_metal$") and i // 6 or i) % 2 -- 木板類同一面的連著排
+        end
         local property = line:match("^%s*(%a+) = true,")
         if property then
             n = n + 1
             if property ~= (side == 0 and "OpaquePixelsOnly" or "Translucent") then wrong[#wrong + 1] = tile end
         end
     end
-    same(n, 896 + 56, "窗的每一張，加上掀到一半借用的 56 張")
+    same(n, 896 + 56 + 648, "窗的每一張，加上掀到一半借用的 56 張、木板類 648 張")
     same(table.concat(wrong, " "), "", "一張不差")
     return W
 end)
@@ -3576,6 +3675,410 @@ scenario("整排貼上", function()
     same(#W.M.row(p, all[3]), 3, "推拉門那排：扣掉已經遮的，不含隔壁一般的窗")
     same(W.M.row(p, all[3])[1], all[2], "從近的排起")
     same(#W.M.row(p, W.window(40, 10, "N")), 0, "一般的窗沒有整排")
+    return W
+end)
+
+-- 木板 -----------------------------------------------------------------------------------------------
+-- 圖塊怎麼排寫在 scripts/covers/build.py 開頭，這裡另外照它算一次。planks＝幾片，或 "metal"、"bar"；worn＝完好 0、裂了 1、快斷 2
+local HOLES, FACES = { "small", "mid", "tall", "full", "high", "wideL", "wideR", "door", "slide" }, { "W", "E", "N", "S" }
+local function nailed(hole, face, planks, worn)
+    local h, f
+    for i, v in ipairs(HOLES) do if v == hole then h = i - 1 end end
+    for i, v in ipairs(FACES) do if v == face then f = i - 1 end end
+    if type(planks) == "number" then return "MinidoracatCoverAny_wood_" .. h * 48 + f * 12 + (planks - 1) * 3 + worn end
+    return "MinidoracatCoverAny_metal_" .. h * 24 + f * 6 + (planks == "bar" and 3 or 0) + worn
+end
+local function load(W, x, y) W.fire("LoadGridsquare", W.square(x, y)) end
+
+scenario("木板：每種開口、每一面、幾片、破到哪裡，都換成對的那張", function()
+    local W = world("sp")
+    local M = W.M
+    local tile = { small = SMALL, door = "fixtures_doors_01_0", slide = "fixtures_doors_01_117" }
+    for group, digits in pairs(M.OPENINGS) do
+        for i = 1, #digits do
+            local shape = M.SHAPES[tonumber(digits:sub(i, i)) + 1]
+            tile[shape] = tile[shape] or group .. "_" .. i - 1
+        end
+    end
+    local STATES = { -- 剩多少 → 第幾段。門檻是剩八成、四成，剛好等於就算過了；木板看最外面那片，超過滿格的算滿格
+        { 1, 1000, 0 }, { 1, 1500, 0 }, { 2, 801, 0 }, { 3, 800, 1 }, { 4, 401, 1 }, { 4, 400, 2 }, { 2, 1, 2 },
+        { "metal", 5000, 0 }, { "metal", 4001, 0 }, { "metal", 4000, 1 }, { "metal", 2001, 1 }, { "metal", 2000, 2 },
+        { "bar", 3000, 0 }, { "bar", 2401, 0 }, { "bar", 2400, 1 }, { "bar", 1201, 1 }, { "bar", 1200, 2 },
+    }
+    local all, wrong = {}, {}
+    for h, hole in ipairs(HOLES) do
+        for f, face in ipairs(FACES) do
+            for i, s in ipairs(STATES) do
+                local x, y, side = i * 4, (h * 4 + f) * 4, (face == "N" or face == "S") and "N" or "W"
+                if h > 7 then W.door(x, y, side, tile[hole]) else W.window(x, y, side, tile[hole]) end
+                local left = { [s[1]] = s[2] }
+                if type(s[1]) == "number" then
+                    for k = 1, s[1] - 1 do left[k] = 1000 end
+                    left = { planks = left }
+                end
+                local b = W.board(face == "E" and x - 1 or x, face == "S" and y - 1 or y, face, left)
+                load(W, b.sq.x, b.sq.y)
+                all[#all + 1] = { b, nailed(hole, face, s[1], s[3]) }
+            end
+        end
+    end
+    W.tick()
+    for _, v in ipairs(all) do if v[1].spr.name ~= v[2] then wrong[#wrong + 1] = v[2] .. "←" .. v[1].spr.name end end
+    same(#all, 9 * 4 * 17, "9 種開口、4 面、17 種狀態")
+    same(table.concat(wrong, " "), "", "一張不差")
+    for n = 0, 431 do if not inPack("MinidoracatCoverAny_wood_" .. n) then wrong[#wrong + 1] = "wood_" .. n end end
+    for n = 0, 215 do if not inPack("MinidoracatCoverAny_metal_" .. n) then wrong[#wrong + 1] = "metal_" .. n end end
+    same(table.concat(wrong, " "), "", "圖包裡 432 張木板、216 張鐵板和鐵條都在")
+    return W
+end)
+
+scenario("木板：被引擎換回原版的圖，畫出來之前就換回來", function()
+    local W = world("sp")
+    local w = W.window(10, 10, "N")
+    local b = W.board(10, 10, "N", { planks = { 1000, 1000, 30 } })
+    load(W, 10, 10)
+    W.tick()
+    same(b.spr.name, nailed("small", "N", 3, 2), "三片，最外面那片快斷了")
+    b:Damage(30)
+    same(b.spr.name, "carpentry_01_11", "斷了一片，引擎換成原版兩片的圖")
+    W.tick(1, 1)
+    same(b.spr.name, nailed("small", "N", 2, 0), "同一格就換回來，露出來的那片是好的")
+    b:addPlank()
+    W.tick(1, 1)
+    same(b.spr.name, nailed("small", "N", 3, 0), "補一片也是")
+    b:Damage(250)
+    W.tick(1, 1)
+    same(b.spr.name, nailed("small", "N", 3, 0), "受傷不會觸發引擎換圖：下次輪到才看")
+    W.tick(4)
+    same(b.spr.name, nailed("small", "N", 3, 1), "0.1 秒內看得到裂痕")
+    w.spr = getSprite(TALL)
+    W.tick(65)
+    check(b.spr.name ~= nailed("small", "N", 3, 1), "開口被換成別種大小：2 秒內跟著變")
+    b.sq:transmitRemoveItemFromSquare(b)
+    b.getNumPlanks = function() error("還在看已經不在的木板") end
+    W.tick(10)
+    check(b:getObjectIndex() < 0, "拿掉之後就不再看它")
+    return W
+end)
+
+scenario("木板：連線時變好要撐 3 秒才換，變壞、換片數馬上換", function()
+    local W = world("client")
+    W.window(10, 10, "W")
+    local b = W.board(10, 10, "W", { planks = { 1000, 900 } })
+    W.fire("OnObjectAdded", b)
+    W.tick()
+    same(b.spr.name, nailed("small", "W", 2, 0), "多人送來的木板")
+    b.planks[2] = 300
+    W.tick(4)
+    same(b.spr.name, nailed("small", "W", 2, 2), "自己這台先扣")
+    b.planks[2] = 900
+    W.tick(80)
+    same(b.spr.name, nailed("small", "W", 2, 2), "伺服器說沒那麼嚴重：2.7 秒內不動")
+    b.planks[2] = 300
+    W.tick(4)
+    b.planks[2] = 900
+    W.tick(80)
+    same(b.spr.name, nailed("small", "W", 2, 2), "中間又變壞：重新算")
+    W.tick(20)
+    same(b.spr.name, nailed("small", "W", 2, 0), "撐過 3 秒才換")
+    return W
+end)
+
+scenario("木板：單機自己釘的當場換；引擎偷偷釘的（避難屋）3 秒內換", function()
+    local W = world("sp")
+    local w, d, sq = W.window(10, 10, "N"), W.door(20, 10, "W", "fixtures_doors_01_0"), W.square(10, 9)
+    for i = 1, 170 do W.window(100 + i, 10, "N"); load(W, 100 + i, 10) end -- 輪流問門窗要 170 格以後才輪到下面兩個
+    load(W, 10, 10); load(W, 20, 10)
+    local made = BuildRecipeCode.barricade.OnCreate({ thumpable = { getSquare = function() return sq end }, facing = "S" })
+    check(made.objectAlreadyTransmitted and made.board, "原版的回傳值照樣傳出去")
+    W.tick()
+    same(made.board.spr.name, nailed("small", "S", 1, 0), "釘在外面的，下一格就換")
+    BuildRecipeCode.barricade.OnCreate({ thumpable = { getSquare = function() return sq end }, facing = "S" })
+    W.tick(1, 1)
+    same(made.board.spr.name, nailed("small", "S", 2, 0), "再釘一片")
+    local a, b = W.board(20, 10, "W"), W.board(19, 10, "E", { metal = 5000 })
+    W.tick(180, 16)
+    same(a.spr.name .. " " .. b.spr.name, nailed("door", "W", 1, 0) .. " " .. nailed("door", "E", "metal", 0), "門的兩面都看得到")
+    w.sq.gone, d.sq.gone = true, true
+    W.tick(400, 16)
+    d.getBarricadeOnSameSquare = function() error("還在問已經卸載的門") end
+    W.tick(400, 16)
+    same(#W.faults, 0, "卸載之後就不再問")
+    return W
+end)
+
+scenario("木板：不歸我們畫的不動", function()
+    local W = world("sp")
+    W.door(10, 10, "N", "fixtures_doors_fences_01_4")
+    local fence = W.board(10, 10, "N")
+    W.crate(20, 10, "N", { gate = true })
+    local built = W.board(20, 10, "N")
+    W.crate(30, 10, "N", { hole = true })
+    local frame = W.board(30, 9, "S")
+    W.window(50, 10, "N", "fixtures_windows_metal_5")
+    local outside = W.board(50, 9, "S")
+    W.crate(50, 10, "N") -- 屋裡窗邊擺了木箱：引擎會把它當成開口
+    W.unloaded = { ["41,10,0"] = true }
+    local edge = W.board(40, 10, "E")
+    for _, x in ipairs({ 10, 20, 30, 40, 50 }) do load(W, x, 10); load(W, x, 9) end
+    W.tick(3)
+    same(fence.spr.name, "carpentry_01_9", "圍籬門維持原版的圖")
+    same(built.spr.name, nailed("door", "N", 1, 0), "自己蓋的門算門")
+    same(frame.spr.name, nailed("small", "S", 1, 0), "自己蓋的窗框算窗")
+    same(outside.spr.name, nailed("tall", "S", 1, 0), "釘在外面、屋裡窗邊擺了木箱：照窗的大小")
+    same(edge.spr.name, "carpentry_01_0", "開口在還沒載入的那塊：先不動")
+    W.unloaded = nil
+    W.window(41, 10, "W", TALL)
+    W.tick(5)
+    check(edge.spr.name:find("MinidoracatCoverAny_wood_", 1, true) and edge.spr.name ~= nailed("small", "E", 1, 0), "載入之後照那個開口的大小")
+    local off = world("sp", { FitBarricades = false })
+    off.window(10, 10, "N")
+    local b = off.board(10, 10, "N")
+    off.fire("LoadGridsquare", off.square(10, 10))
+    off.tick(100)
+    same(b.spr.name, "carpentry_01_9", "沙盒關掉：維持原版")
+    same(#off.faults, 0, "沒有錯誤")
+    return W
+end)
+
+scenario("木板：和 Fitted Barricades 一起裝", function()
+    local W = world("sp")
+    local asked = {}
+    FittedBarricades = { PREFIX = "fittedbarricades", targetClass = function(o) asked[#asked + 1] = o; return o.big and 0 or nil end } -- 0 是它的第一種尺寸，不是「沒有」
+    W.window(10, 10, "N", nil, { big = true }); W.window(20, 10, "N"); W.window(30, 10, "N")
+    local theirs, ours, kept = W.board(10, 10, "N"), W.board(20, 10, "N"), W.board(30, 10, "N")
+    kept.spr = getSprite("fittedbarricades_00_12") -- 它先認過，後來開口變了它也不重認
+    for _, x in ipairs({ 10, 20, 30 }) do load(W, x, 10) end
+    W.tick(100)
+    same(theirs.spr.name, "carpentry_01_9", "它有做的尺寸：我們完全不碰")
+    same(ours.spr.name, nailed("small", "N", 1, 0), "它沒做的：我們畫")
+    same(kept.spr.name, "fittedbarricades_00_12", "已經畫成它的：讓給它")
+    FittedBarricades.targetClass = nil
+    ours:addPlank()
+    W.tick(100)
+    same(ours.spr.name, "carpentry_01_11", "它改版、認不出來：全部讓")
+    return W
+end)
+
+scenario("木板：圖沒載入就維持原版", function()
+    local W = world("sp")
+    W.noArt = true
+    W.fire("OnLoadedTileDefinitions", {})
+    W.window(10, 10, "N")
+    local b = W.board(10, 10, "N")
+    load(W, 10, 10)
+    W.tick(5)
+    same(b.spr.name, "carpentry_01_9", "不換")
+    check(table.concat(W.logs, "\n"):find("barricades will look vanilla", 1, true), "log 有寫")
+    return W
+end)
+
+-- 殭屍 z 捶到 o 的那一刻發的聲音。每台電腦捶到都會發，也都會送給伺服器、再轉送給附近的人
+local function bang(W, z, o) W.fire("OnWorldSound", o.sq.x, o.sq.y, 0, 20, 20, z) end
+-- 這台電腦上的殭屍 z 輪到牠動，捶了一下
+local function swing(W, z)
+    W.fire("OnZombieUpdate", z)
+    bang(W, z, z.thumps:getThumpableFor(z))
+end
+
+scenario("連線：這台負責的殭屍捶到木板才回報", function()
+    local W = world("client")
+    local w = W.window(10, 10, "N")
+    local outside = W.board(10, 9, "S")
+    local z, other, far = W.zombie(10, 9, { thumps = w }), W.zombie(10, 9, { thumps = w }), W.zombie(10, 9, { thumps = w, remote = true })
+    local function reported() -- 上次問過以後送了幾下
+        local n = 0
+        for _, c in ipairs(W.commands or {}) do
+            check(c[1] == "MinidoracatCoverAny" and c[2] == "thumps", "送的是這個指令")
+            n = n + #c[3]
+        end
+        W.commands = nil
+        return n
+    end
+    swing(W, z)
+    W.tick()
+    local hit = W.commands[1][3][1]
+    check(hit.id == z.id and hit.x == 10 and hit.y == 9 and hit.z == 0 and hit.dir == "S", "說得出是哪隻、哪一塊")
+    same(reported(), 1, "捶一下，回報一下")
+    for _ = 1, 3 do swing(W, z); swing(W, other); W.tick(1, 100) end
+    same(reported(), 0, "兩秒內的先存著")
+    W.tick(20, 100)
+    same(reported(), 6, "兩隻各三下，合成一次送")
+    W.tick(100, 100)
+    same(W.commands, nil, "停手就不送")
+    swing(W, far)
+    W.tick(30, 100)
+    same(reported(), 0, "別台負責的：那一台會報")
+    bang(W, z, outside)
+    W.fire("OnZombieUpdate", z); W.tick(1, 100); bang(W, z, outside)
+    W.fire("OnZombieUpdate", other); bang(W, z, outside)
+    W.tick(30, 100)
+    same(reported(), 0, "別台電腦捶出來、轉送過來的聲音：不算")
+    W.fire("OnZombieUpdate", z)
+    W.fire("OnWorldSound", 10, 9, 0, 30, 20, z); W.fire("OnWorldSound", 10, 9, 0, 20, 10, z)
+    W.fire("OnWorldSound", 10, 9, 0, 20, 20, nil); W.fire("OnWorldSound", 10, 9, 0, 20, 20, W.player(10, 9))
+    W.tick(30, 100)
+    same(reported(), 0, "別種聲音：不算")
+    -- 打到的不是木板
+    local glass = W.window(20, 10, "N")
+    local inside = W.board(20, 10, "N")
+    z = W.zombie(20, 9, { thumps = glass })
+    swing(W, z)
+    z.thumps = W.crate(30, 10, "N")
+    swing(W, z)
+    W.fire("OnZombieUpdate", z); z.thumps = nil; bang(W, z, inside)
+    W.tick(30, 100)
+    same(reported(), 0, "打玻璃、打木箱、這一下之後就沒目標了：不算")
+    glass.broken, z.thumps = true, glass
+    swing(W, z)
+    W.tick(30, 100)
+    check(W.commands[1][3][1].dir == "N", "玻璃破了，換裡面那塊挨打")
+    same(reported(), 1, "算一下")
+    W.options.ShareBarricadeDamage = false
+    W.fire("EveryOneMinute")
+    swing(W, z)
+    W.tick(30, 100)
+    same(reported(), 0, "玩到一半關掉：下一分鐘就不報")
+    return W
+end)
+
+scenario("連線：殭屍打木板的傷由伺服器扣", function()
+    -- 真的從客戶端捶出來的那份，原封不動交給伺服器
+    local W = world("client")
+    W.window(10, 10, "N")
+    W.board(10, 9, "S")
+    local z = W.zombie(10, 9, { thumps = W.window(10, 10, "N") })
+    swing(W, z); swing(W, z)
+    W.tick()
+    local report = W.commands[1][3]
+
+    W = world("server")
+    W.sameMs = true
+    same(W.M.GAME, VERSION, "核對過的遊戲版本就是這一版 MOD 的")
+    W.window(10, 10, "N")
+    W.crate(10, 10, "N") -- 屋裡窗邊的木箱
+    local b = W.board(10, 9, "S", { planks = { 1000, 1000, 1000, 1000 } })
+    z = W.zombie(10, 9)
+    local function send(args, command) W.fire("OnClientCommand", "MinidoracatCoverAny", command or "thumps", W.player(10, 5), args) end
+    local function hits(n, f) -- n 下；f 改掉其中幾欄
+        local list = {}
+        for i = 1, n do
+            list[i] = { id = z.id, x = 10, y = 9, z = 0, dir = "S" }
+            for k, v in pairs(f or {}) do list[i][k] = v end
+        end
+        return list
+    end
+    send(report)
+    same(b.hits, nil, "沒聽過那隻殭屍捶東西：不算")
+    bang(W, z, b)
+    send(report)
+    check(b.hits == 2 and b.planks[4] == 994, "報幾下就扣幾下，一下 3 點")
+    same(W.sent.sync, 1, "同一塊的合成一次送給大家")
+    send(hits(2), "peeked"); W.fire("OnClientCommand", "Other", "thumps", W.player(10, 5), hits(2))
+    send(nil); send({}); send({ 5 }); send({ { id = z.id } }); send(hits(1, { id = "1" })); send(hits(1, { x = 0 / 0 })); send(hits(1, { x = 1 / 0 })); send(hits(1, { x = 10.5 }))
+    send(hits(1, { id = 99 })); send(hits(1, { dir = "N" })); send(hits(1, { y = 8 })); send(hits(1, { dir = 5 })); send(hits(1, { z = 2 }))
+    same(b.hits, 2, "別的指令、亂寫的、那裡沒有木板：都不算，也不出錯")
+    W.board(20, 9, "S")
+    send(hits(1, { x = 20 }))
+    same(b.hits, 2, "牠離那塊木板 10 格：不算")
+    z.x, z.y = 12, 7.5
+    send(hits(1))
+    same(b.hits, 3, "伺服器知道的位置慢了一點：照算")
+    send(hits(5000))
+    same(b.hits, 203, "一次最多看 200 下")
+    same(b:getNumPlanks(), 4, "一片還沒斷")
+    -- 最外面那片只剩一點：多的要接著打下一片，不能丟掉
+    b.planks = { 1000, 1000, 1000, 4 }
+    send(hits(12))
+    check(b:getNumPlanks() == 3 and b.planks[3] == 970, "打斷一片只用掉 2 下，剩下 10 下打下一片")
+    -- 停手以後全部對齊
+    same(W.sent.state, nil, "還在打，不送整份狀態")
+    W.tick(40, 100)
+    same(W.sent.state, nil, "剛停手，還不送")
+    W.tick(20, 100)
+    same(W.sent.state, 1, "停手 5 秒，整份狀態送一次")
+    W.tick(100, 100)
+    same(W.sent.state, 1, "只送一次")
+    send(hits(1))
+    same(b.planks[3], 970, "10 秒沒捶東西的殭屍就忘了")
+    bang(W, z, b)
+    b.planks = { 6 }
+    send(hits(9))
+    same(b:getObjectIndex(), -1, "打光了就從世界上拿掉")
+    W.tick(100, 100)
+    same(W.sent.state, 1, "拿掉的不再送")
+    bang(W, z, b)
+    send(hits(9))
+    -- 同一邊有兩塊：和引擎一樣打先釘的那塊
+    local first, second = W.board(10, 9, "S"), W.board(10, 9, "S")
+    send(hits(3))
+    check(first.hits == 3 and not second.hits, "同一邊有兩塊：打第一塊")
+    return W
+end)
+
+scenario("連線：關掉、遊戲改版、別的 MOD 也在做，就整個不動", function()
+    local W
+    for _, case in ipairs({ { "沙盒關掉", function() W.options.ShareBarricadeDamage = false end }, { "遊戲改版", function() W.version = "42.24.0" end },
+        { "別的 MOD 先登記", function() MinidoracatBoardDamage = "Other" end } }) do
+        W = world("server")
+        W.window(10, 10, "N")
+        local b = W.board(10, 9, "S")
+        case[2]()
+        local z = W.zombie(10, 9)
+        bang(W, z, b)
+        W.fire("OnClientCommand", "MinidoracatCoverAny", "thumps", W.player(10, 5), { { id = z.id, x = 10, y = 9, z = 0, dir = "S" } })
+        same(b.hits, nil, case[1] .. "：伺服器不扣")
+        W = world("client")
+        local w = W.window(10, 10, "N")
+        b = W.board(10, 9, "S", { planks = { 5 } })
+        case[2]()
+        W.fire("EveryOneMinute")
+        swing(W, W.zombie(10, 9, { thumps = w }))
+        W.tick(30, 100)
+        check(b.planks[1] == 5 and W.commands == nil, case[1] .. "：客戶端不補也不報")
+    end
+    W = world("sp")
+    local b = W.board(10, 9, "S", { planks = { 5 } })
+    swing(W, W.zombie(10, 9, { thumps = b }))
+    W.tick(30, 100)
+    check(b.planks[1] == 5 and not b.hits and W.commands == nil, "單機本來就對：不動")
+    return W
+end)
+
+scenario("連線：自己這台的殭屍打不光木板，等伺服器說", function()
+    local W = world("client")
+    local w = W.window(10, 10, "N")
+    local near, far = W.board(10, 10, "N", { planks = { 1000, 5 } }), W.board(10, 9, "S", { bar = 9 })
+    local z = W.zombie(10, 9, {})
+    W.fire("OnZombieUpdate", z)
+    check(near.planks[2] == 5 and far.bar == 9, "沒在打東西的殭屍：不動")
+    z.thumps = w
+    W.fire("OnZombieUpdate", z)
+    check(near.planks[2] == 200 and near.planks[1] == 1000 and far.bar == 200, "打窗：兩面都補到 200，裡面那幾片不動")
+    near.planks[2], far.bar = 201, 201
+    W.fire("OnZombieUpdate", z)
+    check(near.planks[2] == 201 and far.bar == 201, "還夠就不碰")
+    local plate = W.board(30, 10, "N", { metal = 1 })
+    z.thumps = plate
+    W.fire("OnZombieUpdate", z)
+    same(plate.metal, 200, "直接打在鐵板上")
+    z.thumps = W.crate(40, 10, "N")
+    W.fire("OnZombieUpdate", z)
+    z.thumps = {}
+    W.fire("OnZombieUpdate", z)
+    same(#W.faults, 0, "打的是沒辦法釘木板的東西：不出錯")
+    z.remote, z.thumps, plate.metal = true, plate, 1
+    W.fire("OnZombieUpdate", z)
+    same(plate.metal, 200, "別台負責的殭屍在這台也會捶：一樣要補")
+    W.options.ShareBarricadeDamage = false
+    W.fire("EveryOneMinute")
+    plate.metal = 1
+    W.fire("OnZombieUpdate", z)
+    same(plate.metal, 1, "玩到一半關掉：下一分鐘就停")
+    W.options.ShareBarricadeDamage = nil
+    W.fire("EveryOneMinute"); W.fire("EveryOneMinute")
+    W.fire("OnZombieUpdate", z)
+    same(plate.metal, 200, "再打開又有")
     return W
 end)
 

@@ -13,5 +13,9 @@
     "Sandbox_MinidoracatCoverAny_AllowPeek": "允許窺視",
     "Sandbox_MinidoracatCoverAny_AllowPeek_tooltip": "開啟時，遮起來的門窗多一個「窺視」選項：看得到外面，殭屍不會因此發現你。\n關閉時，要看外面只能掀開一角，殭屍也看得到你。",
     "Sandbox_MinidoracatCoverAny_FitSheets": "床單貼合門窗",
-    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "開啟時，窗和玻璃門上的床單會畫成蓋滿整片玻璃，玩家掛的、房子裡本來就有的都算。\n只換樣子，擋不擋得住視線、拆下來拿回什麼都和原本一樣。\n關閉時維持遊戲原本的樣子。改了要重新進遊戲才看得到。"
+    "Sandbox_MinidoracatCoverAny_FitSheets_tooltip": "開啟時，窗和玻璃門上的床單會畫成蓋滿整片玻璃，玩家掛的、房子裡本來就有的都算。\n只換樣子，擋不擋得住視線、拆下來拿回什麼都和原本一樣。\n關閉時維持遊戲原本的樣子。改了要重新進遊戲才看得到。",
+    "Sandbox_MinidoracatCoverAny_FitBarricades": "木板貼合門窗",
+    "Sandbox_MinidoracatCoverAny_FitBarricades_tooltip": "開啟時，釘在門窗上的木板、金屬片、鐵棒會畫成蓋滿整個門窗，快壞的時候看得到破損。玩家釘的、房子裡本來就有的都算。\n只換樣子，能釘幾片、多耐打、擋不擋得住視線、拆下來拿回什麼都和原本一樣。\n關閉時維持遊戲原本的樣子。改了要重新進遊戲才看得到。",
+    "Sandbox_MinidoracatCoverAny_ShareBarricadeDamage": "連線時木板的損傷一致",
+    "Sandbox_MinidoracatCoverAny_ShareBarricadeDamage_tooltip": "只在多人遊戲有作用。\n開啟時，殭屍打木板、金屬片、鐵棒的傷由伺服器統一計算：每個人看到的都一樣，走遠再回來也不會變回新的。傷會一直累積，所以比遊戲原本的難守。\n關閉時照遊戲原本的做法，每台電腦各算各的：你這裡快斷的木板，隊友那裡可能還是新的。"
 }

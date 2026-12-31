@@ -8659,4 +8659,5848 @@ tileGeometry
             }
         }
     }
+
+    tileset
+    {
+        name = MinidoracatCoverAny_wood,
+
+        tile
+        {
+            xy = 0x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x1,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x1,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x1,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x1,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x1,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x1,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x1,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x1,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x4,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x4,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x4,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x4,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x4,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x4,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x4,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x4,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x7,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x7,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x7,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x7,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x7,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x7,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x7,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x7,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x10,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x10,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x10,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x10,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x10,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x10,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x10,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x10,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x13,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x13,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x13,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x13,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x13,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x13,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x13,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x13,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x16,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x16,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x16,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x16,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x16,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x16,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x16,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x16,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x19,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x19,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x19,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x19,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x19,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x19,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x19,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x19,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x22,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x22,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x22,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x22,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x22,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x22,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x22,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x22,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x25,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x25,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x25,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x25,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x25,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x25,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x25,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x25,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x27,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x27,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x27,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x27,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x27,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x27,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x27,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x27,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x28,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x28,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x28,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x28,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x28,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x28,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x28,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x28,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x29,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x29,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x29,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x29,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x29,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x29,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x29,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x29,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x30,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x30,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x30,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x30,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x30,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x30,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x30,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x30,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x31,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x31,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x31,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x31,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x31,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x31,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x31,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x31,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x32,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x32,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x32,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x32,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x32,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x32,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x32,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x32,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x33,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x33,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x33,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x33,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x33,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x33,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x33,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x33,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x34,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x34,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x34,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x34,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x34,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x34,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x34,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x34,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x35,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x35,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x35,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x35,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x35,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x35,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x35,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x35,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x36,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x36,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x36,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x36,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x36,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x36,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x36,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x36,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x37,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x37,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x37,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x37,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x37,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x37,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x37,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x37,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x38,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x38,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x38,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x38,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x38,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x38,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x38,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x38,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x39,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x39,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x39,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x39,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x39,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x39,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x39,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x39,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x40,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x40,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x40,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x40,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x40,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x40,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x40,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x40,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x41,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x41,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x41,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x41,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x41,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x41,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x41,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x41,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x42,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x42,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x42,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x42,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x42,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x42,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x42,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x42,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x43,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x43,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x43,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x43,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x43,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x43,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x43,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x43,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x44,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x44,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x44,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x44,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x44,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x44,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x44,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x44,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x45,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x45,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x45,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x45,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x45,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x45,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x45,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x45,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x46,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x46,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x46,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x46,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x46,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x46,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x46,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x46,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x47,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x47,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x47,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x47,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x47,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x47,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x47,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x47,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x48,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x48,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x48,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x48,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x48,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x48,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x48,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x48,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x49,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x49,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x49,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x49,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x49,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x49,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x49,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x49,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x50,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x50,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x50,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x50,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x50,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x50,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x50,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x50,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x51,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x51,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x51,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x51,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x51,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x51,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x51,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x51,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x52,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x52,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x52,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x52,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x52,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x52,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x52,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x52,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x53,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x53,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x53,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x53,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x53,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x53,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x53,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x53,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+    }
+
+    tileset
+    {
+        name = MinidoracatCoverAny_metal,
+
+        tile
+        {
+            xy = 0x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x0,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x0,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x1,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x1,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x1,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x1,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x1,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x1,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x1,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x1,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x2,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x2,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x2,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x3,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x3,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x3,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x4,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x4,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x4,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x4,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x4,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x4,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x4,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x4,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x5,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x5,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x5,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x6,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x6,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x6,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x7,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x7,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x7,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x7,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x7,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x7,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x7,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x7,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x8,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x8,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x8,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x9,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x9,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x9,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x10,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x10,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x10,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x10,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x10,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x10,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x10,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x10,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x11,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x11,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x11,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x12,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x12,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x12,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x13,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x13,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x13,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x13,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x13,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x13,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x13,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x13,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x14,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x14,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x14,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x15,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x15,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x15,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x16,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x16,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x16,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x16,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x16,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x16,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x16,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x16,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x17,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x17,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x17,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x18,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x18,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x18,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x19,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x19,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x19,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x19,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x19,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x19,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x19,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x19,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x20,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x20,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x20,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x21,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x21,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x21,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x22,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x22,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x22,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x22,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x22,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x22,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x22,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x22,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x23,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x23,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x23,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 3x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 4x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x24,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x24,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x24,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 0x25,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 1x25,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 2x25,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x25,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x25,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 5x25,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 6x25,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 7x25,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 0x26,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 1x26,
+
+            properties
+            {
+                OpaquePixelsOnly = true,
+            }
+        }
+        tile
+        {
+            xy = 2x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 3x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 4x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 5x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 6x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+        tile
+        {
+            xy = 7x26,
+
+            properties
+            {
+                Translucent = true,
+            }
+        }
+    }
 }
