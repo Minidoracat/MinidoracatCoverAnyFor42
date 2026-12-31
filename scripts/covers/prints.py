@@ -8,10 +8,11 @@
 
 旗子、篷布出一張 <開頭>.png；報紙、紙箱是一張張拼起來的，每張出正面 <開頭>_<第幾張>f.png、背面 …b.png（左右翻過，從背後看字才是正的），
 位置寫在 <開頭>.json；破爛的紙箱的裂口要補膠帶，裂口的位置寫在 <開頭>_rips.json。字型都是 OFL 授權，在 fonts/。
-報紙、紙箱、破爛的紙箱有四款：材料名尾巴加 b 的是第三、四款，在這裡就是花樣 2、3。"""
+報紙、紙箱有六款，破爛的紙箱四款：材料名尾巴加 b 的是第三、四款，加 c 的是第五、六款，在這裡就是花樣 2 到 5。"""
 import json, math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from sizes import look_of
 
 PPM = 640                                        # 一公尺幾個像素
 FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
@@ -98,6 +99,26 @@ def comics(rng, w, h):
     return shade(im.filter(ImageFilter.GaussianBlur(.6)), .95 + .10 * noise(rng, H, W, .10 * PPM))
 
 
+def flyer(rng, w, h, other=False):
+    """報紙裡的超市特價廣告頁：和內頁同一種灰黃的紙，只多套一個暗紅色"""
+    W, H = int(w * PPM), int(h * PPM); red, cream, gray, pale = (140, 62, 52), (214, 206, 182), (92, 89, 82), (196, 184, 158); im = Image.new("RGB", (W, H), cream); d = ImageDraw.Draw(im); top = int(min(H * .24, W * .34)); d.rectangle((0, 0, W, top), INK if other else red)
+    for t, y, tall, ink in ((("BIG" if other else "SUPER"), .05, .46, pale), (("SAVINGS" if other else "SAVER"), .48, .46, cream)): f = fit(d, t, "Anton-Regular", W * .86, top * tall); d.text((W / 2, top * y), t, ink, f, anchor="ma")
+    m = int(W * .035); cols = 2; rows = max(1, round((H - top) / (W / 2 * .95))); cw, ch = (W - m * (cols + 1)) / cols, (H - top - m * (rows + 1)) / rows; goods = list(rng.permutation(4)); prices = list(rng.permutation(["99c", "$1.49", "2/$1", "79c", "$2.99", "3/$5", "59c", "$3.49"]))
+    for k in range(rows * cols):
+        x, y = m + (k % cols) * (cw + m), top + m + (k // cols) * (ch + m); d.rectangle((x, y, x + cw, y + ch), (pale, cream)[(k + k // cols) % 2], gray, max(3, int(W * .006))); s = min(cw * .46, ch * .62); a, b = x + cw * .08, y + ch * .10; q = lambda u, v: (a + u * s, b + v * s); ink = (gray, INK)[k % 2]; what = goods[k % 4]
+        if what == 0: d.rectangle((*q(.16, .14), *q(.84, .94)), ink); d.ellipse((*q(.16, .04), *q(.84, .24)), (170, 166, 154)); d.rectangle((*q(.16, .40), *q(.84, .70)), cream)       # 罐頭
+        elif what == 1: mark(d, "apple", a, b, s, ink)
+        elif what == 2: d.polygon([q(.38, .02), q(.62, .02), q(.62, .26), q(.80, .44), q(.80, .98), q(.20, .98), q(.20, .44), q(.38, .26)], ink); d.rectangle((*q(.20, .54), *q(.80, .80)), cream)       # 瓶子
+        else: d.rounded_rectangle((*q(.02, .30), *q(.98, .90)), s * .22, gray); [d.line((q(u, .36), q(u + .10, .52)), cream, max(2, int(s * .05))) for u in (.18, .40, .62)]        # 麵包
+        r = min(cw * .27, ch * .34); u, v = x + cw - r * 1.12, y + ch - r * 1.12; d.ellipse((u - r, v - r, u + r, v + r), red); f = fit(d, prices[k % 8], "Anton-Regular", r * 1.65, r * .95); d.text((u, v), prices[k % 8], cream, f, anchor="mm")
+    return shade(im.filter(ImageFilter.GaussianBlur(.6)), .93 + .12 * noise(rng, H, W, .10 * PPM))
+
+
+def aged(rng, im):
+    """在窗邊曬了很久的舊報紙：整張黃褐色，邊上更深"""
+    W, H = im.size; y, x = np.mgrid[0:H, 0:W]; e = np.minimum.reduce([x, y, W - 1 - x, H - 1 - y]) / PPM; f = (1 - .22 * np.exp(-e / .03)) * (.94 + .12 * noise(rng, H, W, .14 * PPM)); return Image.fromarray((np.asarray(im, float) * f[..., None] * (.93, .81, .60)).clip(0, 255).astype("uint8"), "RGB")
+
+
 def page(rng, w, h, kind, heads):
     """報紙的一頁（公尺）。heads＝洗過的頭條，用一條少一條；kind 的 big＝半版大照片的頭版"""
     if kind == "comics": return comics(rng, w, h)
@@ -138,6 +159,7 @@ def spread(rng, w, h, kinds, heads):
 
 def news(rng, var, w, h):
     """一張一張由下到上、由左到右貼，後貼的壓在上面。回傳 [(中心 x, 離上緣, 寬, 高, 角度, 正面, 背面)]"""
+    if var > 3: return old_news(rng, var, w, h)
     if var > 1: return loose_news(rng, var, w, h)
     out, heads = [], list(rng.permutation(HEADS)); back = lambda pw, ph: spread(rng, pw, ph, rng.choice(["news", "ads", "small"], 2), []) if pw > ph * .8 else page(rng, pw, ph, rng.choice(["news", "ads", "small"]), [])
     if var == 1:                                                         # 第二款：兩直欄的大版面，廣告多，左右的接縫錯開
@@ -176,6 +198,20 @@ def loose_news(rng, var, w, h):
             j, i = divmod(int(k), cols); pw, ph = w * rng.uniform(.54, .62), h / rows * rng.uniform(1.10, 1.25); a = math.radians(9); mx, mz = (pw * math.cos(a) + ph * math.sin(a)) / 2, (ph * math.cos(a) + pw * math.sin(a)) / 2       # 歪了也不超出開口
             put(min(max(w * (i + .5) / cols + rng.uniform(-.04, .04), mx - .02), w - mx + .02), min(max(h * (j + .5) / rows + rng.uniform(-.03, .03), mz - .02), h - mz + .02), pw, ph, rng.choice([-1, 1]) * rng.uniform(3.5, 9), kinds[len(out) % len(kinds)])
     return out
+
+
+def old_news(rng, var, w, h):
+    """第五款：曬黃的舊報紙，全部橫著貼，一條一條疊下來；第六款：超市特價廣告頁，一大張佔滿，旁邊補一小張內頁"""
+    out, heads = [], [t for t in rng.permutation(HEADS) if len(t.split()) > 1]
+    if var == 4:
+        n = max(2, round(h / .46)); tall = h / n + .05
+        for j in reversed(range(n)):
+            cz = min(max(h * (j + .5) / n, tall / 2), h - tall / 2); f, b = (aged(rng, page(rng, tall, w, k, heads).transpose(turn)) for k, turn in (("front" if j % 2 == 0 else "ads", Image.ROTATE_90 if j % 2 else Image.ROTATE_270), ("small", Image.ROTATE_90)))
+            out.append((w / 2, cz, w, tall, (-1) ** j * rng.uniform(1.2, 2.6), f, b))
+        return out
+    n = max(1, round(h / .95)); out.append((w / 2, h / 2, w, h, 0, *(spread(rng, w, h, ["ads", "small"], []) for _ in range(2))))
+    for j in range(n): t = h / n; pw, ph = w * .90, t * .93; out.append((w * (.5 + (.02, -.02)[j % 2]), t * (j + .5), pw, ph, (-1) ** j * rng.uniform(2.2, 3.6), flyer(rng, pw, ph, j % 2 == 1), flyer(rng, pw, ph, j % 2 == 0)))
+    pw, ph = w * .42, min(.44, h * .30); out.append((w - pw * .52, h * (.36 if n > 1 else .84), pw, ph, rng.uniform(-9, -6), page(rng, pw, ph, "news", heads), page(rng, pw, ph, "small", []))); return out
 
 
 # 紙箱 --------------------------------------------------------------------------------
@@ -237,8 +273,33 @@ def turned(rng, w, h, kind, quarter, label=True):
     a, b = (h, w) if quarter % 2 else (w, h); return tuple(board(rng, a, b, s, kind, label).rotate(90 * quarter, expand=True) for s in (False, True))
 
 
+def banded(rng, w, h, inside, words, ink):
+    """整面印了一條大色塊的蔬果箱，字是留白的"""
+    im = kraft(rng, w, h, rng.uniform(.98, 1.05) * (.93 if inside else 1), KRAFT); d = ImageDraw.Draw(im); W, H = im.size; dark = tuple(int(c * .62) for c in KRAFT)
+    for y in (H * .13, H * .88): d.rectangle((0, y, W, y + 5), dark); d.rectangle((0, y + 6, W, y + 10), (206, 160, 108))
+    if inside: return im
+    a, b = H * .29, H * .73; d.rectangle((0, a, W, b), ink); gold = (190, 150, 74)
+    for y in (a - H * .035, b + H * .015): d.rectangle((0, y, W, y + H * .02), gold)
+    each = (b - a) / len(words)
+    for i, t in enumerate(words): f = fit(d, t, "BarlowCondensed-Bold", W * .74, each * .84); d.text((W / 2, a + each * (i + .5)), t, (210, 188, 146), f, anchor="mm")
+    f = fit(d, "PRODUCT OF KENTUCKY", "BarlowCondensed-Bold", W * .70, H * .05); d.text((W / 2, H * .82), "PRODUCT OF KENTUCKY", (60, 44, 32), f, anchor="mm"); rub = noise(rng, H, W, .05 * PPM) * .6 + noise(rng, H, W, .012 * PPM) * .4; base = np.asarray(kraft(rng, w, h, 1), float); q = np.asarray(im, float)       # 色塊磨掉一點，露出紙的顏色
+    return Image.fromarray(np.where((rub > .64)[..., None], q * .35 + base * .65, q * .84 + base * .16).astype("uint8"), "RGB")
+
+
 def card(rng, var, w, h):
-    """兩三片拆開的紙箱疊著貼。第三款：整片橫過來貼，上面歪著補一小片；第四款：上半片倒著貼，下半片是白色的箱子，都歪得比較多"""
+    """兩三片拆開的紙箱疊著貼。第三款：整片橫過來貼，上面歪著補一小片；第四款：上半片倒著貼，下半片是白色的箱子，都歪得比較多。
+    第五款：印了大色塊的蔬果箱；第六款：翻過來貼，沒有字的小片拼起來，深淺不一"""
+    if var == 4:
+        n = 2 if h > 1.7 else 1; out = []; kinds = ((["SWEET", "CORN"], (52, 88, 62)), (["GREEN", "BEANS"], (128, 56, 44)))
+        for j in reversed(range(n)): ph = h / n + .05 * (n - 1); out.append((w / 2, ph / 2 if j == 0 else h - ph / 2, w, ph, (-1) ** j * rng.uniform(.8, 1.8), *(banded(rng, w, ph, s, *kinds[j]) for s in (False, True))))
+        return out
+    if var == 5:
+        rows = 2 if h <= 1.7 else 3; tones = [(204, 164, 116), (146, 106, 68), (182, 140, 94), (160, 128, 98), (212, 178, 132), (138, 98, 62)]; out = [(w / 2, h / 2, w, h, 0, *(kraft(rng, w, h, .74) for _ in range(2)))]
+        for k in rng.permutation(rows * 2):
+            j, i = divmod(int(k), 2); split = (.60, .42, .56)[j]; x0, x1 = (0, split) if i == 0 else (split, 1); pw, ph = (x1 - x0) * w + .05, h / rows + .06; cx, cz = np.clip(w * (x0 + x1) / 2, pw / 2, w - pw / 2), np.clip(h * (j + .5) / rows, ph / 2, h - ph / 2); lie = (i + j) % 2
+            f, b = (kraft(rng, *((ph, pw) if lie else (pw, ph)), 1, tones[k]) for _ in range(2)); d = ImageDraw.Draw(f); c = tuple(int(v * .66) for v in tones[k]); W, H = f.size; at = H * rng.uniform(.3, .7); d.rectangle((0, at, W, at + 5), c); d.rectangle((0, at + 6, W, at + 10), tuple(int(min(255, v * 1.12)) for v in tones[k]))
+            out.append((cx, cz, pw, ph, rng.uniform(-3.4, 3.4), *((v.transpose(Image.ROTATE_90) if lie else v) for v in (f, b))))
+        return out
     if var == 2:
         n = 2 if h > 1.7 else 1; out = []
         for j in range(n): ph = h / n + .05 * (n - 1); out.append((w / 2, ph / 2 if j == 0 else h - ph / 2, w, ph, rng.uniform(-.8, .8), *turned(rng, w, ph, (5, 1)[j], 1 + 2 * j)))
@@ -407,7 +468,7 @@ def tarpbio(rng, var, w, h):
 
 
 def make(mat, var, w, h, stem):
-    if mat.endswith("b"): mat, var = mat[:-1], var + 2
+    mat, var = look_of(mat, var)
     rng = np.random.default_rng([dict(news=0, card=1, flagus=2, flagky=3, tarpbio=4, cardlarge=5, cardtorn=7)[mat], var, int(w * 100), int(h * 100)])      # 數字就是亂數種子，改了圖就變
     if mat.startswith(("flag", "tarp")): globals()[mat](rng, var, w, h).save(stem + ".png"); return
     out = []

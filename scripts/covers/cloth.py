@@ -13,7 +13,7 @@ import numpy as np
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gap import STEPS, field
-from sizes import AT, FLAT, FLAT_RECT, HALF, HALF_WIDTH, JOBS, LONG, PAPER, PRINTED, RECT, STOREY, TOP, UNIT, cloth_stamp, door_moves
+from sizes import AT, FLAT, FLAT_RECT, HALF, HALF_WIDTH, JOBS, LONG, PAPER, PRINTED, RECT, STOREY, TOP, UNIT, cloth_stamp, door_moves, look_of
 
 OUT = os.path.dirname(os.path.abspath(__file__)) + "/../../temp/cloth"
 NAME = "MinidoracatCoverAny"
@@ -208,7 +208,7 @@ class Stiff(Cloth):
     WIDE = dict(news=.038, card=.058, cardlarge=.085, cardtorn=.066)         # 膠帶多寬
 
     def __init__(self, mat, var, w, h, top, right=False):
-        self.mat, self.var, self.w, self.h, self.top = mat, var, w, h, top; self.kind, self.look = (mat[:-1], var + 2) if mat.endswith("b") else (mat, var)       # 哪一種、第幾款
+        self.mat, self.var, self.w, self.h, self.top = mat, var, w, h, top; self.kind, self.look = look_of(mat, var)
         self.rng = r = np.random.default_rng([7, dict(news=0, card=1, cardlarge=2, cardtorn=4)[self.kind], self.look, int(w * 100), int(h * 100)]); self.nx, self.nz = round(w / STEP[mat]), round(h / STEP[mat])
         low = top - h; a, b = tear(low / STOREY, top / STOREY); z = max(a[1] * STOREY, low); self.cut = z if z > low else None; self.jc, self.ic = round((top - z) / h * self.nz), round(a[0] * self.nx); self.A, self.B, self.C = np.array([a[0] * w, z]), np.array([w, b[1] * STOREY]), np.array([w, z])
         self.stem = prints(self); self.layout = json.load(open(self.stem + ".json")); self.lift, bend = (.004 if self.look < 3 else .003, .046) if self.kind == "news" else (.010, .044); self.creases = [(r.uniform(.1, .9) * w, r.uniform(.1, .9) * h, r.uniform(-.9, .9), r.uniform(.12, .32)) for _ in range(round(5 * h))] if self.kind == "cardtorn" else []; self.thick = .021 + self.lift * (len(self.layout) - 1); self.bend = max(bend, self.thick + .004)       # 一層疊多高、整疊多厚（起伏算進去）、捲起來的半徑
@@ -272,7 +272,7 @@ class Stiff(Cloth):
         _, _, w, h, _ = self.layout[k]; n, m = math.ceil(w / .012), math.ceil(h / .012); x, y = np.meshgrid(np.linspace(-w / 2, w / 2, n + 1), np.linspace(-h / 2, h / 2, m + 1)); u, v = self.world(k, x, y); return grid(np.stack([u, self.depth(k, u, v), self.top - v], -1))
 
     def place_tapes(self):
-        """(沿寬, 離上緣, 長, 角度)：四個外角斜貼、每張的邊各貼一兩條。大紙箱只有一片：四角、長邊中間，和提把孔；破爛的紙箱另外補裂口。第三、四款貼得比較歪"""
+        """(沿寬, 離上緣, 長, 角度)：四個外角斜貼、每張的邊各貼一兩條。大紙箱只有一片：四角、長邊中間，和提把孔；破爛的紙箱另外補裂口。第三款以後貼得比較歪"""
         r, w, h = self.rng, self.w, self.h
         if self.kind == "cardlarge":
             short = h < 1.3; top, low = h * (.17 if short else .15), h * (.86 if short else .84); side = w * (.28 if self.var else .72); mid, wide = ((side + w) / 2, w - side) if self.var else (side / 2, side)      # 提把孔的位置同 prints.py 的 cardlarge
@@ -302,7 +302,7 @@ class Stiff(Cloth):
                 o = link(bpy.data.objects.new("piece", me)); m = o.modifiers.new("t", "SOLIDIFY"); m.thickness = thick; m.material_offset, m.material_offset_rim = 1, 2; out.append(o)
                 for q in mats: me.materials.append(q)
         for k in range(len(self.layout)): add(self.hang(self.flat(k), V.folded), [shader(self.mat, self, f"{self.stem}_{k}{side}.png") for side in "fb"] + [shader(self.mat, self, f"{self.stem}_{k}f.png") if self.kind == "cardtorn" else plain("rim" + self.kind, dict(news=(.50, .47, .38), card=(.52, .34, .18), cardlarge=(.42, .29, .19))[self.kind])], THICK[self.mat])      # 破掉的地方是透明的，側邊也要跟著透明
-        glue = [shader("masking" if self.kind == "news" and self.look < 3 else "tape", self)] * 3
+        glue = [shader("masking" if self.kind == "news" and self.look != 3 else "tape", self)] * 3
         for t in self.tapes: add(self.hang(self.strip(*t), V.folded), glue, .002)
         if V.folded:                                                        # 翻過去的那一角用一條膠帶黏住
             u, v = self.w - .03, self.top - self.C[1] - .03; low = min(float(self.depth(k, u, v)) for k in range(len(self.layout)) if self.inside(k, u, v)); tip = self.fold(np.array([[u, low, self.C[1] + .03]]))[0]; t = (self.B - self.A) / np.linalg.norm(self.B - self.A); up = np.array([-t[1], t[0]]); u, v = tip[0], self.top - tip[2]; under = float(self.over(np.array([u + up[0] * .06]), np.array([v - up[1] * .06]))[0])
@@ -361,11 +361,11 @@ def stage(mat, soft=1):
     """相機、天光、太陽；soft＝太陽剩幾成。回傳換方向時要叫的函式"""
     sc.render.engine = "CYCLES"; c = sc.cycles; c.device = "CPU"; c.samples = 56; c.use_denoising = True; sc.render.film_transparent = True; sc.render.use_persistent_data = True; sc.view_settings.view_transform = "Standard"; sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"
     cam = link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))); sc.camera = cam; cam.data.type = "ORTHO"; cam.data.ortho_scale = 256 / PX; cam.data.sensor_fit = "VERTICAL"; cam.location = Vector((0, 0, 64 / (PX * math.cos(math.radians(30))))) + TO_CAMERA * 10; cam.rotation_euler = (-TO_CAMERA).to_track_quat("-Z", "Y").to_euler()
-    wd = bpy.data.worlds.new("w"); sc.world = wd; wd.use_nodes = True; T = wd.node_tree; bg = T.nodes["Background"]; bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = dict(sheet=.42, news=.42, newsb=.42, bag=.2).get(mat, .46) + .45 * (1 - soft); sky = None
+    wd = bpy.data.worlds.new("w"); sc.world = wd; wd.use_nodes = True; T = wd.node_tree; bg = T.nodes["Background"]; bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = dict(sheet=.42, news=.42, bag=.2).get(look_of(mat, 0)[0], .46) + .45 * (1 - soft); sky = None
     if mat == "bag":                                                         # 黑的東西只看得到反光：四周暗，一片亮的天光
         sky = T.nodes.new("ShaderNodeVectorMath"); sky.operation = "DOT_PRODUCT"; T.links.new(T.nodes.new("ShaderNodeTexCoord").outputs["Generated"], sky.inputs[0]); r = T.nodes.new("ShaderNodeMapRange"); T.links.new(sky.outputs["Value"], r.inputs[0]); T.links.new(r.outputs[0], bg.inputs[1])
         for i, v in enumerate((.72, .97, .15, 3.0)): r.inputs[i + 1].default_value = v
-    sun = link(bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))); sun.data.energy = dict(sheet=3.1, news=3.1, newsb=3.1, bag=1.2).get(mat, 3.2) * soft; sun.data.angle = math.radians(14)
+    sun = link(bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))); sun.data.energy = dict(sheet=3.1, news=3.1, bag=1.2).get(look_of(mat, 0)[0], 3.2) * soft; sun.data.angle = math.radians(14)
     def turn(face):
         _, right, n = FACE[face]; right, n, up = Vector(right), Vector(n), Vector((0, 0, 1))
         if mat == "bag": h = (n + up * .62 + right * (.18 if face in "WE" else -.18)).normalized(); l = 2 * h.dot(TO_CAMERA) * h - TO_CAMERA; sky.inputs[1].default_value = l.normalized()       # 讓往上翻的摺面反光
