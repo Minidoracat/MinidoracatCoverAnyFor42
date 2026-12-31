@@ -188,6 +188,11 @@ local function picture(s, look, i, lift)
     return TILE .. "door_" .. look .. "_" .. at .. (lift and "_" .. lift or "")
 end
 
+-- 材料的圖讀好之前（約 0.1 秒）門上先畫什麼。平面的門空著：原版床單只有一小塊，上一種材料是整片，閃一下都很明顯。旋轉門要有圖，選單拿它當圖示
+local function hold(s)
+    for i = 0, 7 do getSprite(TILE .. s.group .. "_" .. (s.at * 8 + i)):LoadSingleTexture(s.group == "swing" and M.CURTAIN .. (16 + i) or TILE .. "blank") end
+end
+
 -- 把槽位的 8 張換成這扇門現在的材料（s.lift、s.lefty＝窺視時畫成第幾格、哪隻手）。沒有模型的旋轉門，床單維持原版的圖
 local function skin(s)
     if not s.at then return end
@@ -197,7 +202,14 @@ local function skin(s)
     local lift, ok = d and s.lift or nil, true
     if look == s.look and lift == s.drawn and s.lefty == s.hand then return end
     for i = 0, 7 do ok = loaded(picture(s, look, i, lift)) and ok end
-    if not ok then return end -- 還在讀，下個 tick 再換
+    if not ok then -- 還在讀，下個 tick 再換
+        if s.look and look ~= s.look and s.group ~= "swing" then
+            s.look = nil
+            hold(s)
+            s.door:invalidateRenderChunkLevel(DIRTY)
+        end
+        return
+    end
     local v, kind = variant(s.door), M.doorKind(s.door)
     if s.group == "swing" and look ~= "vanilla" and look ~= s.look then preload(kind, look, v) end
     s.look, s.drawn, s.hand = look, lift, s.lefty
@@ -239,8 +251,7 @@ local function claim(door)
     local got = door:getCurtainSprite()
     if not luautils.stringStarts(got and got:getName() or "", TILE .. group) then return end -- 已經被原版圖鎖住
     s.at, slots[at] = at, s
-    -- 材料的圖讀好之前（約 0.2 秒）：平面的門先空著，原版床單只有一小塊，閃一下很明顯；旋轉門要有圖，選單拿它當圖示
-    for i = 0, 7 do getSprite(TILE .. group .. "_" .. (at * 8 + i)):LoadSingleTexture(group == "swing" and M.CURTAIN .. (16 + i) or TILE .. "blank") end
+    hold(s)
     skin(s)
 end
 

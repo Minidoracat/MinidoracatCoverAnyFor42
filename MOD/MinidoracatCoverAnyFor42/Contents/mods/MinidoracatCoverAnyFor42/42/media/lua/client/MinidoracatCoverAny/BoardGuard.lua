@@ -8,9 +8,10 @@ require "MinidoracatCoverAny/Core"
 
 local M = MinidoracatCoverAny
 local KEEP = 200  -- 點：借到有這麼多。捶一下最多扣 5 點，每捶一下又會再補
-local SEND = 2000 -- 毫秒：第一下之後多久回報。伺服器每收一次會在紀錄檔寫一行（GameServer.java:2194），不要太密
+local SEND = 1500 -- 毫秒：第一下之後多久回報。伺服器每收一次會在紀錄檔寫一行（GameServer.java:2194），不要太密；它收到後還會放半秒才算
 
 local acting = nil -- 這一刻正在動的殭屍。捶到東西會發聲音，別台電腦的聲音也會轉送過來，只有牠自己發的才是這台捶到的
+local aim = nil    -- 牠的下一下會打到什麼。要在打之前問：打破玻璃的那一下，等聲音發出來玻璃已經不在（IsoWindow.java:439-440），再問就變成屋裡的木板
 local lent = {}    -- 木板 → 這一格借了幾點
 local hits, first = {}, 0 -- 還沒回報的，一筆是一隻殭屍打一塊；第一下的時間
 local rows = {}    -- 木板 → 殭屍編號 → 上面的哪一筆
@@ -26,7 +27,7 @@ end
 local function guard(z)
     local target = z:getThumpTarget()
     if not target then return end
-    acting = z
+    acting, aim = z, target:getThumpableFor(z)
     if instanceof(target, "IsoBarricade") then keep(target)
     elseif target.getBarricadeOnSameSquare then
         keep(target:getBarricadeOnSameSquare())
@@ -36,8 +37,8 @@ end
 
 local function thumped(_, _, _, radius, volume, source)
     if acting == nil or source ~= acting or radius ~= 20 or volume ~= 20 then return end
-    local target = source:getThumpTarget()
-    local b = target and target:getThumpableFor(source)
+    local b, target = aim, source:getThumpTarget()
+    aim = target and target:getThumpableFor(source)
     if not instanceof(b, "IsoBarricade") then return end
     keep(b) -- 一次更新會連捶很多下（ThumpState.java:93-110）：睡覺快轉時量到 227 下
     if source:isRemoteZombie() then return end
@@ -52,12 +53,15 @@ local function thumped(_, _, _, radius, volume, source)
     row.n = row.n + 1
 end
 
+local function giveBack()
+    if acting == nil then return end
+    acting = nil
+    for b, n in pairs(lent) do b:Damage(math.min(n, M.boardLeft(b) - 1)) end -- 該斷了也留 1 點：什麼時候斷由伺服器說
+    lent = {}
+end
+
 local function report()
-    if acting then
-        acting = nil
-        for b, n in pairs(lent) do b:Damage(math.min(n, M.boardLeft(b) - 1)) end -- 該斷了也留 1 點：什麼時候斷由伺服器說
-        lent = {}
-    end
+    giveBack()
     if #hits == 0 or math.abs(getTimestampMs() - first) < SEND then return end
     sendClientCommand(M.KEY, "thumps", hits)
     hits, rows = {}, {}
@@ -67,6 +71,7 @@ local on = false
 local function update() -- 沙盒設定玩到一半也會改
     if M.sharesDamage() == on then return end
     on = not on
+    giveBack() -- 每分鐘這一次排在殭屍動完、OnTick 之前（IngameState.java:1525-1554）：現在關掉，借的就沒人收了
     hits, rows = {}, {} -- 關掉之前還沒送的不要了
     local change = on and "Add" or "Remove"
     Events.OnZombieUpdate[change](guard)

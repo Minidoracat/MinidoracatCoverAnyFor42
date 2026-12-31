@@ -63,7 +63,9 @@ local function world(mode, sandbox, firstPerson)
     end })
     function W.fire(k, ...) for _, f in ipairs({ table.unpack(ev[k] or {}) }) do f(...) end end
     local clock = 1000000 -- 真的時鐘是一個很大的數字
-    function W.tick(n, ms) for _ = 1, n or 1 do clock = clock + (ms or 34); W.fire("OnTick") end end -- 一個 tick 34 毫秒；ms 給小一點＝畫面很快的電腦
+    local passed = 0
+    function W.tick(n, ms) for _ = 1, n or 1 do passed = ms or 34; clock = clock + passed; W.fire("OnTick") end end -- 一個 tick 34 毫秒；ms 給小一點＝畫面很快的電腦
+    getGameTime = function() return { getTimeDelta = function() return passed / 1000 * (W.speed or 1) end } end -- W.speed＝時間快轉幾倍（GameTime.java:960-989）
 
     isServer, isClient = function() return mode == "server" end, function() return mode == "client" end
     instanceof = function(o, t) return type(o) == "table" and rawget(o, "is") ~= nil and o.is[t] == true end
@@ -103,6 +105,10 @@ local function world(mode, sandbox, firstPerson)
         getAltKey = function(_, name) return name == "Interact" and W.bind == "alt" and 33 or 0 end,
         getVersionNumber = function() return W.version or VERSION end,
     } end
+    getServerOptions = function() return { getBoolean = function(_, name)
+        assert(name == "SwitchZombiesOwnershipEachUpdate", "沒有這個伺服器選項")
+        return W.shuffle == true
+    end } end
     IsoObjectChange = { STATE = "STATE", WAKE_UP = "WAKE_UP" }
     sendClientCommand = function(p, module, command, args)
         if type(p) == "string" then module, command, args = p, module, command end -- 不帶玩家的那一種（LuaManager.java:8842）
@@ -534,7 +540,7 @@ local function world(mode, sandbox, firstPerson)
     function Player:getCurrentSquare() return squareAt(math.floor(self.x), math.floor(self.y), self.z) end
     function Player:isTimedActionInstant() return self.instant == true end
     function Player:getPlayerNum() return 0 end
-    function Player:getOnlineID() return self.online or 0 end -- 第幾條連線 × 4＋分割畫面的第幾個人
+    function Player:getOnlineID() return self.online end -- 第幾條連線 × 4＋分割畫面的第幾個人
     function Player:isAsleep() return self.asleep == true end
     function Player:sendObjectChange(what) -- 叫醒他（IsoGameCharacter.java:10824）
         assert(mode == "server" and what == "WAKE_UP")
@@ -569,10 +575,12 @@ local function world(mode, sandbox, firstPerson)
         for t, n in pairs(items or {}) do for _ = 1, n do p.inv:AddItem(t) end end
         W.chr = W.chr or p
         W.people = W.people or {}
+        p.online = #W.people * 4
         W.people[#W.people + 1] = p
         return p
     end
     getOnlinePlayers = function() return jlist(W.people or {}) end
+    getPlayerByOnlineID = function(id) for _, p in ipairs(W.people or {}) do if p.online == id then return p end end end
     getSpecificPlayer = function() return W.chr end
     local Zombie = class("IsoZombie")
     function Zombie:getX() return self.x end
@@ -852,6 +860,7 @@ local function world(mode, sandbox, firstPerson)
     if mode == "server" then W.fire("OnGameBoot") end -- 專用伺服器先載完 server/ 才發（GameServer.java:1476-1503）
     W.fire("OnLoadedTileDefinitions", {})
     W.fire("OnGameStart")
+    if mode == "server" then W.fire("OnServerStarted") end
     W.M = MinidoracatCoverAny
     return W
 end
@@ -1876,6 +1885,16 @@ scenario("長相：門的槽位", function()
     W.slow = nil
     W.tick()
     check(late:getCurtainSprite().art:find("^MinidoracatCoverAny_door_bag_"), "讀好就換")
+    tear(W.player(22, 10, FULL), late)
+    W.slow = "door_tarp"
+    M.hang(W.player(22, 10, FULL), late, "tarp")
+    W.tick()
+    local drawn = W.sent.redraw
+    W.tick(3)
+    check(late:getCurtainSprite().art == "MinidoracatCoverAny_blank" and W.sent.redraw == drawn, "同一扇門換貼還沒讀過的材料：也先空著，不停在上一種；等的時候不重畫")
+    W.slow = nil
+    W.tick()
+    check(late:getCurtainSprite().art:find("^MinidoracatCoverAny_door_tarp_") and W.sent.redraw > drawn, "讀好就換")
     -- 原版的門先掛原版床單，走進來時也要先鎖好
     local old = W.door(18, 10, "N", GLASS, { sheet = true })
     W.fire("LoadGridsquare", old.sq)
@@ -3947,12 +3966,16 @@ end)
 
 -- 殭屍 z 捶到 o 的那一刻發的聲音。每台電腦捶到都會發，也都會送給伺服器、再轉送給附近的人
 local function bang(W, z, o) W.fire("OnWorldSound", o.sq.x, o.sq.y, 0, 20, 20, z) end
--- 這台電腦上的殭屍 z 輪到牠動，這一次更新捶了幾下（引擎是一個迴圈，每一下都重新問打到什麼）
+-- 這台電腦上的殭屍 z 輪到牠動，這一次更新捶了幾下（引擎是一個迴圈，每一下都重新問打到什麼）。窗的 glass＝玻璃還能捶幾下：先破，才發聲音（IsoWindow.java:439-440）
 local function swing(W, z, ...)
     W.fire("OnZombieUpdate", z)
     for _ = 1, ... or 1 do
         local o = z.thumps:getThumpableFor(z)
-        if o.is.IsoBarricade then o:Thump(z, 1) else bang(W, z, o) end
+        if o.is.IsoBarricade then o:Thump(z, 1)
+        else
+            if o.is.IsoWindow and o.glass then o.glass = o.glass - 1; o.broken = o.glass <= 0 end
+            bang(W, z, o)
+        end
     end
 end
 
@@ -3972,8 +3995,8 @@ scenario("連線：這台負責的殭屍捶到木板才回報", function()
         return n, rows
     end
     swing(W, z)
-    W.tick(19, 100)
-    same(W.commands, nil, "剛捶的先存 2 秒：聲音要比回報早到伺服器")
+    W.tick(14, 100)
+    same(W.commands, nil, "剛捶的先存 1.5 秒，不要每一下都送")
     W.tick(1, 100)
     local row = W.commands[1][3][1]
     check(row.id == z.id and row.x == 10 and row.y == 9 and row.z == 0 and row.dir == "S", "說得出是哪隻、哪一塊")
@@ -4015,6 +4038,18 @@ scenario("連線：這台負責的殭屍捶到木板才回報", function()
     check(W.commands[1][3][1].dir == "N" and W.commands[1][3][1].n == 41, "玻璃破了，換裡面那塊挨打；一次更新連捶 40 下也數得到")
     n, rows = reported()
     check(n == 42 and rows == 2, "同一隻來回打兩塊：一塊一筆")
+    local thin = W.window(25, 10, "N", nil, { glass = 3 })
+    W.board(25, 10, "N")
+    z.thumps = thin
+    swing(W, z); swing(W, z); swing(W, z)
+    check(thin.broken and W.commands == nil, "第三下把玻璃打破")
+    W.tick(30, 100)
+    same(reported(), 0, "打破玻璃的那一下，是玻璃挨的：不算在屋裡那塊木板上")
+    swing(W, z)
+    thin.glass, thin.broken = 3, false
+    swing(W, z, 5)
+    W.tick(30, 100)
+    same(reported(), 3, "之後的才算；一次更新連捶 5 下、第 3 下破，算 2 下")
     for _ = 1, 300 do swing(W, W.zombie(10, 9, { thumps = w })) end
     W.tick(30, 100)
     n, rows = reported()
@@ -4036,6 +4071,12 @@ scenario("連線：這台負責的殭屍捶到木板才回報", function()
     return W
 end)
 
+-- 有人送來一份回報；伺服器放半秒才算
+local function thumps(W, who, args, ...)
+    W.fire("OnClientCommand", "MinidoracatCoverAny", ... or "thumps", who, args)
+end
+local function settle(W) W.tick(5, 100) end
+
 scenario("連線：殭屍打木板的傷由伺服器扣", function()
     -- 真的從客戶端捶出來的那份，原封不動交給伺服器
     local W = world("client")
@@ -4048,17 +4089,14 @@ scenario("連線：殭屍打木板的傷由伺服器扣", function()
 
     W = world("server")
     W.sameMs = true
+    W.speed = 1000 -- 這一段不看速度的上限，另外測
     same(W.M.GAME, VERSION, "核對過的遊戲版本就是這一版 MOD 的")
     W.window(10, 10, "N")
     W.crate(10, 10, "N") -- 屋裡窗邊的木箱
     local b = W.board(10, 9, "S", { planks = { 1000, 1000, 1000, 1000 } })
     local owner = W.player(10, 5)
     z = W.zombie(10, 9, { owner = owner })
-    local function hear(n) for _ = 1, n do bang(W, z, b) end end -- 伺服器聽到牠捶了 n 下
-    local function send(args, ...) -- 不寫誰送的＝負責牠的人
-        local who, command = ...
-        W.fire("OnClientCommand", "MinidoracatCoverAny", command or "thumps", who or owner, args)
-    end
+    local function send(args) thumps(W, owner, args); settle(W) end -- 負責牠的人送的
     local function row(n, ...) -- 一筆 n 下；後面那張表改掉其中幾欄
         local out = { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = n }
         for k, v in pairs(... or {}) do out[k] = v end
@@ -4066,25 +4104,32 @@ scenario("連線：殭屍打木板的傷由伺服器扣", function()
     end
     send(report)
     same(b.hits, nil, "沒聽過那隻殭屍捶東西：不算")
-    hear(2)
-    send(report)
-    check(b.hits == 2 and b.planks[4] == 994, "報幾下就扣幾下，一下 3 點")
-    same(W.sent.sync, 1, "同一塊的合成一次送給大家")
-    hear(50)
-    send(row(2), nil, "peeked"); W.fire("OnClientCommand", "Other", "thumps", owner, row(2))
-    send(nil); send({}); send({ 5 }); send({ { id = z.id } })
+    thumps(W, owner, report)
+    W.tick(4, 100)
+    bang(W, z, b)
+    same(b.hits, nil, "收到先放半秒")
+    W.tick(1, 100)
+    check(b.hits == 2 and b.planks[4] == 994, "聲音比回報晚到：等得到。報幾下就扣幾下，一下 3 點")
+    same(W.sent.sync, 1, "同一隻的合成一次送給大家")
+    local pal = W.zombie(10, 9, { owner = owner })
+    bang(W, pal, b)
+    send({ row(1)[1], row(2, { id = pal.id })[1], row(1)[1] })
+    check(b.hits == 6 and W.sent.sync == 2, "好幾隻打同一塊：也合成一次")
+    thumps(W, owner, row(2), "peeked"); W.fire("OnClientCommand", "Other", "thumps", owner, row(2))
+    for _, args in ipairs({ {}, { 5 }, { { id = z.id } } }) do thumps(W, owner, args) end
+    thumps(W, owner, nil)
     for _, f in ipairs({ { id = "1" }, { id = 99 }, { x = 0 / 0 }, { x = 1 / 0 }, { x = 10.5 }, { y = 8 }, { z = 2 }, { dir = "N" }, { dir = 5 },
-        { n = 0 }, { n = -3 }, { n = 1.5 }, { n = 0 / 0 }, { n = "2" } }) do send(row(1, f)) end
-    same(b.hits, 2, "別的指令、亂寫的、那裡沒有木板：都不算，也不出錯")
+        { n = 0 }, { n = -3 }, { n = 1.5 }, { n = 0 / 0 }, { n = "2" } }) do thumps(W, owner, row(1, f)) end
+    settle(W)
+    same(b.hits, 6, "別的指令、亂寫的、那裡沒有木板：都不算，也不出錯")
     W.board(20, 9, "S")
     send(row(1, { x = 20 }))
-    same(b.hits, 2, "牠離那塊木板 10 格：不算")
+    same(b.hits, 6, "牠離那塊木板 10 格：不算")
     z.x, z.y = 12, 7.5
     send(row(1))
-    same(b.hits, 3, "伺服器知道的位置慢了一點：照算")
+    same(b.hits, 7, "伺服器知道的位置慢了一點：照算")
     local many = {}
     for i = 1, 1100 do many[i] = row(1)[1] end
-    hear(1100)
     b.planks[4], b.hits = 9000, 0
     send(many)
     same(b.hits, 1000, "一次最多看 1000 筆")
@@ -4092,9 +4137,10 @@ scenario("連線：殭屍打木板的傷由伺服器扣", function()
     b.planks = { 1000, 1000, 1000, 4 }
     send(row(12))
     check(b:getNumPlanks() == 3 and b.planks[3] == 970, "打斷一片只用掉 2 下，剩下 10 下打下一片")
-    b.planks = { 1000, 1000, 3 }
-    send(row(2))
-    check(b:getNumPlanks() == 2 and b.planks[2] == 997, "剩 3 點剛好一下：不能因為小數多用掉一下")
+    b.planks, z.strength = { 1000, 1000, 25 }, 5
+    send(row(6))
+    check(b:getNumPlanks() == 2 and b.planks[2] == 995, "剩 25 點剛好 5 下：不能因為小數多用掉一下")
+    z.strength = 3
     -- 停手以後全部對齊
     same(W.sent.state, nil, "還在打，不送整份狀態")
     W.tick(40, 100)
@@ -4104,55 +4150,80 @@ scenario("連線：殭屍打木板的傷由伺服器扣", function()
     W.tick(100, 100)
     same(W.sent.state, 1, "只送一次")
     send(row(1))
-    same(b.planks[2], 997, "10 秒沒捶東西的殭屍就忘了")
-    hear(1); send(row(1))
+    same(b.planks[2], 995, "10 秒沒捶東西的殭屍就忘了")
+    local weak = setmetatable({ W.zombie(10, 9, { owner = owner }) }, { __mode = "v" })
+    bang(W, weak[1], b)
+    table.remove(W.zombies) -- 世界上沒有牠了
+    W.tick(110, 100)
+    collectgarbage()
+    same(weak[1], nil, "忘了就是真的放掉，不然伺服器開越久佔越多")
+    bang(W, z, b); send(row(1))
     b.sq.gone = true
     W.tick(100, 100)
     same(W.sent.state, 1, "那塊地圖卸掉了：不送舊的狀態")
     b.sq.gone = nil
-    hear(9)
+    bang(W, z, b)
     b.planks = { 6 }
     send(row(9))
     same(b:getObjectIndex(), -1, "打光了就從世界上拿掉")
     W.tick(100, 100)
     same(W.sent.state, 1, "拿掉的不再送")
-    hear(9)
+    bang(W, z, b)
     send(row(9))
     -- 同一邊有兩塊：和引擎一樣打先釘的那塊
     local one, two = W.board(10, 9, "S"), W.board(10, 9, "S")
-    hear(3)
+    bang(W, z, b)
     send(row(3))
     check(one.hits == 3 and not two.hits, "同一邊有兩塊：打第一塊")
     return W
 end)
 
-scenario("連線：伺服器只認負責那隻殭屍的人，聽到幾下才認幾下", function()
+scenario("連線：伺服器只認負責那隻殭屍的人，一隻一秒最多算 2 下", function()
     local W = world("server")
     W.sameMs = true
     W.window(10, 10, "N")
-    local b = W.board(10, 9, "S", { planks = { 1000, 1000, 1000, 1000 } })
+    local b = W.board(10, 9, "S", { metal = 5000 })
     local owner, mate, stranger = W.player(10, 5), W.player(10, 5), W.player(10, 5)
     owner.online, mate.online, stranger.online = 8, 11, 12 -- 第三條連線的第一、第四個人，第四條連線
     local z = W.zombie(10, 9, { owner = owner })
-    local before = 0
-    local function took(who, n) -- 這個人說捶了 n 下，結果扣了幾下
-        W.fire("OnClientCommand", "MinidoracatCoverAny", "thumps", who, { { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = n } })
-        local now = b.hits or 0
-        local out = now - before
-        before = now
-        return out
+    local function took(who, ...) -- 這個人說捶了幾下（一筆一個數），半秒後扣了幾下
+        local rows = {}
+        for i, n in ipairs({ ... }) do rows[i] = { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = n } end
+        b.metal, b.hits = 5000, 0
+        thumps(W, who, rows)
+        settle(W)
+        return b.hits
     end
-    for _ = 1, 10 do bang(W, z, b) end
-    same(took(stranger, 5), 0, "不是他負責的：不算")
-    same(took(owner, 5), 5, "負責的人：算")
-    same(took(mate, 5), 5, "分割畫面：同一條連線的另一個人代送，也算")
-    same(took(owner, 5000), 2, "聽到的 10 下都用掉了，只先認可能晚到的 2 下")
-    same(took(owner, 5000), 0, "再送也沒有；伺服器自己扣的時候也會發聲音，那個不算")
+    W.tick(100, 100)
     bang(W, z, b)
-    same(took(owner, 5000), 1, "又聽到一下，才又認一下")
+    same(took(stranger, 1), 0, "不是他負責的：不算")
+    same(took(owner, 1), 1, "負責的人：算")
+    same(took(mate, 1), 1, "分割畫面：同一條連線的另一個人代送，也算")
+    W.tick(60, 100)
+    local n = took(owner, 5000)
+    check(n >= 8 and n <= 10, "一次說 5000 下：最多算前 5 秒的份，10 下（算了 " .. n .. " 下）")
+    for _ = 1, 300 do bang(W, z, b) end
+    same(took(owner, 5000), 1, "再送、灌 300 個假的聲音：只有剛過去那半秒的 1 下")
+    same(took(owner, -5000, 5000), 1, "先報負的，想把用掉的要回來：沒有用")
+    n = 0
+    for _ = 1, 40 do n = n + took(owner, 5000) end
+    same(n, 40, "一直這樣送 20 秒：就是一秒 2 下")
+    W.speed = 100
+    n = took(owner, 5000)
+    check(n >= 99 and n <= 101, "大家都睡著、時間快轉 100 倍：半秒可以算 100 下（算了 " .. n .. " 下）")
+    W.speed = nil
+    same(took(owner, 5000), 1, "快轉完，回到一秒 2 下")
+    -- 連線卡住：10 秒的回報擠在一起到，照自然的速度（一秒 0.7 下）捶的都要算
+    W.tick(100, 100)
+    bang(W, z, b)
+    b.hits = 0
+    for _ = 1, 7 do thumps(W, owner, { { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = 1 } }) end
+    settle(W)
+    same(b.hits, 7, "10 秒份擠在一起到：一下都沒少")
     -- 換人負責
+    W.tick(60, 100)
     z.owner = stranger
-    for _ = 1, 8 do bang(W, z, b) end
+    bang(W, z, b)
     same(took(stranger, 2), 2, "換他負責了：算")
     same(took(owner, 2), 2, "前一個人最後那批晚到：也算")
     for _ = 1, 11 do W.tick(10, 100); bang(W, z, b) end
@@ -4161,20 +4232,21 @@ scenario("連線：伺服器只認負責那隻殭屍的人，聽到幾下才認�
     z.owner = nil -- 沒有人負責的那一下
     bang(W, z, b)
     same(took(stranger, 1), 1, "聽到的時候剛好沒人負責：不出錯，剛才負責的還算")
-    z.owner = owner
-    for _ = 1, 20 do bang(W, z, b) end
-    W.tick(120, 100)
+    -- 負責的人離線，編號馬上給了新來的
+    stranger.online = nil
+    local newcomer = W.player(10, 5)
+    newcomer.online = 12
+    same(took(newcomer, 1), 0, "新來的拿到同一個編號：不能接著用前一個人的")
+    z.owner = newcomer
     bang(W, z, b)
-    same(took(owner, 5000), 3, "停手 10 秒以上：以前聽到、沒用掉的下數不留")
+    same(took(newcomer, 1), 1, "那隻真的歸他管了才算")
     -- 編號給了別隻
-    z.owner = stranger
     local old = z
-    for _ = 1, 20 do bang(W, old, b) end
     z = W.zombie(10, 9, { owner = owner })
     z.id = old.id
     bang(W, z, b)
-    same(took(stranger, 1), 0, "編號給了另一隻：以前是誰負責的不算")
-    same(took(owner, 5000), 3, "以前聽到的下數也不算")
+    same(took(newcomer, 1), 0, "編號給了另一隻：以前是誰負責的不算")
+    same(took(owner, 1), 1, "照現在這隻的算")
     return W
 end)
 
@@ -4188,8 +4260,10 @@ scenario("連線：木板打光，屋裡睡著的人會醒", function()
     near.asleep, far.asleep = true, true
     local z = W.zombie(10, 9, { owner = awake })
     local function hit(b, n)
-        for _ = 1, n do bang(W, z, b) end
-        W.fire("OnClientCommand", "MinidoracatCoverAny", "thumps", awake, { { id = z.id, x = b.sq.x, y = b.sq.y, z = 0, dir = b.dir, n = n } })
+        W.tick(60, 100)
+        bang(W, z, b)
+        thumps(W, awake, { { id = z.id, x = b.sq.x, y = b.sq.y, z = 0, dir = b.dir, n = n } })
+        settle(W)
     end
     local b = W.board(10, 10, "N", { planks = { 1000, 6 } })
     hit(b, 2)
@@ -4210,10 +4284,13 @@ scenario("連線：好幾隻一起打，結果和一下一下打完全一樣", f
     local seed = 7
     local function rand(n) seed = (seed * 1103515245 + 12345) % 2147483648; return seed // 65536 % n + 1 end
     local W
-    for strength = 1, 4 do
+    for strength = 1, 5 do -- 第五種：開機時選「弱」，玩到一半改成「強」，已經在場的還是 1 點
         W = world("server")
-        W.sameMs = true
-        SandboxVars.ZombieLore.Strength = strength
+        W.sameMs, W.speed = true, 1000
+        SandboxVars.ZombieLore.Strength = math.min(strength, 3)
+        if strength == 4 then SandboxVars.ZombieLore.Strength = 4 end
+        W.fire("OnServerStarted")
+        if strength == 5 then SandboxVars.ZombieLore.Strength = 1 end
         local owner, wrong = W.player(10, 5), {}
         for case = 1, 60 do
             local x = case * 10
@@ -4226,18 +4303,19 @@ scenario("連線：好幾隻一起打，結果和一下一下打完全一樣", f
             local rows = {}
             for i = 1, 3 do
                 local z = W.zombie(x, 9, { owner = owner })
-                z.strength = ({ 5, 3, 1, rand(4) })[strength]
+                z.strength = ({ 5, 3, 1, rand(4), i == 1 and 1 or 5 })[strength]
                 local n = rand(12)
                 rows[i] = { id = z.id, x = x, y = 9, z = 0, dir = "S", n = n }
+                bang(W, z, b)
                 for _ = 1, n do
-                    bang(W, z, b)
                     if #want > 0 then
                         want[#want] = math.max(want[#want] - z.strength, 0)
                         if want[#want] == 0 then want[#want] = nil end
                     end
                 end
             end
-            W.fire("OnClientCommand", "MinidoracatCoverAny", "thumps", owner, rows)
+            thumps(W, owner, rows)
+            settle(W)
             local got = f.planks and table.concat(b.planks, " ", 1, b:getNumPlanks()) or tostring(f.metal or f.bar)
             local expect = f.planks and table.concat(want, " ") or tostring(want[1] or 0)
             if got ~= expect or (b:getObjectIndex() < 0) ~= (#want == 0) then wrong[#wrong + 1] = got .. "≠" .. expect end
@@ -4249,7 +4327,9 @@ end)
 
 scenario("連線：關掉、遊戲改版、別的 MOD 也在做，就整個不動", function()
     local W
-    for _, case in ipairs({ { "沙盒關掉", function() W.options.ShareBarricadeDamage = false end }, { "遊戲改版", function() W.version = "42.24.0" end },
+    for _, case in ipairs({ { "沙盒關掉", function() W.options.ShareBarricadeDamage = false end },
+        { "遊戲改版", function() W.version = "42.24.0" end, "checked on " .. VERSION .. ", this is 42.24.0" },
+        { "伺服器讓殭屍一直換人管", function() W.shuffle = true end, "SwitchZombiesOwnershipEachUpdate is on" },
         { "別的 MOD 先登記", function() MinidoracatBoardDamage = "Other" end } }) do
         W = world("server")
         W.window(10, 10, "N")
@@ -4257,11 +4337,14 @@ scenario("連線：關掉、遊戲改版、別的 MOD 也在做，就整個不�
         case[2]()
         local owner = W.player(10, 5)
         local z = W.zombie(10, 9, { owner = owner })
+        W.tick(60, 100)
         bang(W, z, b)
-        W.fire("OnClientCommand", "MinidoracatCoverAny", "thumps", owner, { { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = 1 } })
+        thumps(W, owner, { { id = z.id, x = 10, y = 9, z = 0, dir = "S", n = 1 } })
+        settle(W)
         same(b.hits, nil, case[1] .. "：伺服器不扣")
         W.fire("OnServerStarted")
-        check((string.find(table.concat(W.logs, "\n"), "42.24.0", 1, true) ~= nil) == (case[1] == "遊戲改版"), case[1] .. "：只有改版要在紀錄檔說一聲")
+        local said = table.concat(W.logs, "\n")
+        check(case[3] and said:find(case[3], 1, true) or not case[3] and not said:find("works like the base game", 1, true), case[1] .. "：" .. (case[3] and "在紀錄檔說一聲為什麼" or "紀錄檔不用說"))
         W = world("client")
         local w = W.window(10, 10, "N")
         b = W.board(10, 9, "S", { planks = { 2 } })
@@ -4305,13 +4388,10 @@ scenario("連線：自己這台的殭屍打不光木板，等伺服器說", func
     W.tick()
     same(far.bar, 171, "沒打光的話，扣的就是捶的")
     -- 玻璃這一下就破，同一次更新接著打裡面那塊
-    local glass = W.window(20, 10, "N")
+    local glass = W.window(20, 10, "N", nil, { glass = 1 })
     local inside = W.board(20, 10, "N", { planks = { 4 } })
     z.thumps = glass
-    W.fire("OnZombieUpdate", z)
-    bang(W, z, glass)
-    glass.broken = true
-    for _ = 1, 90 do glass:getThumpableFor(z):Thump(z, 1) end
+    swing(W, z, 91)
     W.tick()
     check(inside:getObjectIndex() >= 0 and inside.planks[1] == 1, "玻璃破了接著連捶裡面那塊：還在")
     local plate = W.board(30, 10, "N", { metal = 1 })
@@ -4321,17 +4401,19 @@ scenario("連線：自己這台的殭屍打不光木板，等伺服器說", func
     same(plate.metal, 1, "直接打在鐵板上")
     z.thumps = W.crate(40, 10, "N")
     W.fire("OnZombieUpdate", z)
-    z.thumps = {}
+    z.thumps = { getThumpableFor = function() end } -- 車子這種
     W.fire("OnZombieUpdate", z)
     same(#W.faults, 0, "打的是沒辦法釘木板的東西：不出錯")
     z.remote, z.thumps = true, plate
     swing(W, z, 90)
     W.tick()
     check(plate:getObjectIndex() >= 0 and plate.metal == 1, "別台負責的殭屍在這台也會捶：一樣要守")
-    W.options.ShareBarricadeDamage = false
-    W.fire("EveryOneMinute")
     W.fire("OnZombieUpdate", z)
-    same(plate.metal, 1, "玩到一半關掉：下一分鐘就停")
+    W.options.ShareBarricadeDamage = false
+    W.fire("EveryOneMinute") -- 在殭屍動完、OnTick 之前
+    same(plate.metal, 1, "玩到一半關掉：這一格剛借的先還")
+    W.fire("OnZombieUpdate", z)
+    same(plate.metal, 1, "之後就不借了")
     W.options.ShareBarricadeDamage = nil
     W.fire("EveryOneMinute"); W.fire("EveryOneMinute")
     W.fire("OnZombieUpdate", z)

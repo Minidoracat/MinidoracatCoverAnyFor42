@@ -120,7 +120,8 @@ def board_tiles(name, looks):
         for face in "WENS":
             for look in looks:
                 a = np.asarray(Image.open(f"{BOARD_ART}/{hole}_{face}_{look}.png").convert("RGBA").resize((128, 256), Image.BOX)).astype(float)
-                if (a[a[..., 3] > 200][:, :3].max(-1) <= 6).mean() > .02: raise SystemExit(f"{hole}_{face}_{look}.png 有一塊是全黑的，Blender 把材質弄丟了，那個開口重算")     # 好的圖一點都沒有，壞的至少一成
+                solid = a[a[..., 3] > 200][:, :3].max(-1)
+                if not len(solid) or (solid <= 6).mean() > .02: raise SystemExit(f"{hole}_{face}_{look}.png 是空的，或有一塊全黑（Blender 把材質弄丟了），那個開口重算")     # 好的圖一點全黑都沒有，壞的至少一成
                 if look[0] == "w": a[..., :3] = ((a[..., :3] - WOOD_FROM) * WOOD_GAIN + WOOD_TO).clip(0, 255)
                 if face in "WE": a[..., :3] *= BOARD_WEST
                 im = Image.fromarray(a.round().astype("uint8"), "RGBA")
