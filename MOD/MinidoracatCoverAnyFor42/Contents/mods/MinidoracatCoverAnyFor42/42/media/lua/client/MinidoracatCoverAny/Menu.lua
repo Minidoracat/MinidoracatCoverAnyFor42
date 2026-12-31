@@ -103,10 +103,17 @@ local function addMaterials(context, title, chr, list, stock)
             option.toolTip.description = RED .. getText("Tooltip_MinidoracatCoverAny_NoGlass")
         else
             option.name = option.name .. " x" .. n
-            local tape, wet = #pieces * M.tape(mat), M.isEnoughWater(stock.water, water)
+            local tape, wet = #pieces * M.tape(mat), stock.water + M.DROP / 10 >= water
             local lines = getText("Tooltip_craft_Needs") .. ":" .. needs(stock[mat] >= n, nameOf(mat), stock[mat], n)
             if tape > 0 then lines = lines .. needs(stock.tape >= tape, getText("Tooltip_MinidoracatCoverAny_Tape"), stock.tape, tape) end
-            if water > 0 then lines = lines .. needs(wet, getText("Fluid_Name_Water"), FluidUtil.getAmountFormatted(stock.water), FluidUtil.getAmountFormatted(water)) end
+            if water > 0 then
+                local litres = stock.water
+                if not wet then -- 不夠時捨去尾數，不然差一點點會寫成 1.6L/1.6L（FluidUtil.java:63-70）
+                    local step = litres < 1 and 1000 or litres < 10 and 100 or 10
+                    litres = math.floor(litres * step) / step
+                end
+                lines = lines .. needs(wet, getText("Fluid_Name_Water"), FluidUtil.getAmountFormatted(litres), FluidUtil.getAmountFormatted(water))
+            end
             option.notAvailable = stock[mat] < n or stock.tape < tape or not wet
             option.toolTip.description = lines .. " <LINE> <LINE> <RGB:1,1,1> " .. getBack(mat, n)
         end

@@ -107,7 +107,7 @@ Empty window frames on the map go by the size of the hole, just like windows. On
 [i]One right-click covers the whole garage door, piece by piece.[/i]
 [list]
 [*] [b]How[/b]: right-click a garage door or sliding door, pick "Cover Whole Row", then a material.
-[*] [b]What counts as a row[/b]: a whole garage door, or sliding doors and fixed panes connected along the same wall. Pieces that are already covered are skipped, and newspaper also skips pieces without unbroken glass. Sliding doors from map mods have to be covered one at a time.
+[*] [b]What counts as a row[/b]: a whole garage door, or sliding doors and fixed panes connected along the same wall. Pieces that are already covered are skipped. With newspaper, so are pieces it won't stick to, such as broken glass. Sliding doors from map mods have to be covered one at a time.
 [*] [b]Bring enough[/b]: you can only pick a material if you have enough for the whole row. A garage door with four sections takes 8 of a material and 4 uses of tape, or 4 large cardboard boxes and 4 uses of tape, or 8 newspapers and 1.6 L of water, or 4 sheets, or 4 tarps of the same kind, or 4 flags of the same kind.
 [*] [b]Time[/b]: about 19 seconds for a garage door with four sections.
 [*] [b]Other doors and windows[/b]: click them one at a time. You don't have to wait: queue up several and your character covers them in order.

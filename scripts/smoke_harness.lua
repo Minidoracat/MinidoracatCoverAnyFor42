@@ -73,8 +73,10 @@ local function world(mode, sandbox, firstPerson)
         walkAdjWindowOrDoor = function(_, _, _, keep) W.keptQueue = keep; return true end,
     }
     getText = function(key, ...) return table.concat({ key, ... }, "|") end
-    FluidUtil = { getAmountFormatted = function(n) -- FluidUtil.java:63-70
-        if n < 1 then return math.floor(n * 1000 + 0.5) .. "mL" end
+    FluidUtil = { getAmountFormatted = function(n) -- FluidUtil.java:63-70，收的是單精度
+        local function single(v) return (string.unpack("f", string.pack("f", v))) end
+        n = single(n)
+        if n < 1 then return math.floor(single(n * 1000) + 0.5) .. "mL" end
         return string.format(n < 10 and "%.2f" or "%.1f", n):gsub("%.?0+$", "") .. "L"
     end }
     getItemName = function(t) return "name:" .. t end
@@ -1252,7 +1254,7 @@ scenario("報紙用水貼：每份 0.2 公升，髒水先用，只貼完好的�
     -- 一排四片、一片一瓶：每瓶都清掉一點點，累積到最後一片差 0.54 毫升
     local function mix() return { Water = 0.20009, TaintedWater = 0.20009 } end
     chr = setup(8, mix(), mix(), mix(), { Water = 0.39946 })
-    check(M.isEnoughWater(M.haveWater(chr), 1.6), "整排混水：選單說夠")
+    check(M.haveWater(chr) >= 1.6, "整排混水：總量夠")
     for i = 1, 4 do
         x = x + 2
         chr.x = x + 0.5
@@ -1384,9 +1386,16 @@ scenario("選單：用水貼的報紙、同名的紙箱", function()
     local row = {}
     for i = 1, 3 do row[i] = W.window(60 + i, 10, "N", "fixtures_doors_01_113") end
     W.chr = W.player(61, 10, FULL)
-    W.bottle(W.chr.inv, { Water = 1.1949 })
+    W.bottle(W.chr.inv, { Water = 1.199 })
     wet = W.pick(W.menu({ row[1] }), "newswet", 2)
-    check(wet.notAvailable and wet.toolTip.description:find("<BHC>Fluid_Name_Water 1.19L/1.2L", 1, true), "差 5.1 毫升：變灰，兩個數字不一樣")
+    check(wet.notAvailable and wet.toolTip.description:find("<BHC>Fluid_Name_Water 1.19L/1.2L", 1, true), "差 1 毫升：變灰，兩個數字不能一樣")
+    W.chr = W.player(61, 10, FULL)
+    for _, fluids in ipairs({ { Water = 0.20008, TaintedWater = 0.20008 }, { Water = 0.20008, TaintedWater = 0.20008 }, { Water = 0.39484 } }) do W.bottle(W.chr.inv, fluids) end
+    check(W.pick(W.menu({ row[1] }), "newswet", 2).notAvailable, "整排混水差 4.8 毫升：貼到最後一片會不夠，先變灰")
+    W.chr = W.player(21, 10, FULL)
+    W.bottle(W.chr.inv, { Water = 0.1995 })
+    wet = W.pick(W.menu({ W.window(21, 14, "N", SMALL) }), "newswet")
+    check(wet.notAvailable and wet.toolTip.description:find("<BHC>Fluid_Name_Water 199mL/200mL", 1, true), "差半毫升多一點點：不會寫成 200mL/200mL")
     W.chr = W.player(21, 10, FULL)
     same(#W.pick(W.menu({ all[1] }), "cardlarge", 2).param3, 3, "大紙箱三片都能遮")
     check(W.pick(W.menu({ all[1] }), "cardlarge", 2).name:find("moveable:Cartbox x3", 1, true), "大紙箱一片一個")
@@ -2301,7 +2310,7 @@ scenario("門布的模型：腳本寫的模型和貼圖檔都在，遊戲會問�
         n = n + 1
         local mesh, node = body:match("mesh = ([^|]+)|([^,]+),")
         -- 引擎用「|」後面那個名字到檔案裡找網格，找不到整個畫面都會壞（ProcessedAiScene.processAiScene > No such mesh）
-        if not read("models_X/" .. mesh .. ".fbx"):find(node .. "\0\1Model", 1, true) or read("textures/" .. body:match("texture = ([^,]+),") .. ".png") == "" then wrong[#wrong + 1] = name end
+        if not read("models_X/" .. mesh .. ".fbx"):find("S" .. string.pack("<s4", node .. "\0\1Model"), 1, true) or read("textures/" .. body:match("texture = ([^,]+),") .. ".png") == "" then wrong[#wrong + 1] = name end
     end
     for _, look in ipairs(WINDOWS) do
         for _, state in ipairs(look == "fit" and { "", "Folded" } or { "", "Folded", "R1", "R2", "L1", "L2" }) do
