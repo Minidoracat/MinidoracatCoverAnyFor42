@@ -2743,7 +2743,7 @@ scenario("選單", function()
     ctx:addGetUpOption("Remove Curtains", {}, ISWorldObjectContextMenu.onRemoveCurtain, w:HasCurtains(), 0)
     ctx:addGetUpOption("Other", {}, function() end, 5, 0)
     W.fire("OnFillWorldObjectContextMenu", 0, ctx, { w }, false)
-    check(ctx.options[1].name:find("_Fold", 1, true) and ctx.options[1].toolTip.description:find("_Fold", 1, true), "蓋著：掀開一角，有說明")
+    check(ctx.options[1].name:find("_Fold", 1, true) and ctx.options[1].toolTip.description:find("_Fold", 1, true), "蓋著：掀開，有說明")
     check(ctx.options[2].name:find("_Peek", 1, true) and ctx.options[2].toolTip.description:find("_Peek", 1, true), "下面多一個窺視")
     check(ctx.options[3].name:find("_Remove|name:Base.Newspaper", 1, true), "移除窗簾改成撕下報紙")
     same(ctx.options[4].name, "Other", "別的選項不動")
@@ -2835,7 +2835,7 @@ scenario("選單", function()
     M.hang(W.player(20, 10, FULL), slide, "tarp")
     slide.open = true
     same(#W.menu({ slide }).options, 0, "遮好再打開：沒有「遮起來」")
-    -- 遮好的推拉門、車庫門開著：布看不見，「掀開一角」變灰；已經掀著的照樣能蓋回去。旋轉門開著看得到布，不管
+    -- 遮好的推拉門、車庫門開著：布看不見，「掀開」變灰；已經掀著的照樣能蓋回去。旋轉門開著看得到布，不管
     local gate, swing = W.door(30, 10, "N", "walls_garage_02_51"), W.door(32, 10, "N", GLASS)
     M.hang(W.player(30, 10, FULL), gate, "tarp")
     M.hang(W.player(32, 10, FULL), swing, "tarp")
@@ -2850,7 +2850,7 @@ scenario("選單", function()
         local name, o = c[1], c[2]
         o.open = true
         local _, opt = peeks(o)
-        check(opt.name:find("_Fold", 1, true) and opt.notAvailable == c[3] and opt.toolTip.description:find(c[3] and "_ShutFirst" or "_Fold", 1, true), name .. "開著：掀開一角" .. (c[3] and "變灰，寫先關上" or "照常"))
+        check(opt.name:find("_Fold", 1, true) and opt.notAvailable == c[3] and opt.toolTip.description:find(c[3] and "_ShutFirst" or "_Fold", 1, true), name .. "開著：掀開" .. (c[3] and "變灰，寫先關上" or "照常"))
         same(shiftClick(o), c[3] and "ISOpenCloseDoor" or "ISOpenCloseCurtain", name .. "開著：按 Shift 點門" .. (c[3] and "是關門，不動看不見的布" or "照常掀布"))
         o.open = false
         _, opt = peeks(o)
