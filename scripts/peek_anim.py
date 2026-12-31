@@ -267,6 +267,17 @@ def write(src, media):
     return done
 
 
+KEY = re.compile(r"(?<=;[34];)[-\d.,]+(?=;;)")   # 一個影格的旋轉（4 個數）或位置、大小（3 個數）
+
+
+def same(a, b):
+    """比數值，不比文字：換一顆 CPU 算，最後一位會差一點，剛好轉 180 度的骨頭四個數會整組正負相反，姿勢都一樣"""
+    if a is None or b is None or KEY.sub("", a) != KEY.sub("", b):
+        return False
+    keys = lambda text: [np.array(k.split(","), dtype=float) for k in KEY.findall(text)]
+    return all(abs(p - q).max() < 1e-5 or len(p) == 4 and abs(p + q).max() < 1e-5 for p, q in zip(keys(a), keys(b)))
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
@@ -277,7 +288,7 @@ if __name__ == "__main__":
         sys.exit()
     import tempfile
     with tempfile.TemporaryDirectory() as d:
-        text = lambda path: open(path, "rb").read().replace(b"\r\n", b"\n") if os.path.exists(path) else None
-        stale = [f for f in write(args.src, d) if text(f) != text(os.path.join(MEDIA, os.path.relpath(f, d)))]
+        text = lambda path: open(path, encoding="latin-1").read() if os.path.exists(path) else None
+        stale = [f for f in write(args.src, d) if not same(text(f), text(os.path.join(MEDIA, os.path.relpath(f, d))))]
     print("和重新產生的不一樣，重跑一次：" + "、".join(map(os.path.basename, stale)) if stale else "動畫和節點都是最新的")
     sys.exit(1 if stale else 0)
