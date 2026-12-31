@@ -444,6 +444,11 @@ def export(name, low, uv, cut):
     bpy.data.objects.remove(f)
 
 
+def shift(a, by, axis):
+    """整張挪一格；邊上那排維持原樣，不從對邊繞回來"""
+    b = np.roll(a, by, axis); e = [slice(None)] * 2; e[axis] = 0 if by > 0 else -1; b[tuple(e)] = a[tuple(e)]; return b
+
+
 def bake(c, V, turn, size=(256, 512)):
     """把布的明暗、扣眼、膠帶烘成貼圖。烘在細的網格上：減面的那片離摺子太遠，射線會打空，留下黑塊"""
     for m in list(bpy.data.materials): bpy.data.materials.remove(m)
@@ -457,15 +462,15 @@ def bake(c, V, turn, size=(256, 512)):
         bpy.context.view_layer.objects.active = target; sc.render.bake.view_from = "ACTIVE_CAMERA"
         def shot():
             bpy.ops.object.bake(type="COMBINED", use_selected_to_active=True, cage_extrusion=reach, max_ray_distance=reach * 2.5, use_clear=True, **(dict(margin=24, margin_type="EXTEND") if c.mat in PAPER else dict(margin=6))); q = np.empty(size[0] * size[1] * 4, "f4"); im.pixels.foreach_get(q); return q.reshape(size[1], size[0], 4)      # 紙的邊不齊，打空的地方用旁邊的顏色補，不然是黑邊
-        near = ((1, 0), (-1, 0), (1, 1), (-1, 1)); black = lambda q: np.any([np.roll(q[..., :3].max(-1) < .055, *k) for k in ((0, 0), *near)], 0)
+        near = ((1, 0), (-1, 0), (1, 1), (-1, 1)); black = lambda q: np.any([shift(q[..., :3].max(-1) < .055, *k) for k in ((0, 0), *near)], 0)
         q = shot()
         if c.mat.startswith("cardtorn"):                                     # 射線打到破掉的地方就停，烘出來是黑的：換成只烘最底下墊的那片
             gap = black(q)
             if side == "N":
                 for o in parts: o.select_set(o.get("layer") == 0)
                 under = shot(); q[gap] = under[gap]; gap &= black(under)
-            while gap.any():                                                 # 撕掉的邊後面沒有東西，用旁邊的顏色
-                for k in near: n, ok = np.roll(q, *k), gap & ~np.roll(gap, *k); q[ok] = n[ok]; gap &= ~ok
+            while gap.any() and not gap.all():                               # 撕掉的邊後面沒有東西，用旁邊的顏色。整面都黑就留著，build.py 會擋
+                for k in near: n, ok = shift(q, *k), gap & ~shift(gap, *k); q[ok] = n[ok]; gap &= ~ok
         for o in parts: o.parent = None
         for o in (target, root): bpy.data.objects.remove(o)
         bpy.data.images.remove(im); return q

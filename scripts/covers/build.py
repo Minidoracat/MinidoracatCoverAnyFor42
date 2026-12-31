@@ -152,6 +152,8 @@ def tileset_block(name, tiles):
 def build():
     stale = [f"{m} {j}" for m in MATS for j in JOBS if not os.path.exists(p := f"{ART}/{m}_{j}.txt") or open(p).read() != cloth_stamp(m, j)]
     if stale: raise SystemExit("先跑 cloth.py，這幾項還沒用現在這版算過：" + "、".join(stale))
+    dark = [os.path.basename(f) for m in PAPER for f in sorted(glob.glob(f"{ART}/{NAME}[LH]*_{m}_*.png")) if (np.asarray(Image.open(f).convert("RGB")).max(2) < 14).mean() > .001]
+    if dark: raise SystemExit("旋轉門的貼圖有整塊黑的，烘圖的射線打空，或打到破洞就停（cloth.py 的 bake）：" + "、".join(dark))
     sets = (*MATS, "fit"); windows = {m: window_tiles(m) for m in sets}; doors = {m: door_tiles(m) for m in MATS}
     mark = (f"{NAME}_depth_0", Image.new("RGBA", (1, 1), "black"), 0, 0)       # 圖包裡沒有這一組的圖，引擎就不讀它的深度圖（tileDepth/TileDepthTextures.java:83-85、105-121）
     sheets = pages([t for m in sets for t in windows[m][0]] + [mark], 0)
@@ -187,10 +189,7 @@ def build():
                     pose = {"": "shut", "Folded": "aside" if m == "fit" else "open"}.get(state, state)
                     mesh = f"{NAME}{shape}_{src}_{pose}"; skin = f"{shape}_{src}_{'shut' if state in peeks else pose}{v if src in ('sheet', *PAPER) else 0}"
                     shutil.copy(f"{ART}/{mesh}.fbx", meshes)
-                    if state not in peeks:
-                        im = Image.open(f"{ART}/{NAME}{skin}.png").convert("RGB")
-                        if src in PAPER and (np.asarray(im).max(2) < 14).mean() > .001: raise SystemExit(f"{skin} 有整塊黑的：烘圖的射線打空，或打到破洞就停（cloth.py 的 bake）")
-                        im.resize((256, 512), Image.BOX).save(f"{skins}/{skin}.png", optimize=True)
+                    if state not in peeks: Image.open(f"{ART}/{NAME}{skin}.png").convert("RGB").resize((256, 512), Image.BOX).save(f"{skins}/{skin}.png", optimize=True)
                     old -= {os.path.normcase(f"{meshes}/{mesh}.fbx"), os.path.normcase(f"{skins}/{skin}.png")}
                     models += f"    model {NAME}{shape}{state}_{m}{v}\n    {{\n        mesh = IsoObject/{mesh}|{mesh},\n        texture = {NAME}/{skin},\n        static = true,\n        scale = 0.6667,\n        undoCoreScale = true,\n    }}\n"
     text(f"{MEDIA}/scripts/{NAME}_models.txt", "module Base\n{\n" + models + "}\n")
