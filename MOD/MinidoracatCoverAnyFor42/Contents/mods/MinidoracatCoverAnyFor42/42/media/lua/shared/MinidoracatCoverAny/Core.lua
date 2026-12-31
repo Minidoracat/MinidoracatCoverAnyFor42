@@ -8,11 +8,11 @@ local M = MinidoracatCoverAny
 M.KEY = "MinidoracatCoverAny"
 M.CURTAIN = "fixtures_windows_curtains_01_" -- 原版窗簾圖塊
 
--- name＝原版物品；back＝撕下或被打壞時退得回來；one＝一張就夠、不用膠帶；
+-- name＝物品；back＝撕下或被打壞時退得回來；one＝一張就夠、不用膠帶；
 -- base＝存檔裡寫的原版窗簾（每種 8 張的第一張），拿掉 MOD 之後看到的就是它。避開 16～23：別的遮布 MOD 只認那 8 張；
 -- art＝畫成哪一套圖（不寫就是自己），同一套圖的 base 要一樣；tiles＝可搬家具在背包裡的圖塊名，不管從哪個方向拿下來的都要列；
 -- label＝可搬家具的顯示名（圖塊的 GroupName＋CustomName），物品名和背包裡看到的不一樣才要寫
-M.MATS = { "news", "card", "bag", "sheet", "tarp", "flagus", "flaguslarge", "flagky" }
+M.MATS = { "news", "card", "bag", "sheet", "tarp", "flagus", "flaguslarge", "flagky", "tarpbio" }
 M.INFO = {
     news = { name = "Base.Newspaper", base = 48 },
     card = { name = "Base.Mov_CardboardBox", base = 40, back = true, tiles = { "trashcontainers_01_", 24, 25 } },
@@ -22,6 +22,7 @@ M.INFO = {
     flagus = { name = "Base.Mov_FlagUSA", base = 24, back = true, one = true, tiles = { "walls_decoration_01_", 16, 17 }, label = "Stars n Stripes Flag" },
     flaguslarge = { name = "Base.Mov_FlagUSALarge", base = 24, back = true, one = true, tiles = { "location_military_knox_01_", 8, 13 }, label = "USA Flag", art = "flagus" },
     flagky = { name = "Base.Mov_FlagAdmin", base = 24, back = true, one = true, tiles = { "walls_decoration_01_", 18, 19 }, label = "Administrative Flag" },
+    tarpbio = { name = "Base.MinidoracatCoverAny_BioTarp", base = 0, back = true, one = true }, -- 自己做的（scripts/MinidoracatCoverAny_items.txt）
 }
 for mat, info in pairs(M.INFO) do info.art = info.art or mat end
 

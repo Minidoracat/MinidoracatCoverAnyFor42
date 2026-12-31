@@ -2,11 +2,11 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy", "pillow"]
 # ///
-"""報紙、紙箱、旗子上印的東西（全部自己畫，不用原版素材）。cloth.py 要用時自己叫這支，也可以單獨看：
+"""報紙、紙箱、旗子、生化警示篷布上印的東西（全部自己畫，不用原版素材）。cloth.py 要用時自己叫這支，也可以單獨看：
 
     uv run scripts/covers/prints.py <材料> <花樣> <寬公尺> <高公尺> <輸出的檔名開頭>
 
-旗子出一張 <開頭>.png；報紙、紙箱是一張張拼起來的，每張出正面 <開頭>_<第幾張>f.png、背面 …b.png（左右翻過，從背後看字才是正的），
+旗子、篷布出一張 <開頭>.png；報紙、紙箱是一張張拼起來的，每張出正面 <開頭>_<第幾張>f.png、背面 …b.png（左右翻過，從背後看字才是正的），
 位置寫在 <開頭>.json。字型都是 OFL 授權，在 fonts/。"""
 import json, math, os, sys
 import numpy as np
@@ -253,9 +253,27 @@ def flagky(rng, var, w, h, seal=.47):
     return cloth_edge(im, d, W, H, .78)
 
 
+# 生化警示篷布 --------------------------------------------------------------------------
+def biohazard(a, b):
+    """生化標誌（公有領域），照公開的比例畫：整個 49 寬、46.5 高，原點在三支角的中心，b 往上"""
+    r = np.hypot(a, b); big, hole, inner, cut = (np.zeros(a.shape, bool) for _ in range(4))
+    for deg in (90, 210, 330):
+        c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg)); along, across = a * c + b * s, abs(b * c - a * s); q = np.hypot(along - 15, across)
+        big |= np.hypot(along - 11, across) < 15; hole |= q < 10.5; inner |= q < 9.5; cut |= (across < 2) & (along > 15) | (across < .5) & (along > 0) & (along < 6)
+    return big & ~hole & ~cut & (r > 3) | inner & (abs(r - 11.75) < 1.75)
+
+
+def tarpbio(rng, var, w, h):
+    """黃底黑字：中間生化標誌，上下各一排斜紋。標誌左右對稱，從牆外看不用翻"""
+    y, x = np.mgrid[0:int(h * PPM), 0:int(w * PPM)] / PPM; s = min(w * .70, h * .46) / 49; edge = np.minimum(y, h - y)
+    ink = biohazard((x - w / 2) / s, (h * (.42 if h > 1.7 else .5) - y) / s + 2.75) | (edge > .070) & (edge < .175) & (abs(x - w / 2) < w / 2 - .070) & ((x + y) / .15 % 1 < .5)
+    im = Image.fromarray(np.where(ink[..., None], (26, 25, 27), (222, 172, 26)).astype("uint8"), "RGB")
+    return shade(im.filter(ImageFilter.GaussianBlur(1)), .92 + .13 * noise(rng, *ink.shape, .12 * PPM))
+
+
 def make(mat, var, w, h, stem):
-    rng = np.random.default_rng([["news", "card", "flagus", "flagky"].index(mat), var, int(w * 100), int(h * 100)])
-    if mat.startswith("flag"): globals()[mat](rng, var, w, h).save(stem + ".png"); return
+    rng = np.random.default_rng([["news", "card", "flagus", "flagky", "tarpbio"].index(mat), var, int(w * 100), int(h * 100)])      # 位置就是亂數種子，新的加在最後
+    if mat not in ("news", "card"): globals()[mat](rng, var, w, h).save(stem + ".png"); return
     out = []
     for k, (x, z, pw, ph, deg, front, back) in enumerate(globals()[mat](rng, var, w, h)): front.save(f"{stem}_{k}f.png"); back.transpose(Image.FLIP_LEFT_RIGHT).save(f"{stem}_{k}b.png"); out.append([x, z, pw, ph, deg])
     with open(stem + ".json", "w") as f: json.dump(out, f)
