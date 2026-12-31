@@ -235,7 +235,8 @@ local function world(mode, sandbox, firstPerson, before)
     function Item:getActualWeight() return WEIGHT[self.type] or 0.1 end
     function Item:getConditionMax() return self.full or 10 end
     function Item:getCondition() return self.cond or self:getConditionMax() end
-    function Item:setCondition(n) assert(math.type(n) == "integer"); self.cond = math.max(0, math.min(n, self:getConditionMax())) end
+    function Item:setCondition(n) assert(math.type(n) == "integer"); self.cond = math.max(0, math.min(n, self:getConditionMax())); self.broken = self.cond == 0 end
+    function Item:isBroken() return self.broken == true end
     function Item:UseAndSync() self.uses = self.uses - 1; if self.uses <= 0 then self.box:Remove(self) end end
     function Inv:isEmpty() return #self.list == 0 end
     function Inv:getItems() return jlist(self.list) end
@@ -490,7 +491,8 @@ local function world(mode, sandbox, firstPerson, before)
         W.fire("OnWorldSound", self.sq.x, self.sq.y, self.sq.z, 20, 20, z)
     end
     function Board:addPlank() self.planks[self:getNumPlanks() + 1] = 1000; self:choose() end
-    function Board:removeMetalBar() -- 引擎寫反的那一段（IsoBarricade.java:173-190）。W.mended＝它或別的 MOD 已經改好，還這麼多
+    function Board:removeMetalBar(...) -- 引擎寫反的那一段（IsoBarricade.java:173-190）。W.mended＝它或別的 MOD 已經改好，還這麼多
+        assert(select("#", ...) == 1) -- Java 的方法參數個數不對就丟錯（LuaJavaInvoker.java:64-73）
         if not self:isMetalBar() then return nil end
         local left = self.bar
         self.bar = 0
@@ -3991,21 +3993,31 @@ end)
 
 scenario("拆下鐵條：照拆之前還剩多少還耐久", function()
     local W
-    local function take(left)
+    local function take(what)
         W.window(10, 10, "N")
-        local bar = W.board(10, 10, "N", { bar = left }):removeMetalBar(nil)
-        return bar and bar:getCondition()
+        local bar = W.board(10, 10, "N", what):removeMetalBar(nil)
+        return bar and (bar:isBroken() and "壞的" or bar:getCondition())
     end
+    local ROWS = {
+        { 5000, 8, "全新的" }, { 7500, 8, "金工 10 級釘的，不會超過滿格" }, { 3125, 5, "用 5 點的釘" }, { 3000, 4, "房子裡本來就有的" },
+        { 2500, 4, "打到一半" }, { 1250, 2, "剛好 2 點" }, { 1249, 1, "不到 2 點算 1 點" }, { 100, 1, "快斷了：不會是壞的" },
+    }
     for _, mode in ipairs({ "sp", "server" }) do
         W = world(mode)
-        for _, row in ipairs({
-            { 5000, 8, "全新的" }, { 7500, 8, "金工 10 級釘的，不會超過滿格" }, { 3125, 5, "用 5 點的釘，不會變回新的" }, { 3000, 4, "房子裡本來就有的" },
-            { 2500, 4, "打到一半" }, { 1249, 1, "不到 2 點算 1 點" }, { 100, 1, "快斷了：不會是壞的" },
-        }) do same(take(row[1]), row[2], mode .. "：" .. row[3]) end
-        same(take(0), nil, mode .. "：沒有鐵條就沒有東西")
-        W.mended = 6
-        same(take(2500), 6, mode .. "：引擎或別的 MOD 已經還超過 1 點，就照它的")
+        for _, row in ipairs(ROWS) do
+            W.mended = nil
+            same(take({ bar = row[1] }), row[2], mode .. "：" .. row[3])
+            W.mended = row[2]
+            same(take({ bar = row[1] }), row[2], mode .. "，修正模組先載入、已經改好了：" .. row[3])
+        end
+        W.mended = 2
+        same(take({ bar = 5000 }), 2, mode .. "：引擎或別的 MOD 已經還超過 1 點，就照它的")
+        W.mended = nil
+        for _, other in ipairs({ { bar = 0 }, { metal = 5000 }, { planks = { 1000 } } }) do same(take(other), nil, mode .. "：沒有鐵條就沒有東西") end
     end
+    W = world("client")
+    same(take({ bar = 5000 }), 1, "多人的客戶端不碰，照引擎的：1 點")
+    same(take({ bar = 100 }), "壞的", "多人的客戶端不碰，照引擎的：壞的")
     return W
 end)
 
