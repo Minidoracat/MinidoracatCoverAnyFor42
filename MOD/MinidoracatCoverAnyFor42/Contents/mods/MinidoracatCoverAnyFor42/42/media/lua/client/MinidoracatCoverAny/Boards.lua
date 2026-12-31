@@ -12,7 +12,6 @@ local WOOD = { name = TILE .. "wood_", each = 12 } -- each＝一面牆幾張；[
 local METAL = { name = TILE .. "metal_", each = 6 }
 local LOOK = 100  -- 毫秒：多久看一次破到哪裡
 local ASK = 2000  -- 多久重問一次釘在什麼上面：門窗可能被換掉
-local MEND = 3000 -- 變好要撐這麼久才換圖：連線時這台自己先扣、伺服器說了又補回來，不等的話裂痕會閃
 local ROUND = 3000 -- 單機：看過的門窗多久輪流問完一遍
 
 local known, boards = {}, {} -- 木板 → 它的紀錄；同一批紀錄排成一列
@@ -55,17 +54,13 @@ local function holeOf(b)
 end
 
 -- 換成現在該有的那張。引擎每次都只扣最外面那片，getThumpCondition 問的也是那片（鐵板、鐵條就是整塊）
-local function show(s, now)
+local function show(s)
     local b, set, n = s.b, WOOD, (s.b:getNumPlanks() - 1) * 3
     if b:isMetal() then set, n = METAL, 0 elseif b:isMetalBar() then set, n = METAL, 3 end
     if n < 0 then return end -- 打光了，等引擎拿掉
     local left = b:getThumpCondition()
     local worn = left > 0.80001 and 0 or left > 0.40001 and 1 or 2 -- 完好、裂了、快斷；和「快被打破了」同一組門檻
-    if set ~= s.set or n ~= s.n or worn >= s.worn then s.worn, s.mend = worn, nil
-    elseif not s.mend then s.mend = now
-    elseif math.abs(now - s.mend) >= MEND then s.worn, s.mend = worn, nil end
-    s.set, s.n = set, n
-    local i = (s.hole * 4 + s.face) * set.each + n + s.worn
+    local i = (s.hole * 4 + s.face) * set.each + n + worn
     set[i] = set[i] or getSprite(set.name .. i)
     s.sprite = set[i]
     if b:getSprite() ~= s.sprite then b:setSprite(s.sprite) end
@@ -122,7 +117,7 @@ local function tick()
                 if changed or s.hole == nil or math.abs(now - s.asked) >= ASK then
                     s.hole, s.asked = holeOf(s.b), now - ZombRand(ASK / 2)
                 end
-                if s.hole then show(s, now) else s.sprite = s.b:getSprite() end -- 別人畫的也記著：換圖那一刻馬上重問，它可能不畫了
+                if s.hole then show(s) else s.sprite = s.b:getSprite() end -- 別人畫的也記著：換圖那一刻馬上重問，它可能不畫了
             end
         end
     end

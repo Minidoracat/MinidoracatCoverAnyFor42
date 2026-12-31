@@ -9,52 +9,59 @@ local WAIT = 500     -- 毫秒：回報收到後放這麼久才算。最後那�
 local MOST = 1000    -- 一次回報最多看幾筆。一筆是一隻殭屍打一塊，兩秒裡捶得到木板的沒有這麼多
 local REACH = 3      -- 格：殭屍離木板多遠以內才算。打得到的只有半格多，但伺服器知道的位置會慢一兩秒
 local FORGET = 10000 -- 毫秒：殭屍這麼久沒捶東西就忘掉；換人負責以後，前一個人的回報也只認這麼久
-local RATE = 2       -- 下：一隻殭屍一秒最多算這麼多。照捶門的動畫，最快的捶法一秒 0.8 下
-local SPAN = 5       -- 秒：這幾秒裡沒用到的下數還能補算，連線卡一下、好幾份回報擠在一起才不會少算
+local EACH = 500     -- 毫秒：一隻殭屍捶一下，至少算牠花了這麼久。照捶門的動畫，最快的捶法是 1.25 秒一下
+local SPAN = 5000    -- 毫秒：最近這段時間沒用到的還能補算，連線卡一下、好幾份回報擠在一起才不會少算
+local PLENTY = 10000 -- 下：快轉時一筆最多算這麼多。最耐打的一塊（木工 10 級釘的鐵板）是 7,500 點；再多，引擎的整數會溢位，變成在補木板
 local SETTLE = 5000  -- 毫秒：停手這麼久以後，把木板原樣再送一次
 local BODY = 5000    -- 毫秒：殭屍被打死以後，引擎隔這麼久才把牠的物件拿去當別隻用（VirtualZombieManager.java:141）
 local HARDEST = 5    -- 點：捶一下最多扣這麼多，沙盒的殭屍力氣選「強」的時候
 local RANDOM = 4     -- 沙盒的殭屍力氣選「隨機」：每隻是 1～4 點
 
-local heard = {}     -- 殭屍編號 → { z = 那隻, at = 上次聽到的時間, by = { 玩家 → 那隻歸他管時，上次聽到的時間 }, paid = 算到第幾秒 }
+local on = false     -- 現在有沒有在做
+local heard = {}     -- 殭屍編號 → { z = 那隻, at = 上次聽到的時間, by = { 玩家 → 那隻歸他管時，上次聽到的時間 }, paid = 算到什麼時候, died = 被打死的時間 }
 local waiting = {}   -- 收到、還沒算的回報
 local struck = {}    -- 木板 → 上次扣的時間
-local lived = 0      -- 殭屍活動了幾秒：大家都睡著、時間快轉的時候，跟著變快
 local rushed = 0     -- 上次在快轉的時間
 local born, mixed    -- 開機時的殭屍力氣；每隻力氣可能不一樣＝true
 
 -- 回報裡只有殭屍的編號。每捶一下，電腦還會送來一個原版的聲音，裡面就有那隻殭屍（IsoBarricade.java:378、WorldSoundManager.java:191-197）。
 -- 聲音只拿來認是哪隻、歸誰管，不能拿來數幾下：看得到的電腦都會送，一下會聽到好幾聲，伺服器也不驗真假（WorldSoundPacket.java:111-114）
 Events.OnWorldSound.Add(function(_, _, _, radius, volume, source)
-    if radius ~= 20 or volume ~= 20 or not instanceof(source, "IsoZombie") then return end
+    if not on or radius ~= 20 or volume ~= 20 or not instanceof(source, "IsoZombie") then return end
     local id, now, owner = source:getOnlineID(), getTimestampMs(), source:getOwnerPlayer()
     if id == -1 then return end -- 已經死了：補扣牠最後那幾下的時候，引擎自己發的
     local h = heard[id]
     if not h or h.z ~= source then -- 死了的編號會給別隻用
-        h = { z = source, by = {}, paid = lived - SPAN }
+        h = { z = source, by = {}, paid = 0 }
         heard[id] = h
     end
     h.at = now
     if owner then h.by[owner] = now end
 end)
 
--- 送這份回報的人，剛剛有沒有負責過那隻。那隻離開地圖以後，引擎會把同一個物件拿去當別隻用，編號就對不上了。剛被打死的編號也沒了，
--- 但物件還是牠的，死前最後那幾下要算
+-- 被打死的當下發，這時編號還在（IsoZombie.java:5372-5386）
+Events.OnZombieDead.Add(function(z)
+    local h = heard[z:getOnlineID()]
+    if h and h.z == z then h.died = getTimestampMs() end
+end)
+
+-- 送這份回報的人，剛剛有沒有負責過那隻。那隻離開地圖以後，引擎會把同一個物件拿去當別隻用，編號就對不上了。被打死的編號也沒了，
+-- 但物件還會留一下，死前最後那幾下要算
 local function owned(h, id, report, now)
-    if h.z:getOnlineID() ~= id and not (h.z:isDead() and math.abs(now - h.at) < BODY) then return false end
+    if h.z:getOnlineID() ~= id and math.abs(now - (h.died or 0)) >= BODY then return false end
     for _, p in ipairs(report.from) do
         if math.abs(report.at - (h.by[p] or 0)) < FORGET then return true end
     end
     return false
 end
 
--- 說捶了 n 下，其中幾下可以算：每算一下，用掉那隻的 1 / RATE 秒，最多補算 SPAN 秒。快轉時一格就過好幾分鐘，回報又晚一兩秒才到，
--- 所以快轉中和剛結束的 SPAN 秒裡不看這個上限，從那隻上次算到的地方接著算
+-- 說捶了 n 下，其中幾下可以算：每算一下，用掉那隻 EACH 的時間，最多補算 SPAN。快轉時一格就過好幾分鐘，回報又晚一兩秒才到，
+-- 不知道牠捶得了幾下，所以快轉中和剛結束的 SPAN 裡照單全收
 local function afford(h, n, now)
-    local from = h.paid
-    if math.abs(now - rushed) > SPAN * 1000 then from = math.max(from, lived - SPAN) end
-    n = math.min(n, math.floor((lived - from) * RATE))
-    h.paid = from + n / RATE
+    if math.abs(now - rushed) <= SPAN then return math.min(n, PLENTY) end
+    if h.paid < now - SPAN or h.paid > now then h.paid = now - SPAN end -- 後面那半：主機的時鐘被往回調
+    n = math.min(n, math.floor((now - h.paid) / EACH))
+    h.paid = h.paid + n * EACH
     return n
 end
 
@@ -118,7 +125,8 @@ local function take(report)
 end
 
 Events.OnClientCommand.Add(function(module, command, player, args)
-    if module ~= M.KEY or command ~= "thumps" or type(args) ~= "table" or not M.sharesDamage() then return end
+    if module ~= M.KEY or command ~= "thumps" or type(args) ~= "table" then return end
+    if not on then return sendServerCommand(player, M.KEY, "unshared", {}) end
     -- 分割畫面最多四個人共用一條連線，編號連在一起（GameServer.java:2596、2608）。記人、不記編號：有人離線，編號馬上會給下一個進來的
     local first, from = player:getOnlineID(), {}
     first = first - first % 4
@@ -128,6 +136,7 @@ end)
 
 -- 有兩種情形會自己停用（Core.lua 的 M.sharesDamage）：管理員從遊戲裡看不出原因，在紀錄檔說一聲
 Events.OnServerStarted.Add(function()
+    on = M.sharesDamage()
     local now = getCore():getVersionNumber()
     local why = now ~= M.GAME and "sharing it was checked on " .. M.GAME .. ", this is " .. now
         or getServerOptions():getBoolean(M.SHUFFLE) and M.SHUFFLE .. " is on"
@@ -136,15 +145,21 @@ end)
 
 local looked = 0
 Events.OnTick.Add(function()
-    local now, passed, power = getTimestampMs(), getGameTime():getTimeDelta(), SandboxVars.ZombieLore.Strength
-    -- 主機的時鐘被往回調，引擎會有好幾秒算出負的時間（GameServer.java:1148-1156）
-    if passed > 0 and passed < math.huge then lived = lived + passed end
-    if passed > 1 then rushed = now end -- 一格就過一秒以上：大家都睡著，時間在快轉
+    if not on then return end
+    local now, time, power = getTimestampMs(), getGameTime(), SandboxVars.ZombieLore.Strength
+    -- 大家都睡著，時間在快轉。沒有函式直接說，拿有算快轉的和沒算的比（GameTime.java:960-989、1008-1012）
+    if time:getTimeDelta() * 60 / time:getUnmoddedMultiplier() > 1.01 then rushed = now end
     born = born or power
     mixed = mixed or power == RANDOM or power ~= born -- 開機後改過，改回來也一樣：每隻的力氣在出現時就定了（IsoZombie.java:3839-3852）
     while waiting[1] and math.abs(now - waiting[1].at) >= WAIT do take(table.remove(waiting, 1)) end
     if math.abs(now - looked) < 1000 then return end
     looked = now
+    -- 玩到一半關掉：叫大家一起停。之後再打開，要等伺服器重新啟動：停著的時候各扣各的，有人的畫面上可能已經少了幾塊木板，
+    -- 這時再由伺服器叫大家刪，就會刪到別的東西（BoardGuard.lua 開頭）
+    if not M.sharesDamage() then
+        on, heard, waiting, struck = false, {}, {}, {}
+        return sendServerCommand(M.KEY, "unshared", {})
+    end
     local recent, fresh = {}, {}
     for id, h in pairs(heard) do
         if math.abs(now - h.at) < FORGET + WAIT then recent[id] = h end -- 加 WAIT：還在等的回報也認得
@@ -152,7 +167,7 @@ Events.OnTick.Add(function()
     for b, at in pairs(struck) do
         if not M.alive(b) then -- 打光了，或那塊地圖卸掉了
         elseif math.abs(now - at) < SETTLE then fresh[b] = at
-        else b:sendObjectChange(IsoObjectChange.STATE) end -- 每台電腦自己也會先扣，停手後全部對齊
+        else b:sendObjectChange(IsoObjectChange.STATE) end -- 邊打邊走過來的人，地圖還在路上時的那幾下收不到；引擎只替門窗補送（IsoDoor.java:794）
     end
     heard, struck = recent, fresh
 end)
