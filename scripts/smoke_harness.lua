@@ -3167,6 +3167,7 @@ local function lifting(kind)
     local chr = W.player(10, 10, FULL)
     W.M.hang(chr, w, "card")
     W.tick(3)
+    W.sameMs = true -- 時鐘只跟著 tick 走：問幾次時間都不影響布走到哪
     local cover = kind == "window" and w:HasCurtains() or w
     local function look()
         local sprite = kind == "window" and cover.spr or w:getCurtainSprite()
@@ -3842,6 +3843,9 @@ scenario("木板：單機自己釘的當場換；引擎偷偷釘的（避難屋�
     local a, b = W.board(20, 10, "W"), W.board(19, 10, "E", { metal = 5000 })
     W.tick(180, 16)
     same(a.spr.name .. " " .. b.spr.name, nailed("door", "W", 1, 0) .. " " .. nailed("door", "E", "metal", 0), "門的兩面都看得到")
+    local c = W.board(10, 10, "N")
+    W.tick(90, 33)
+    same(c.spr.name, nailed("small", "N", 1, 0), "一秒只畫 30 格的電腦也是 3 秒內")
     w.sq.gone, d.sq.gone = true, true
     W.tick(400, 16)
     d.getBarricadeOnSameSquare = function() error("還在問已經卸載的門") end
