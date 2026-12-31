@@ -19,6 +19,9 @@ local MOD = "MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42
 local MEDIA = MOD .. "/lua"
 local DEPTH = "MOD/MinidoracatCoverAnyFor42/Contents/mods/MinidoracatCoverAnyFor42/common/media/tileDepthTextureAssignments.txt"
 local CURTAIN = "fixtures_windows_curtains_01_"
+local itemFile = assert(io.open(MOD .. "/scripts/MinidoracatCoverAny_items.txt", "rb"))
+local ITEMS = itemFile:read("*a") -- 自己加的物品和配方
+itemFile:close()
 local PICTURES = { "news", "card", "bag", "sheet", "tarp", "flagus", "flagky", "tarpbio" } -- 每套圖的名字；兩種美國旗共用一套
 local WINDOWS = { "fit", table.unpack(PICTURES) } -- 窗的圖多一套：原版床單用的
 
@@ -175,8 +178,8 @@ local function world(mode, sandbox, firstPerson)
     local Item, Inv = class("InventoryItem"), class("ItemContainer")
     local CANON = { ["Base.Mov_CardboardBox"] = "trashcontainers_01_24", ["Base.Mov_FlagUSA"] = "walls_decoration_01_16",
         ["Base.Mov_FlagUSALarge"] = "location_military_knox_01_8", ["Base.Mov_FlagAdmin"] = "walls_decoration_01_18" }
-    local WEIGHT = { ["Base.Mov_CardboardBox"] = 2, ["Base.Garbagebag"] = 0.1, ["Base.Sheet"] = 0.1, ["Base.Tarp"] = 0.5,
-        ["Base.Mov_FlagUSA"] = 3, ["Base.Mov_FlagUSALarge"] = 1, ["Base.Mov_FlagAdmin"] = 3, ["Base.MinidoracatCoverAny_BioTarp"] = 2 }
+    local WEIGHT = { ["Base.Mov_CardboardBox"] = 2, ["Base.Garbagebag"] = 0.1, ["Base.Sheet"] = 0.1, ["Base.Tarp"] = 2,
+        ["Base.Mov_FlagUSA"] = 3, ["Base.Mov_FlagUSALarge"] = 1, ["Base.Mov_FlagAdmin"] = 3, ["Base.MinidoracatCoverAny_BioTarp"] = tonumber(ITEMS:match("Weight = ([%d.]+),")) }
     instanceItem = function(t)
         local item = Item.make({ type = t, uses = 1, max = 1, world = CANON[t] })
         if CANON[t] then item.is = { InventoryItem = true, Moveable = true } end
@@ -992,24 +995,25 @@ scenario("旗子：從牆上哪個方向拿下來、讀過檔都認得，退原�
     return W
 end)
 
-scenario("旗子：大面和小面同一套圖，存檔寫的是同一種原版窗簾", function()
+scenario("旗子、兩種篷布：存檔寫的是同一種原版窗簾，讀檔後各自換回自己的圖", function()
     local W = world("sp")
     local M, x = W.M, 10
-    for mat, picture in pairs({ flagus = "flagus", flaguslarge = "flagus", flagky = "flagky" }) do
+    for mat, picture in pairs({ flagus = "flagus", flaguslarge = "flagus", flagky = "flagky", tarp = "tarp", tarpbio = "tarpbio" }) do
         local w, chr = W.window(x, 10, "N", TALL), W.player(x, 10, FULL)
+        local shut, up = CURTAIN .. (mat:find("^tarp") and 2 or 26), CURTAIN .. (mat:find("^tarp") and 6 or 30)
         M.hang(chr, w, mat)
-        same(w:HasCurtains().spr.name, CURTAIN .. "26", mat .. "：先掛的是藍色窗簾")
+        same(w:HasCurtains().spr.name, shut, mat .. "：先掛的是原版窗簾")
         W.tick()
         local c = w:HasCurtains()
-        check(c.spr.name:find("^MinidoracatCoverAny_" .. picture .. "_%d+$"), mat .. "：換成旗子的圖")
-        same(W.byId[c.down.id].name .. " " .. W.byId[c.up.id].name, CURTAIN .. "26 " .. CURTAIN .. "30", mat .. "：存檔時關著、掀開兩張都報藍色窗簾")
-        local back = IsoCurtain.new(nil, w.sq, CURTAIN .. "30", true) -- 讀檔：只剩原版圖與 modData
+        check(c.spr.name:find("^MinidoracatCoverAny_" .. picture .. "_%d+$"), mat .. "：換成自己的圖")
+        same(W.byId[c.down.id].name .. " " .. W.byId[c.up.id].name, shut .. " " .. up, mat .. "：存檔時關著、掀開兩張都報那種原版窗簾")
+        local back = IsoCurtain.new(nil, w.sq, up, true) -- 讀檔：只剩原版圖與 modData
         back.md = c.md
         c.sq.objs[c:getObjectIndex() + 1], c.sq.specials[2] = back, back
         W.fire("LoadGridsquare", w.sq)
         W.tick()
         c = w:HasCurtains()
-        check(c.open and c.spr.name:find("^MinidoracatCoverAny_" .. picture .. "_%d+$"), mat .. "：讀檔後換回旗子")
+        check(c.open and c.spr.name:find("^MinidoracatCoverAny_" .. picture .. "_%d+$"), mat .. "：讀檔後換回自己的圖")
         check(tear(chr, c) and count(chr, M.INFO[mat].name) == 9, mat .. "：讀檔後拿回原來那一種")
         local d = W.door(x, 14, "N", GLASS)
         chr.y = 14.5
@@ -1064,14 +1068,25 @@ scenario("生化警示篷布：和篷布各算各的，退自己那一種", func
     check(not M.hang(bio, w, "tarpbio"), "收藏的不用")
     bio.inv.list[1].fav = nil
     check(M.hang(bio, w, "tarpbio") and #bio.inv.list == 0, "一張遮高窗，不用膠帶")
+    bio.inv.room = 2
+    check(M.canCarry(bio, w:HasCurtains()), "剛好背得動 2 公斤")
     bio.inv.room = 1.9
     check(not M.canCarry(bio, w:HasCurtains()) and tear(bio, w:HasCurtains()), "2 公斤背不動也撕得下")
     same(ground(w.sq, BIO) .. "," .. ground(w.sq, "Base.Tarp"), "1,0", "放在腳邊的是生化警示篷布")
     -- 伺服器沒有翻譯：腳本沒寫 DisplayName 的物品在專用伺服器上重量是 0；帶了垃圾袋標籤會被當成垃圾袋用掉
-    local file = assert(io.open(MOD .. "/scripts/MinidoracatCoverAny_items.txt", "rb"))
-    local body = file:read("*a"):match("item MinidoracatCoverAny_BioTarp%s*(%b{})")
-    file:close()
-    check(body:find("DisplayName = %w") and body:find("Weight = 2.0") and not body:find("garbagebag"), "物品腳本：有英文名、有重量、沒有垃圾袋標籤")
+    local body = ITEMS:match("item MinidoracatCoverAny_BioTarp%s*(%b{})")
+    check(body:find("DisplayName = %w") and not body:find("garbagebag"), "物品腳本：有英文名、沒有垃圾袋標籤")
+    -- 腳本裡的名字對得到圖檔和翻譯：對不上時圖示是問號、配方名直接露出代號
+    local function read(path) local file = io.open(MOD .. "/" .. path, "rb"); local text = file and file:read("*a"); if file then file:close() end return text end
+    check(read("textures/Item_" .. body:match("Icon = ([%w_]+),") .. ".png"), "圖示檔在")
+    check(read("textures/" .. ITEMS:match("model " .. body:match("WorldStaticModel = ([%w_]+),") .. "%s*%b{}"):match("texture = ([%w_/]+),") .. ".png"), "地上的貼圖檔在")
+    check(read("lua/shared/Translate/EN/ItemName.json"):find('"' .. BIO .. '"', 1, true), "物品名有翻譯")
+    local recipes, n = read("lua/shared/Translate/EN/Recipes.json"), 0
+    for name in ITEMS:gmatch("craftRecipe ([%w_]+)") do
+        n = n + 1
+        check(recipes:find('"' .. name .. '"', 1, true), name .. "：配方名有翻譯")
+    end
+    same(n, 2, "製作和拆回兩個配方")
     return W
 end)
 
@@ -2301,6 +2316,7 @@ scenario("選單", function()
     check(sub.options[2].notAvailable and sub.options[2].toolTip.description:find("<BHC>name:Base.Mov_CardboardBox 0/1", 1, true), "沒有紙箱：變灰，寫 0/1")
     check(sub.options[3].toolTip.description:find("_Back|name:Base.Garbagebag|1", 1, true), "垃圾袋寫拿得回來")
     check(sub.options[1].toolTip.description:find("_Lost", 1, true), "報紙寫拿不回來")
+    same(sub.options[9].name .. " " .. sub.options[9].iconTexture, "name:Base.MinidoracatCoverAny_BioTarp x1 icon:MinidoracatCoverAny_tarpbio_2", "生化警示篷布：名字和小圖")
     W.click(sub.options[1])
     W.runQueue()
     check(has(w), "點了就貼上")

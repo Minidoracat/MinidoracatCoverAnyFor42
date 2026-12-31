@@ -41,12 +41,12 @@ module Base
         }
     }
 
-    /* The bag and the tape are gone: only the tarp comes back */
+    /* The bag and the tape are gone: only the tarp comes back. Works in the dark, like the vanilla Unmake recipes */
     craftRecipe MinidoracatCoverAny_UndoBioTarp
     {
         timedAction = SewingCloth,
         time = 100,
-        Tags = InHandCraft,
+        Tags = InHandCraft;CanBeDoneInDark,
         category = Tailoring,
         inputs
         {

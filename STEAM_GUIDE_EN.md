@@ -58,7 +58,7 @@ https://steamcommunity.com/sharedfiles/filedetails/?id=3864401893
 [h3]How to make a Biohazard Tarp[/h3]
 [list]
 [*] [b]Materials[/b]: 1 tarp, 1 empty garbage bag and 1 use of duct tape. Other tape doesn't work.
-[*] [b]Tool[/b]: scissors or a knife. You keep it, but it slowly gets blunt or wears out.
+[*] [b]Tool[/b]: sharp scissors or a sharp knife. You keep it, but it slowly gets blunt or wears out.
 [*] [b]How[/b]: stand next to a table or another work surface and pick "Make Biohazard Tarp" under "Tailoring" in the crafting menu. No skill needed and nothing to learn first.
 [*] [b]Turning it back[/b]: pick "Disassemble Biohazard Tarp" to get 1 tarp back. The garbage bag and the tape are gone.
 [/list]
@@ -213,7 +213,7 @@ On the "Minidoracat Cover Any Door & Window" page of the sandbox options.
 [h3]What happens if I remove the mod?[/h3]
 [list]
 [*] Covers turn into the game's own curtains and sheets. They still block sight, but you only get one sheet when you take one down. To get your materials back, take the covers down before you remove the mod.
-[*] Biohazard Tarps need one more step: turn them back into tarps first. Once the mod is gone, the ones in your bags and containers vanish.
+[*] Biohazard Tarps need one more step: turn them back into tarps first. Once the mod is gone, the ones in your bags, in containers and on the ground vanish.
 [*] If you add the mod again later, covers nobody touched come back as they were.
 [*] While the mod is off, if you take down the sheet on a door that had a cover and hang another one, it will be treated as the old cover once the mod is back.
 [/list]
