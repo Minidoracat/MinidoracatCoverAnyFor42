@@ -1,6 +1,6 @@
 [b]Cover glass doors, sliding doors and garage doors, not just windows, so zombies can't see you inside.[/b]
 
-{{img:cover-up.gif}}
+[img]https://images.steamusercontent.com/ugc/10453492820644742460/32800D17EEAB2B73D080219F26C5BEB1E0501103/[/img]
 [i]A row of zombies stands outside. Cover the glass pane by pane and they can no longer see you.[/i]
 
 Required: no other mods | Single player and multiplayer (both the server and the players need it) | Can be added or removed mid-save
@@ -8,19 +8,19 @@ Required: no other mods | Single player and multiplayer (both the server and the
 
 [h2]✨ Highlights[/h2]
 [h3]Doors as well as windows, with whatever you find[/h3]
-{{img:places.jpg}}
+[img]https://images.steamusercontent.com/ugc/11900240351667460180/4F7D4B2969DCBE09B91C0BF0CF871A90E5902672/[/img]
 Cover windows, empty window frames (player-built ones too), doors with glass, sliding doors, and garage doors you can see through. One right-click does a whole garage door. Newspaper, three kinds of cardboard box, garbage bags, sheets, tarps and flags all block sight equally well, with no skills or tools needed. Newspaper and cardboard come in several looks, so a row of windows doesn't look copied.
 
 [h3]Peek outside without being seen[/h3]
-{{img:peek.gif}}
+[img]https://images.steamusercontent.com/ugc/16932565514468767555/BC53E24BE20E513E75FCE030618EBCD0F8A6CF2B/[/img]
 Pick "Peek Outside" and your character pulls the edge aside and looks out through a narrow gap; walk away and it closes by itself. Zombies within 2 tiles of the opening may still notice you. "Lift Cover" keeps it open until you close it, and then zombies can see you too.
 
 [h3]Barricades fill the whole opening and show damage[/h3]
-{{img:boards.gif}}
+[img]https://images.steamusercontent.com/ugc/10093664369313488735/A5E4B09AFA767D0015A1BB516974BEA666A26F09/[/img]
 Planks, metal sheets and metal bars are drawn as big as the window or door, and crack, dent or bend before they break. In multiplayer everyone sees the same damage, and barricades no longer go back to new when you walk away and return, so they are harder to hold than in the base game. You can turn off either in the sandbox options. Barricades on fence gates keep their usual look, and the game itself doesn't let you barricade double doors or garage doors.
 
 [h3]Works in first person (Project Viewpoint)[/h3]
-{{img:viewpoint.jpg}}
+[img]https://images.steamusercontent.com/ugc/12457077627199361046/8BB9B557FDA86021D98B0AFA18E251C1068529C2/[/img]
 Optional, tested in single player. You can see the covers on windows and empty frames; those on glass doors look like plain sheets, and those on sliding and garage doors can't be seen, but they all block sight.
 
 [h2]🚀 Getting started[/h2]
